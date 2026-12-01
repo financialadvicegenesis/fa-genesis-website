@@ -232,10 +232,44 @@ function analyzeGrowth(systemPrompt, userContent, schema) {
     });
 }
 
+// ============================================================
+// MESSAGE LINKEDIN (admin → Croissance › Outils marketing, 2026-12-01)
+// Remplace l'ancien appel HTTP direct (modèle daté, consignes obsolètes). Texte court : effort
+// « low », délai court, repli automatique si le modèle refuse.
+// ============================================================
+var LINKEDIN_MODEL = 'claude-opus-5-5';
+function draftLinkedInMessage(systemPrompt, userContent) {
+    var client = _getAnthropicClient();
+    if (!client) return Promise.resolve({ success: false, unavailable: true, error: 'Clé API Claude absente (variable ANTHROPIC_API_KEY sur Render).' });
+    var params = {
+        model: LINKEDIN_MODEL,
+        max_tokens: 4000,
+        output_config: { effort: 'low' },
+        system: systemPrompt,
+        messages: [{ role: 'user', content: String(userContent || '') }]
+    };
+    var opts = { timeout: 60000 };
+    return client.beta.messages.create(Object.assign({ betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, params), opts)
+    .catch(function(err) {
+        if (Anthropic && err instanceof Anthropic.BadRequestError) return client.messages.create(params, opts);
+        throw err;
+    }).then(function(response) {
+        if (response.stop_reason === 'refusal') return { success: false, error: 'Le modèle a refusé de rédiger ce message.' };
+        var text = (response.content || []).filter(function(b) { return b.type === 'text'; })
+            .map(function(b) { return b.text; }).join('').trim().replace(/^["«»“”\s]+|["«»“”\s]+$/g, '');
+        if (!text) return { success: false, error: 'Réponse vide, réessayez.' };
+        return { success: true, text: text, model: response.model };
+    }).catch(function(err) {
+        var label = (Anthropic && err instanceof Anthropic.APIError && err.status) ? 'API ' + err.status + ' : ' : '';
+        return { success: false, error: label + ((err && err.message) || String(err)) };
+    });
+}
+
 module.exports = {
     askJeremie: askJeremie,
     isJeremieAvailable: isJeremieAvailable,
     summarizeQuoteRequest: summarizeQuoteRequest,
     draftContactReply: draftContactReply,
-    analyzeGrowth: analyzeGrowth
+    analyzeGrowth: analyzeGrowth,
+    draftLinkedInMessage: draftLinkedInMessage
 };

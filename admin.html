@@ -834,6 +834,28 @@
         .ga-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:14px;font-size:12px;color:#aaa;line-height:1.55;}
         .ga-lists h4{font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.4px;margin:0 0 6px;font-weight:900;}
         .ga-lists ul{margin:0;padding-left:18px;}
+        /* Outils marketing + messages LinkedIn */
+        .mt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px;}
+        .mt-tile{display:flex;gap:12px;align-items:flex-start;text-align:left;background:#121212;border:1px solid #232323;border-radius:10px;padding:12px 14px;cursor:pointer;color:#ddd;font:inherit;position:relative;}
+        .mt-tile:hover{border-color:rgba(255,215,0,.45);}
+        .mt-tile:focus-visible{outline:2px solid var(--c-gold);outline-offset:2px;}
+        .mt-tile.on{border-color:var(--c-gold);background:#17150a;}
+        .mt-tile i.mt-ico{color:var(--c-gold);font-size:16px;margin-top:2px;width:18px;text-align:center;flex:none;}
+        .mt-tile b{display:block;font-size:13px;color:#fff;font-weight:900;}
+        .mt-tile span{display:block;font-size:11.5px;color:#999;line-height:1.45;margin-top:2px;}
+        .mt-count{display:inline-block;margin-left:6px;vertical-align:1px;background:#ff6b6b;color:#0a0a0a;font-size:10.5px;font-weight:900;font-style:normal;border-radius:999px;padding:1px 7px;}
+        .li-panel{margin-top:16px;border-top:1px solid #222;padding-top:16px;}
+        .li-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;}
+        .li-form label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#999;font-weight:800;text-transform:uppercase;letter-spacing:.3px;}
+        .li-form input,.li-form select,.li-form textarea{background:#0a0a0a;border:1px solid #333;color:#fff;border-radius:7px;padding:8px 10px;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;font-family:inherit;}
+        .li-form input:focus,.li-form select:focus,.li-form textarea:focus{outline:none;border-color:var(--c-gold);}
+        .li-form .wide{grid-column:1/-1;}
+        .li-out{margin-top:14px;}
+        .li-count{font-size:11px;color:#888;font-variant-numeric:tabular-nums;}
+        .li-count.over{color:#f87171;font-weight:900;}
+        .li-hist{margin-top:14px;font-size:12px;color:#aaa;}
+        .li-hist button{background:none;border:none;color:#ccc;text-align:left;cursor:pointer;padding:6px 0;border-bottom:1px solid #1d1d1d;width:100%;font:inherit;}
+        .li-hist button:hover{color:#fff;}
         @keyframes gaSpin{to{transform:rotate(360deg)}}
         .ga-spin{animation:gaSpin 1s linear infinite;}
         @media (prefers-reduced-motion: reduce){.ga-spin{animation:none;}}
@@ -1861,6 +1883,44 @@
                     <button type="button" class="gv-per gv-refresh" onclick="loadGrowth()"><i class="fas fa-rotate-right"></i> Actualiser</button>
                 </div>
                 <div id="growthAnalysis" class="ga-card"></div>
+                <div id="growthTools" class="gv-card">
+                    <h3>Outils marketing</h3>
+                    <div class="mt-grid">
+                        <button type="button" class="mt-tile" id="mtLinkedin" onclick="toggleLinkedinPanel()"><i class="fab fa-linkedin mt-ico" aria-hidden="true"></i><div><b>Messages LinkedIn</b><span>Invitation, entreprise cliente, prestataire, partenariat ou relance, rédigés par l’IA.</span></div></button>
+                        <button type="button" class="mt-tile" onclick="openContactReplies()"><i class="fas fa-envelope-open-text mt-ico" aria-hidden="true"></i><div><b>Réponses aux contacts<em class="mt-count" id="mtUnread" style="display:none;"></em></b><span>Messages du site : l’IA prépare la réponse, vous l’envoyez.</span></div></button>
+                        <button type="button" class="mt-tile" onclick="showSection('prospects')"><i class="fas fa-crosshairs mt-ico" aria-hidden="true"></i><div><b>Recrutement de prestataires</b><span>Trouver et inviter des professionnels par métier.</span></div></button>
+                        <button type="button" class="mt-tile" onclick="showSection('evenements')"><i class="fas fa-calendar-days mt-ico" aria-hidden="true"></i><div><b>Événements</b><span>Ateliers, soirées, webinaires GENESIS.</span></div></button>
+                        <button type="button" class="mt-tile" onclick="showSection('nouvfonct')"><i class="fas fa-rocket mt-ico" aria-hidden="true"></i><div><b>Annonces dans l’app</b><span>Nouveautés, envoyées en notification aux personnes qui l’ont accepté.</span></div></button>
+                        <button type="button" class="mt-tile" onclick="showSection('offerspush')"><i class="fas fa-bell mt-ico" aria-hidden="true"></i><div><b>Notifications d’offres</b><span>Nouveaux prestataires et promos, 3 par semaine au plus.</span></div></button>
+                        <button type="button" class="mt-tile" onclick="showSection('campagnes')"><i class="fas fa-bullhorn mt-ico" aria-hidden="true"></i><div><b>Campagnes</b><span>Campagnes réservées aux clients Bâtisseur et plus.</span></div></button>
+                    </div>
+                    <div id="liPanel" class="li-panel" style="display:none;">
+                        <div class="li-form">
+                            <label>Objectif *<select id="liObjectif">
+                                <option value="entreprise_cliente">Entreprise cliente</option>
+                                <option value="prestataire">Inviter un prestataire</option>
+                                <option value="partenariat">Partenariat local</option>
+                                <option value="connexion">Note d’invitation</option>
+                                <option value="relance">Relance</option>
+                            </select></label>
+                            <label>Prénom *<input id="liPrenom" maxlength="60" autocomplete="off"></label>
+                            <label>Nom<input id="liNom" maxlength="60" autocomplete="off"></label>
+                            <label>Entreprise *<input id="liEntreprise" maxlength="120" autocomplete="off"></label>
+                            <label>Poste<input id="liTitre" maxlength="120" autocomplete="off" placeholder="Ex : responsable communication"></label>
+                            <label>Secteur<input id="liSecteur" maxlength="120" autocomplete="off" placeholder="Ex : restauration, immobilier"></label>
+                            <label>Ville<input id="liVille" maxlength="80" autocomplete="off" placeholder="Montpellier"></label>
+                            <label>Langue<select id="liLangue"><option value="fr">Français</option><option value="en">Anglais</option></select></label>
+                            <label class="wide">À propos (copié du profil LinkedIn, facultatif)<textarea id="liBio" rows="3" maxlength="1500"></textarea></label>
+                            <label class="wide">Précision pour l’IA (facultatif)<input id="liNote" maxlength="300" placeholder="Ex : on s’est croisés au salon des entrepreneurs"></label>
+                        </div>
+                        <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;">
+                            <button type="button" class="ga-run" id="liGenBtn" onclick="generateLinkedinMessage()"><i class="fas fa-pen-nib" aria-hidden="true"></i> Rédiger le message</button>
+                            <span id="liStatus" style="font-size:12px;color:#bbb;" role="status"></span>
+                        </div>
+                        <div id="liOut" class="li-out"></div>
+                        <div id="liHist" class="li-hist"></div>
+                    </div>
+                </div>
                 <div id="growthBody" style="color:#e0e0e0;">
                     <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
                 </div>
@@ -2247,6 +2307,11 @@
                     showSection('messages');
                 } else if (hash === '#commandes' || hash === '#open-commandes') {
                     showSection('commandes');
+                } else if (hash === '#croissance') {
+                    showSection('croissance');
+                } else if (hash === '#linkedin') {
+                    showSection('croissance');
+                    setTimeout(function(){ if (typeof toggleLinkedinPanel === 'function') toggleLinkedinPanel(true); }, 0);
                 }
             }
         }
@@ -2550,9 +2615,9 @@
                 loadStudentsList();
             } else if (section === 'croissance') {
                 if (croissanceEl) croissanceEl.style.display = 'block';
-                // loadGrowth / loadGrowthAnalysis sont définies dans le <script> plus tardif du document.
-                if (typeof loadGrowth === 'function') { loadGrowth(); loadGrowthAnalysis(); }
-                else setTimeout(function(){ if (typeof loadGrowth === 'function') { loadGrowth(); loadGrowthAnalysis(); } }, 0);
+                // loadGrowth / loadGrowthAnalysis / loadMarketingTools sont définies dans le <script> plus tardif.
+                if (typeof loadGrowth === 'function') { loadGrowth(); loadGrowthAnalysis(); loadMarketingTools(); }
+                else setTimeout(function(){ if (typeof loadGrowth === 'function') { loadGrowth(); loadGrowthAnalysis(); loadMarketingTools(); } }, 0);
             } else if (section === 'invites') {
                 if (invitesEl) invitesEl.style.display = 'block';
                 // loadGuestVisits est définie dans le <script> plus tardif du document.
@@ -8687,6 +8752,77 @@
                     _gaLastError = (x.status === 202 || x.status === 409) ? '' : ((x.body && x.body.error) || 'Lancement impossible.');
                     loadGrowthAnalysis();
                 }).catch(function() { _gaLastError = 'Erreur réseau. Réessayez.'; loadGrowthAnalysis(); });
+        }
+
+        // ── OUTILS MARKETING + MESSAGES LINKEDIN (2026-12-01) ───────────
+        var _liHistory = [], _liCurrent = '';
+        function loadMarketingTools() {
+            var badge = document.getElementById('mtUnread');
+            if (!badge) return;
+            fetch(API_BASE_URL + '/api/admin/messages', { headers: { 'Authorization': 'Bearer ' + _gaTok() } })
+                .then(function(r) { return r.ok ? r.json() : []; })
+                .then(function(list) {
+                    var n = (Array.isArray(list) ? list : []).filter(function(m) { return m.status === 'unread'; }).length;
+                    badge.textContent = n; badge.style.display = n ? '' : 'none';
+                    badge.setAttribute('aria-label', n + ' message' + (n > 1 ? 's' : '') + ' non lu' + (n > 1 ? 's' : ''));
+                }).catch(function() {});
+        }
+        function openContactReplies() {
+            if (typeof currentFilter !== 'undefined') currentFilter = 'unread';
+            showSection('messages');
+        }
+        function toggleLinkedinPanel(force) {
+            var p = document.getElementById('liPanel'), t = document.getElementById('mtLinkedin');
+            if (!p) return;
+            var open = force === true ? true : p.style.display === 'none';
+            p.style.display = open ? '' : 'none';
+            if (t) { t.classList.toggle('on', open); t.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+            if (open) { var f = document.getElementById('liPrenom'); if (f) try { f.focus(); } catch (e) {} }
+        }
+        function _liVal(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+        function _liRenderOut(item) {
+            var out = document.getElementById('liOut');
+            if (!out) return;
+            _liCurrent = item.text;
+            var over = item.objective === 'connexion' && item.text.length > 200;
+            out.innerHTML = '<div class="ga-draft-bar"><span>Message pour ' + _escHtml(item.who) + '</span>'
+                + '<span style="display:flex;gap:8px;align-items:center;"><span class="li-count' + (over ? ' over' : '') + '">' + item.text.length + (item.objective === 'connexion' ? ' / 200' : '') + ' caractères</span>'
+                + '<button type="button" class="gr-btn" onclick="copyLinkedinMessage(this)"><i class="far fa-copy" aria-hidden="true"></i> Copier</button>'
+                + '<button type="button" class="gr-btn" onclick="generateLinkedinMessage()"><i class="fas fa-rotate-right" aria-hidden="true"></i> Autre version</button></span></div>'
+                + '<div class="ga-draft" style="margin-top:6px;">' + _escHtml(item.text) + '</div>'
+                + (over ? '<div class="ga-status ga-err"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>Trop long pour une note d’invitation LinkedIn (200 caractères) : raccourcissez-le ou demandez une autre version.</div>' : '')
+                + '<div style="font-size:11px;color:#666;margin-top:8px;">Rédigé par une IA : relisez-le avant de l’envoyer depuis votre compte LinkedIn.</div>';
+        }
+        function copyLinkedinMessage(btn) {
+            var t = _liCurrent || '';
+            function done() { if (btn) { var o = btn.innerHTML; btn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> Copié'; setTimeout(function() { btn.innerHTML = o; }, 1800); } }
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function() { _gaCopyFallback(t); done(); });
+            else { _gaCopyFallback(t); done(); }
+        }
+        function _liRenderHist() {
+            var h = document.getElementById('liHist');
+            if (!h) return;
+            if (_liHistory.length < 2) { h.innerHTML = ''; return; }
+            h.innerHTML = '<div style="font-size:11px;color:#888;font-weight:900;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;">Rédigés pendant cette session</div>'
+                + _liHistory.map(function(x, i) { return '<button type="button" onclick="_liRenderOut(_liHistory[' + i + '])">' + _escHtml(x.who) + ' — ' + _escHtml(x.text.slice(0, 90)) + (x.text.length > 90 ? '…' : '') + '</button>'; }).join('');
+        }
+        function generateLinkedinMessage() {
+            var body = { objectif: _liVal('liObjectif'), prenom: _liVal('liPrenom'), nom: _liVal('liNom'), entreprise: _liVal('liEntreprise'), titre: _liVal('liTitre'),
+                         secteur: _liVal('liSecteur'), ville: _liVal('liVille'), langue: _liVal('liLangue'), bio: _liVal('liBio'), note: _liVal('liNote') };
+            var st = document.getElementById('liStatus'), btn = document.getElementById('liGenBtn');
+            if (!body.prenom || !body.entreprise) { if (st) { st.className = 'ga-err'; st.textContent = 'Indiquez au moins le prénom et l’entreprise.'; } return; }
+            if (btn) btn.disabled = true;
+            if (st) { st.className = ''; st.innerHTML = '<i class="fas fa-circle-notch ga-spin" aria-hidden="true"></i> Rédaction en cours…'; }
+            fetch(API_BASE_URL + '/api/admin/linkedin/generate-message', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + _gaTok() }, body: JSON.stringify(body) })
+                .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, body: j }; }); })
+                .then(function(x) {
+                    if (btn) btn.disabled = false;
+                    if (!x.ok || !x.body || !x.body.success) { if (st) { st.className = 'ga-err'; st.textContent = (x.body && x.body.error) || 'Rédaction impossible, réessayez.'; } return; }
+                    if (st) { st.className = ''; st.textContent = ''; }
+                    var item = { who: (body.prenom + ' ' + body.nom).trim() + ' (' + body.entreprise + ')', text: x.body.message, objective: x.body.objective };
+                    _liHistory.unshift(item); _liHistory = _liHistory.slice(0, 8);
+                    _liRenderOut(item); _liRenderHist();
+                }).catch(function() { if (btn) btn.disabled = false; if (st) { st.className = 'ga-err'; st.textContent = 'Erreur réseau. Réessayez.'; } });
         }
 
         // ── INVITÉS (visites sans compte) ───────────────────────────────
