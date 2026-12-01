@@ -182,9 +182,10 @@ workflows:
         # juste re-incrémenter à l'aveugle. 3e occurrence (build #36, 2026-10-27, erreur 90062 :
         # "must contain a higher version than that of the previously approved version [1.0.2]") —
         # passé à 1.0.3. 1.0.3 approuvée à son tour (confirmé par l'utilisateur le 2026-11-09) → 1.0.4.
+        # 1.0.5 (2026-12-01) : nouvelle version avec l'adresse fagenesis:// (liens des e-mails).
         # À chaque version approuvée par Apple, incrémenter ici AVANT le push suivant.
         script: |
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.4" ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.5" ios/App/App/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" ios/App/App/Info.plist
           # Déclare directement que l'app n'utilise que le chiffrement HTTPS standard du système
           # (aucun algorithme propriétaire/personnalisé) — évite la question de conformité export
@@ -221,6 +222,29 @@ workflows:
           /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string GENESIS utilise le micro pour enregistrer le son des vidéos que vous filmez pour votre portfolio." "$PL"
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string GENESIS accède aux photos et vidéos que vous choisissez pour les ajouter à votre profil ou à votre portfolio." "$PL"
           /usr/libexec/PlistBuddy -c "Print :CFBundleLocalizations" "$PL"
+      - name: Register fagenesis:// URL scheme (open the app from e-mail links)
+        # Les e-mails passent par Brevo, qui réécrit tous les liens (suivi des clics) : les liens
+        # universels (applinks:fagenesis.com) ne se déclenchent donc jamais depuis un e-mail, et
+        # Chrome iOS ne les ouvre pas non plus. La page relais du serveur (GET /o/:dest) ouvre l'app
+        # par cette adresse propre à GENESIS (fagenesis://open#écran) ; app.html la reçoit via
+        # l'événement appUrlOpen de @capacitor/app (le modèle AppDelegate de Capacitor transmet déjà
+        # application(_:open:options:) à ApplicationDelegateProxy). Ajout sans écraser d'éventuels
+        # autres types d'URL déclarés.
+        script: |
+          python3 - <<'PYEOF'
+          import plistlib
+          p = 'ios/App/App/Info.plist'
+          with open(p, 'rb') as f:
+              d = plistlib.load(f)
+          types = d.get('CFBundleURLTypes', [])
+          if not any('fagenesis' in t.get('CFBundleURLSchemes', []) for t in types):
+              types.append({'CFBundleURLName': 'com.fagenesis.genesis', 'CFBundleURLSchemes': ['fagenesis']})
+          d['CFBundleURLTypes'] = types
+          with open(p, 'wb') as f:
+              plistlib.dump(d, f)
+          print(d['CFBundleURLTypes'])
+          PYEOF
+          grep -n "ApplicationDelegateProxy" ios/App/App/AppDelegate.swift || echo "ATTENTION : AppDelegate sans ApplicationDelegateProxy (liens entrants non transmis)"
       - name: Apply GENESIS branding (icon + splash screen)
         # Parité avec Android : sans ceci, l'app iOS affiche l'icône et l'écran de démarrage
         # génériques par défaut de Capacitor (jamais remplacés jusqu'ici) au lieu du logo GENESIS.

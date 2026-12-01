@@ -17322,6 +17322,62 @@ app.get('/api/partner/siret-check', async function(req, res) {
     res.json({ valid: true, status: c.status, name: c.found ? c.name : '' });
 });
 
+// ── LIEN RELAIS « OUVRIR DANS L'APP » (2026-12-01, demande FA GENESIS) ─────────────────────
+// Les e-mails pointent ici (emailService.appLinksToRelay) au lieu de fagenesis.com/app.html :
+// Brevo réécrit tous les liens (suivi des clics), donc les liens universels iOS / App Links Android
+// ne se déclenchaient jamais et le bouton ouvrait le navigateur.
+//  • Android : commande d'ouverture adressée directement à l'app GENESIS (intent:, package
+//    com.fagenesis.genesis) — fonctionne avec l'app déjà installée, sans mise à jour, même si
+//    App Links n'est pas vérifié ; l'écran visé passe par l'extra « genesis_deep_link », le même
+//    que les notifications (MainActivity → _handleNotifHash). App absente → l'app web (repli).
+//  • iPhone : page d'ouverture. Avec l'app 1.0.5+ (adresse fagenesis:// déclarée) et la variable
+//    Render IOS_APP_SCHEME=on, ouverture automatique ; sinon bouton « Ouvrir l'application » (lien
+//    universel vers fagenesis.com : depuis ce domaine-ci, iOS ouvre l'app au toucher).
+//  • Ordinateur : l'app web.
+var APP_OPEN_PACKAGE = 'com.fagenesis.genesis';
+function appOpenWebUrl(dest) {
+    return String(process.env.FRONT_URL || 'https://fagenesis.com').replace(/\/+$/, '') + '/app.html' + (dest ? '#' + dest : '');
+}
+function appOpenIntentUrl(dest) {
+    return 'intent://fagenesis.com/app.html#Intent;scheme=https;package=' + APP_OPEN_PACKAGE + ';'
+        + (dest ? 'S.genesis_deep_link=' + encodeURIComponent(dest) + ';' : '')
+        + 'S.browser_fallback_url=' + encodeURIComponent(appOpenWebUrl(dest)) + ';end';
+}
+function appOpenIosPage(dest, schemeOn) {
+    var web = appOpenWebUrl(dest);
+    var scheme = 'fagenesis://open' + (dest ? '#' + dest : '');
+    var openHref = schemeOn ? scheme : web;
+    function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+    return '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
+        + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+        + '<meta name="robots" content="noindex"><title>GENESIS</title>'
+        + '<style>html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}'
+        + 'main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;box-sizing:border-box;text-align:center}'
+        + '.logo{font-weight:900;font-size:28px;letter-spacing:3px;color:#FFD700}'
+        + 'p{margin:0;color:#bbb;font-size:15px;line-height:1.5;max-width:320px}'
+        + '.btn{display:block;width:100%;max-width:320px;box-sizing:border-box;padding:16px;border-radius:14px;background:#FFD700;color:#000;font-weight:900;font-size:16px;text-decoration:none}'
+        + '.lnk{color:#FFD700;font-size:14px;font-weight:700;text-decoration:none;padding:8px}</style></head><body><main>'
+        + '<div class="logo">GENESIS</div>'
+        + '<p>Ouvrez GENESIS dans l’application pour continuer.</p>'
+        + '<a class="btn" id="open" href="' + esc(openHref) + '">Ouvrir l’application GENESIS</a>'
+        + '<a class="lnk" href="' + esc(web) + '">Continuer sur le site</a>'
+        + '</main>'
+        + (schemeOn ? '<script>try{location.href=' + JSON.stringify(scheme) + ';}catch(e){}</script>' : '')
+        + '</body></html>';
+}
+app.get(['/o', '/o/:dest'], function(req, res) {
+    var dest = String(req.params.dest || '');
+    if (!/^[A-Za-z0-9:_-]{0,60}$/.test(dest)) dest = '';
+    var ua = String(req.get('user-agent') || '');
+    res.set('Cache-Control', 'no-store');
+    if (/Android/i.test(ua)) return res.redirect(302, appOpenIntentUrl(dest));
+    if (/iPhone|iPad|iPod/i.test(ua)) {
+        var schemeOn = /^(1|on|true|oui)$/i.test(String(process.env.IOS_APP_SCHEME || ''));
+        return res.type('html').send(appOpenIosPage(dest, schemeOn));
+    }
+    return res.redirect(302, appOpenWebUrl(dest));
+});
+
 // Dossier du prestataire connecté (« Vérifier mon compte »).
 app.get('/api/partner/verification', authenticatePartner, function(req, res) {
     res.json({ success: true, verification: PartnerVerif.partnerView(req.partner) });

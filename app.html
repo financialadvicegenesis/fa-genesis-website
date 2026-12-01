@@ -4925,6 +4925,34 @@ function profilBack(){
   }
 }
 
+// ── Liens entrants dans l'app native (2026-12-01) ───────────────────────────────────────────
+// Lien universel iOS / App Link Android (https://fagenesis.com/app.html#écran) ou adresse propre à
+// l'app (fagenesis://open#écran, depuis la page relais /o/… des e-mails) : on ouvre l'écran visé
+// avec le routeur unique _handleNotifHash. Avant, l'app s'ouvrait mais ignorait l'adresse reçue.
+// (Android : le lien relais passe aussi l'écran par l'extra « genesis_deep_link », lu par MainActivity.)
+function _incomingLinkHash(url){
+  var u = String(url || ''), i = u.indexOf('#'), h = i >= 0 ? u.slice(i + 1) : '';
+  if(!h){ var m = /^fagenesis:\/\/[^\/?#]*\/([A-Za-z0-9:_-]+)/i.exec(u); if(m) h = m[1]; }
+  try{ h = decodeURIComponent(h); }catch(e){}
+  return /^[A-Za-z0-9:_-]{1,60}$/.test(h) ? h : '';
+}
+function _deliverIncomingLink(url){
+  var h = _incomingLinkHash(url);
+  if(!h) return;
+  if(window._navSessionRestored && typeof _handleNotifHash === 'function') _handleNotifHash(h);
+  else window._pendingDeepLinkHash = h;   // consommé par _restoreNavSession() une fois la session prête
+}
+(function(){
+  try{
+    var C = window.Capacitor;
+    if(!C || !C.isNativePlatform || !C.isNativePlatform()) return;
+    var A = C.Plugins && C.Plugins.App;
+    if(!A || !A.addListener) return;
+    A.addListener('appUrlOpen', function(d){ _deliverIncomingLink(d && d.url); });
+    if(A.getLaunchUrl) A.getLaunchUrl().then(function(r){ if(r && r.url) _deliverIncomingLink(r.url); }).catch(function(){});
+  }catch(e){}
+})();
+
 function _restoreNavSession(){
   // Repère utilisé côté iOS (mobile-bridge.js, notificationActionPerformed) pour savoir si un
   // tap sur une notification peut naviguer directement (session déjà restaurée, "warm start")

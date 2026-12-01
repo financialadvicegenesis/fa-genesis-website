@@ -87,11 +87,39 @@ function translateServerText(text, lang) {
 
 let transporter = null;
 
+// ── Liens vers l'app : passage par le lien relais « /o/<écran> » (2026-12-01) ──────────────
+// Brevo réécrit TOUS les liens des e-mails (suivi des clics, non désactivable) : un lien
+// https://fagenesis.com/app.html#… arrivait donc au téléphone sous une adresse Brevo, et iOS /
+// Android l'ouvraient dans le navigateur au lieu de l'app. Au moment de l'envoi, chaque lien vers
+// app.html (avec ou sans écran après #) devient https://<serveur>/o/<écran> : ce relais ouvre
+// l'app installée (voir GET /o/:dest dans server.js), sinon l'app web. Les liens avec paramètres
+// (ex. ?quote_token=) restent tels quels.
+function appOpenRelayBase() {
+    return String(process.env.PUBLIC_API_URL || process.env.RENDER_EXTERNAL_URL || 'https://fa-genesis-website.onrender.com').replace(/\/+$/, '');
+}
+function appLinksToRelay(html) {
+    if (typeof html !== 'string' || html.indexOf('app.html') === -1) return html;
+    var fronts = ['https://fagenesis.com', 'https://www.fagenesis.com'];
+    if (process.env.FRONT_URL) fronts.push(String(process.env.FRONT_URL).replace(/\/+$/, ''));
+    if (process.env.SITE_URL) fronts.push(String(process.env.SITE_URL).replace(/\/+$/, ''));
+    var alt = fronts.map(function(u) { return u.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'); }).join('|');
+    var re = new RegExp('href=(["\'])(?:' + alt + ')\\/app\\.html(?:#([A-Za-z0-9:_-]{1,60}))?\\1', 'g');
+    var base = appOpenRelayBase();
+    return html.replace(re, function(m, q, dest) { return 'href=' + q + base + '/o' + (dest ? '/' + dest : '') + q; });
+}
+function withAppRelayLinks(mailOptions) {
+    if (mailOptions && typeof mailOptions.html === 'string') {
+        mailOptions = Object.assign({}, mailOptions, { html: appLinksToRelay(mailOptions.html) });
+    }
+    return mailOptions;
+}
+
 /**
  * Envoyer un email via Brevo HTTP API
  */
 async function sendViaBrevo(mailOptions) {
     const apiKey = process.env.BREVO_API_KEY;
+    mailOptions = withAppRelayLinks(mailOptions);
 
     // Parser le champ "from"
     const fromMatch = mailOptions.from ? mailOptions.from.match(/"(.+)"\s*<(.+)>/) : null;
@@ -171,6 +199,9 @@ function initializeTransporter() {
     }
 
     transporter = nodemailer.createTransport(smtpConfig);
+    // Même réécriture des liens vers l'app qu'avec Brevo (voir appLinksToRelay).
+    var _smtpSend = transporter.sendMail.bind(transporter);
+    transporter.sendMail = function(o, cb) { return _smtpSend(withAppRelayLinks(o), cb); };
 
     transporter.verify((error, success) => {
         if (error) {
@@ -2782,6 +2813,7 @@ async function sendWithdrawalSentToPartnerEmail(partnerEmail, partnerPrenom, amo
 }
 
 module.exports = {
+    appLinksToRelay: appLinksToRelay,
     initializeTransporter,
     sendContactConfirmation,
     sendAdminNotification,
