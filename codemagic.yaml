@@ -8,7 +8,15 @@ workflows:
       groups:
         - CERTIFICATE_PRIVATE_KEY
       node: 20.0.0
-      xcode: latest
+      # Xcode 26.6 (kit iOS 26), PAS « latest » (2026-12-01) : la 1.0.5, construite avec Xcode 27.2 (kit
+      # iOS 27), se FERMAIT À L'OUVERTURE sur iOS 27 — rapport de plantage : EXC_BREAKPOINT dans
+      # _UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption. Depuis iOS 27, une app construite
+      # avec le kit iOS 27 doit utiliser le cycle de vie UIScene (SceneDelegate), sinon iOS l'arrête ;
+      # Capacitor 6 ne l'utilise pas. Avec le kit iOS 26, cette vérification ne s'applique pas.
+      # Apple accepte les builds faits avec le kit iOS 26 jusqu'à ce qu'il impose le kit iOS 27
+      # (habituellement en avril) : AVANT cette date, adopter UIScene (SceneDelegate + manifeste de
+      # scène + transfert des liens entrants) ou passer à une version de Capacitor qui le gère.
+      xcode: "26.6"
       cocoapods: default
       vars:
         APP_STORE_APP_ID: Env:APP_STORE_APP_ID
@@ -182,10 +190,11 @@ workflows:
         # juste re-incrémenter à l'aveugle. 3e occurrence (build #36, 2026-10-27, erreur 90062 :
         # "must contain a higher version than that of the previously approved version [1.0.2]") —
         # passé à 1.0.3. 1.0.3 approuvée à son tour (confirmé par l'utilisateur le 2026-11-09) → 1.0.4.
-        # 1.0.5 (2026-12-01) : nouvelle version avec l'adresse fagenesis:// (liens des e-mails).
+        # 1.0.5 (2026-12-01) : nouvelle version avec l'adresse fagenesis:// (liens des e-mails) —
+        # publiée, mais se fermait à l'ouverture sur iOS 27 (voir « xcode » plus haut) → 1.0.6.
         # À chaque version approuvée par Apple, incrémenter ici AVANT le push suivant.
         script: |
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.5" ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.6" ios/App/App/Info.plist
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" ios/App/App/Info.plist
           # Déclare directement que l'app n'utilise que le chiffrement HTTPS standard du système
           # (aucun algorithme propriétaire/personnalisé) — évite la question de conformité export
@@ -397,7 +406,7 @@ workflows:
           )
           File.write('ios/App/App/AppDelegate.swift', content)
           RUBYEOF
-      - name: Raise iOS deployment target to 15.0 (minimum required by Xcode 27.2)
+      - name: Raise iOS deployment target to 15.0 (minimum required by recent Xcode)
         # BUILD #40 (2026-12-01, version 1.0.5) ÉCHOUÉ à l'archivage : « The iOS deployment target
         # 'IPHONEOS_DEPLOYMENT_TARGET' is set to 13.0, but the range of supported deployment target
         # versions is 15.0 to 27.2.x » pour l'app ET chaque bibliothèque (Capacitor, Firebase…).
