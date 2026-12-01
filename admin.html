@@ -834,6 +834,23 @@
         .ga-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:14px;font-size:12px;color:#aaa;line-height:1.55;}
         .ga-lists h4{font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.4px;margin:0 0 6px;font-weight:900;}
         .ga-lists ul{margin:0;padding-left:18px;}
+        /* Comptes de test (exclus de Croissance et de l'expert) */
+        .ta-card{background:#0d0d0d;border:1px dashed rgba(255,255,255,.18);border-radius:12px;padding:14px 16px;margin-bottom:18px;}
+        .ta-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;}
+        .ta-sum{font-size:12.5px;color:#ccc;line-height:1.5;}
+        .ta-sum b{color:#fff;}
+        .ta-sum .warn{color:#fbbf24;font-weight:800;}
+        .ta-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 8px;}
+        .ta-tools input{background:#0a0a0a;border:1px solid #333;color:#fff;border-radius:7px;padding:6px 10px;font-size:12.5px;min-width:200px;}
+        .ta-row{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid #1a1a1a;}
+        .ta-row:last-child{border-bottom:none;}
+        .ta-row input[type=checkbox]{width:18px;height:18px;accent-color:#FFD700;cursor:pointer;}
+        .ta-who{font-size:12.5px;color:#ddd;line-height:1.45;min-width:0;overflow-wrap:anywhere;}
+        .ta-who b{color:#fff;}
+        .ta-who small{display:block;color:#888;font-size:11px;}
+        .ta-who em{display:block;color:#fbbf24;font-size:11px;font-style:normal;}
+        .ta-right{font-size:11px;color:#999;text-align:right;white-space:nowrap;}
+        .ta-list{max-height:420px;overflow-y:auto;}
         /* Expert marketing : onglets, plan de contenu, conseil */
         .ga-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px;border-bottom:1px solid #222;}
         .ga-tab{background:none;border:none;border-bottom:2px solid transparent;color:#999;font:inherit;font-size:12.5px;font-weight:800;padding:8px 12px;cursor:pointer;margin-bottom:-1px;}
@@ -1910,6 +1927,7 @@
                     <button type="button" class="gv-per" data-d="0" onclick="loadGrowth(0)">Depuis le début</button>
                     <button type="button" class="gv-per gv-refresh" onclick="loadGrowth()"><i class="fas fa-rotate-right"></i> Actualiser</button>
                 </div>
+                <div id="growthTestAccounts" class="ta-card"></div>
                 <div id="growthAnalysis" class="ga-card"></div>
                 <div id="growthTools" class="gv-card">
                     <h3>Outils marketing</h3>
@@ -2644,8 +2662,8 @@
             } else if (section === 'croissance') {
                 if (croissanceEl) croissanceEl.style.display = 'block';
                 // loadGrowth / loadGrowthAnalysis / loadMarketingTools sont définies dans le <script> plus tardif.
-                if (typeof loadGrowth === 'function') { loadGrowth(); loadGrowthAnalysis(); loadMarketingTools(); }
-                else setTimeout(function(){ if (typeof loadGrowth === 'function') { loadGrowth(); loadGrowthAnalysis(); loadMarketingTools(); } }, 0);
+                if (typeof loadGrowth === 'function') { loadGrowth(); loadGrowthAnalysis(); loadMarketingTools(); loadTestAccounts(); }
+                else setTimeout(function(){ if (typeof loadGrowth === 'function') { loadGrowth(); loadGrowthAnalysis(); loadMarketingTools(); loadTestAccounts(); } }, 0);
             } else if (section === 'invites') {
                 if (invitesEl) invitesEl.style.display = 'block';
                 // loadGuestVisits est définie dans le <script> plus tardif du document.
@@ -8867,6 +8885,84 @@
                     if (_gaLastError && _gaKind === 'question') _gaQuestionDraft = body.question;
                     loadGrowthAnalysis();
                 }).catch(function() { _gaLastError = 'Erreur réseau. Réessayez.'; loadGrowthAnalysis(); });
+        }
+
+        // ── COMPTES DE TEST (2026-12-01) ───────────────────────────────
+        // Les comptes créés par l'équipe pour tester les parcours sont exclus de Croissance et de
+        // l'expert marketing (avec leurs commandes, devis et avis). Jamais marqués automatiquement :
+        // les suggestions (même adresse e-mail de base, même téléphone) sont à confirmer.
+        var _taRows = [], _taOpen = false, _taFilter = 'suggested', _taQuery = '';
+        function loadTestAccounts() {
+            fetch(API_BASE_URL + '/api/admin/test-accounts', { headers: { 'Authorization': 'Bearer ' + _gaTok() } })
+                .then(function(r) { return r.json(); })
+                .then(function(d) { _taRows = (d && d.accounts) || []; if (_taFilter === 'suggested' && !_taRows.some(function(x) { return x.suggestion && !x.is_test; })) _taFilter = 'all'; _taRender(); })
+                .catch(function() { var el = document.getElementById('growthTestAccounts'); if (el) el.innerHTML = '<div class="ta-sum ga-err">Impossible de charger les comptes.</div>'; });
+        }
+        function _taVisible() {
+            var q = _taQuery.toLowerCase();
+            return _taRows.filter(function(x) {
+                if (_taFilter === 'suggested' && !(x.suggestion && !x.is_test)) return false;
+                if (_taFilter === 'marked' && !x.is_test) return false;
+                return !q || (x.name + ' ' + x.email).toLowerCase().indexOf(q) !== -1;
+            });
+        }
+        function _taRender() {
+            var el = document.getElementById('growthTestAccounts');
+            if (!el) return;
+            var marked = _taRows.filter(function(x) { return x.is_test; });
+            var sugg = _taRows.filter(function(x) { return x.suggestion && !x.is_test; });
+            var mc = marked.filter(function(x) { return x.role === 'client'; }).length, mp = marked.length - mc;
+            var h = '<div class="ta-head"><div class="ta-sum"><i class="fas fa-flask" aria-hidden="true" style="color:var(--c-gold);margin-right:6px;"></i><b>Comptes de test</b> — '
+                + (marked.length ? mc + ' client' + (mc > 1 ? 's' : '') + ' et ' + mp + ' prestataire' + (mp > 1 ? 's' : '') + ' exclus des chiffres et de l’expert marketing.' : 'aucun compte exclu : vos essais comptent comme de vrais clients.')
+                + (sugg.length ? ' <span class="warn">' + sugg.length + ' compte' + (sugg.length > 1 ? 's ressemblent' : ' ressemble') + ' à des comptes de test.</span>' : '') + '</div>'
+                + '<button type="button" class="gr-btn" onclick="_taOpen=!_taOpen;_taRender();" aria-expanded="' + (_taOpen ? 'true' : 'false') + '">' + (_taOpen ? 'Fermer' : 'Gérer les comptes de test') + '</button></div>';
+            if (_taOpen) {
+                h += '<div class="ga-sub" style="margin-top:8px;max-width:820px;">Cochez les comptes que vous avez créés pour tester l’application : ils sont retirés de Croissance et de l’expert marketing, avec leurs commandes, demandes de devis et avis. Rien n’est supprimé et rien ne change pour ces comptes ; vous pouvez décocher à tout moment.</div>';
+                h += '<div class="ta-tools"><div class="gv-period" style="display:flex;gap:6px;flex-wrap:wrap;">'
+                    + [['suggested', 'Suggérés (' + sugg.length + ')'], ['marked', 'Marqués (' + marked.length + ')'], ['all', 'Tous (' + _taRows.length + ')']].map(function(f) {
+                        return '<button type="button" class="gv-per' + (_taFilter === f[0] ? ' on' : '') + '" onclick="_taFilter=\'' + f[0] + '\';_taRender();">' + f[1] + '</button>';
+                    }).join('') + '</div>'
+                    + '<input type="search" placeholder="Rechercher un nom ou un e-mail" value="' + _escHtml(_taQuery) + '" oninput="_taQuery=this.value;_taRenderList();" aria-label="Rechercher un compte">'
+                    + (sugg.length && _taFilter === 'suggested' ? '<button type="button" class="gr-btn" onclick="markAllSuggestedTest()"><i class="fas fa-check-double" aria-hidden="true"></i> Marquer les ' + sugg.length + ' suggestions</button>' : '')
+                    + '</div><div class="ta-list" id="taList"></div>';
+            }
+            el.innerHTML = h;
+            if (_taOpen) _taRenderList();
+        }
+        function _taRenderList() {
+            var box = document.getElementById('taList');
+            if (!box) return;
+            var rows = _taVisible();
+            if (!rows.length) { box.innerHTML = '<div class="ta-sum" style="padding:10px 4px;color:#777;">Aucun compte dans cette liste.</div>'; return; }
+            box.innerHTML = rows.map(function(x) {
+                var idx = _taRows.indexOf(x);
+                var created = x.created_at ? new Date(x.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+                var visible = x.role === 'partner' && x.is_test && x.status === 'active';
+                return '<label class="ta-row"><input type="checkbox"' + (x.is_test ? ' checked' : '') + ' onchange="toggleTestAccount(' + idx + ', this.checked)" aria-label="Compte de test : ' + _escHtml(x.name || x.email) + '">'
+                    + '<span class="ta-who"><b>' + _escHtml(x.name || '—') + '</b> <span class="gv-chip">' + (x.role === 'partner' ? 'Prestataire' : 'Client') + '</span><small>' + _escHtml(x.email) + '</small>'
+                    + (x.suggestion && !x.is_test ? '<em><i class="fas fa-lightbulb" aria-hidden="true"></i> ' + _escHtml(x.suggestion) + '</em>' : '')
+                    + (visible ? '<em><i class="fas fa-eye" aria-hidden="true"></i> Toujours visible des clients dans l’annuaire : désactivez-le dans Prestataires si besoin.</em>' : '') + '</span>'
+                    + '<span class="ta-right">' + created + '<br>' + x.paid_orders + ' commande' + (x.paid_orders > 1 ? 's' : '') + ' payée' + (x.paid_orders > 1 ? 's' : '') + '</span></label>';
+            }).join('');
+        }
+        function _taSave(items) {
+            return fetch(API_BASE_URL + '/api/admin/test-accounts', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + _gaTok() }, body: JSON.stringify({ items: items }) })
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    if (!d || !d.ok) throw new Error((d && d.error) || 'Enregistrement impossible');
+                    loadTestAccounts(); if (typeof loadGrowth === 'function') loadGrowth();
+                });
+        }
+        function toggleTestAccount(idx, on) {
+            var x = _taRows[idx]; if (!x) return;
+            x.is_test = !!on;
+            _taSave([{ role: x.role, id: x.id, is_test: !!on }]).catch(function(e) { x.is_test = !on; _taRender(); alert(e.message); });
+        }
+        function markAllSuggestedTest() {
+            var items = _taRows.filter(function(x) { return x.suggestion && !x.is_test; }).map(function(x) { return { role: x.role, id: x.id, is_test: true }; });
+            if (!items.length) return;
+            if (!confirm('Marquer ces ' + items.length + ' comptes comme comptes de test ? Vérifiez la liste : un vrai client marqué par erreur serait retiré des chiffres (vous pourrez le décocher).')) return;
+            _taSave(items).catch(function(e) { alert(e.message); });
         }
 
         // ── OUTILS MARKETING + MESSAGES LINKEDIN (2026-12-01) ───────────

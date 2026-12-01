@@ -14166,12 +14166,17 @@ function noteDirectorySearch(req, info, found) {
  * GET /api/admin/growth?days=7|30|90|365|0 (0 = depuis le début, défaut 30)
  * Parcours clients / prestataires, origine des inscriptions, demande non satisfaite, 12 semaines.
  */
+// Données de Croissance SANS les comptes de test (is_test) ni leurs commandes, devis et avis.
+function _growthSource() {
+    return Growth.excludeTestAccounts({ users: loadUsers(), partners: loadPartners(), orders: loadOrders(), requests: loadPartnerRequests() });
+}
 function buildGrowthReport(days) {
-    return Growth.buildReport({
-            users: loadUsers(),
-            partners: loadPartners(),
-            orders: loadOrders(),
-            requests: loadPartnerRequests(),
+    var src = _growthSource();
+    var report = Growth.buildReport({
+            users: src.users,
+            partners: src.partners,
+            orders: src.orders,
+            requests: src.requests,
             guests: loadGuestVisits(),
             signals: loadDemandSignals(),
             now: Date.now(),
@@ -14184,6 +14189,8 @@ function buildGrowthReport(days) {
             partnerTypes: PARTNER_TYPES,
             typeLabel: function(t) { return partnerTypeLabelFor(null, t); }
         });
+    report.test_accounts = src.excluded;
+    return report;
 }
 var GROWTH_DAYS_ALLOWED = [0, 7, 30, 90, 365];
 app.get('/api/admin/growth', function(req, res) {
@@ -14235,8 +14242,9 @@ function _growthAnalysisView(a) {
 }
 // Besoins réels (qui achète quoi, prestations demandées, matière visuelle) — growth.js : buildNeedsDigest.
 function buildGrowthNeeds(days) {
+    var src = _growthSource();
     return Growth.buildNeedsDigest({
-        users: loadUsers(), partners: loadPartners(), orders: loadOrders(), requests: loadPartnerRequests(), now: Date.now(), days: days
+        users: src.users, partners: src.partners, orders: src.orders, requests: src.requests, now: Date.now(), days: days, excluded: src.excluded
     }, {
         partnerIsListed: partnerIsListed,
         partnerListedInType: partnerListedInType,
@@ -14244,9 +14252,66 @@ function buildGrowthNeeds(days) {
         partnerTypes: PARTNER_TYPES,
         typeLabel: function(t) { return partnerTypeLabelFor(null, t); },
         portfolioItemPublic: function(it) { return !isPortfolioExternalLink(it) && imageIsPublic(it.moderation); },
-        reviewsOf: function(id) { try { return publishedPartnerReviews(id); } catch (e) { return []; } }
+        // Avis laissés par un compte de test exclus (sinon fausse preuve sociale).
+        reviewsOf: function(id) {
+            try { return publishedPartnerReviews(id).filter(function(r) { return !src.testEmails[String(r.userEmail || r.client_email || r.reviewer_email || '').toLowerCase()]; }); }
+            catch (e) { return []; }
+        }
     });
 }
+
+// ── COMPTES DE TEST (admin → Croissance, 2026-12-01) ──
+/** GET /api/admin/test-accounts → clients et prestataires (marqués ou non) + suggestions. */
+app.get('/api/admin/test-accounts', function(req, res) {
+    try {
+        var users = loadUsers(), partners = loadPartners(), orders = loadOrders();
+        var paidBy = {}, paidTo = {};
+        orders.forEach(function(o) {
+            var paid = o.deposit_paid === true || o.balance_paid === true || o.client_validated === true || Number(o.amount_paid) > 0;
+            if (!paid) return;
+            var em = String((o.client_info && o.client_info.email) || o.client_email || o.email || o.user_email || '').toLowerCase();
+            if (em) paidBy[em] = (paidBy[em] || 0) + 1;
+            if (o.partner_id) paidTo[o.partner_id] = (paidTo[o.partner_id] || 0) + 1;
+        });
+        var sugg = Growth.suggestTestAccounts(users, partners);
+        var rows = users.map(function(u) {
+            return { role: 'client', id: u.id, name: ((u.prenom || '') + ' ' + (u.nom || '')).trim(), email: u.email || '', created_at: u.createdAt || u.created_at || null,
+                     is_test: !!u.is_test, paid_orders: paidBy[String(u.email || '').toLowerCase()] || 0, suggestion: sugg['client:' + u.id] || '' };
+        }).concat(partners.map(function(p) {
+            return { role: 'partner', id: p.id, name: ((p.prenom || '') + ' ' + (p.nom || '')).trim() || p.company || '', email: p.email || '', created_at: p.createdAt || p.created_at || null,
+                     is_test: !!p.is_test, paid_orders: paidTo[p.id] || 0, status: p.accountStatus || '', suggestion: sugg['partner:' + p.id] || '' };
+        })).sort(function(a, b) { return String(b.created_at || '').localeCompare(String(a.created_at || '')); });
+        res.json({ ok: true, accounts: rows });
+    } catch (e) {
+        console.error('[TEST-ACCOUNTS] Erreur:', e);
+        res.status(500).json({ ok: false, error: 'Erreur serveur' });
+    }
+});
+/** POST /api/admin/test-accounts { items: [{ role: client|partner, id, is_test }] } */
+app.post('/api/admin/test-accounts', function(req, res) {
+    try {
+        var items = Array.isArray((req.body || {}).items) ? req.body.items.slice(0, 200) : [];
+        if (!items.length) return res.status(400).json({ ok: false, error: 'Aucun compte indiqué.' });
+        var users = loadUsers(), partners = loadPartners(), nowIso = new Date().toISOString(), changedU = 0, changedP = 0;
+        items.forEach(function(it) {
+            if (!it || typeof it.id !== 'string') return;
+            var list = it.role === 'partner' ? partners : (it.role === 'client' ? users : null);
+            var acc = list && list.find(function(x) { return x.id === it.id; });
+            if (!acc) return;
+            var want = it.is_test === true;
+            if (!!acc.is_test === want) return;
+            if (want) { acc.is_test = true; acc.test_marked_at = nowIso; } else { delete acc.is_test; delete acc.test_marked_at; }
+            if (it.role === 'partner') changedP++; else changedU++;
+        });
+        if (changedU) saveUsers(users);
+        if (changedP) savePartners(partners);
+        console.log('[TEST-ACCOUNTS] ' + (changedU + changedP) + ' compte(s) mis à jour par ' + ((req.admin && req.admin.email) || 'admin'));
+        res.json({ ok: true, changed: changedU + changedP });
+    } catch (e) {
+        console.error('[TEST-ACCOUNTS] Erreur:', e);
+        res.status(500).json({ ok: false, error: 'Erreur serveur' });
+    }
+});
 // Trois modes de l'expert marketing (2026-12-01) : weekly = 3 actions de la semaine ; content = plan
 // de contenu réseaux sociaux (5 contenus scénarisés) ; question = conseil sur une question libre.
 var GROWTH_KINDS = ['weekly', 'content', 'question'];
@@ -20352,7 +20417,7 @@ function buildPartnerContextForJeremie(message, audience, out, opts) {
             // prestataire visible. Le métier seulement, jamais le message du client.
             detectedCats.forEach(function(cat) {
                 var tps = catToTypes[cat] || [];
-                if (tps.length && !allPartners.some(function(p) { return tps.some(function(t) { return partnerListedInType(p, t); }); })) {
+                if (!opts.noDemandSignal && tps.length && !allPartners.some(function(p) { return tps.some(function(t) { return partnerListedInType(p, t); }); })) {
                     try { recordDemandSignal({ source: 'jeremie', term: '', category: tps[0], city: '' }); } catch (e) {}
                 }
             });
@@ -20576,6 +20641,7 @@ app.post('/api/jeremie/chat', function(req, res) {
                     ? { limit: 8, favorites: Array.isArray(person.favoris) ? person.favoris : [],
                         preferTypes: (person.preferred_partner_types && person.preferred_partner_types.length) ? person.preferred_partner_types : getClientPreferredCategories(person.email) }
                     : { limit: 3 };
+                if (person && person.is_test) _pOpts.noDemandSignal = true;   // compte de test (Croissance)
                 var _pCtx = buildPartnerContextForJeremie(message, clientAudienceOfUser(person), _jerDiscovery, _pOpts);
                 if (_pCtx) systemPrompt += '\n\n' + _pCtx;
             } catch (pCtxErr) {

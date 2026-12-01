@@ -527,6 +527,7 @@ function _compactForAnalysis(report) {
     ((r.unmet && r.unmet.quotes) || []).forEach(function(q) { var k = q.type_label || 'inconnu'; qByCat[k] = (qByCat[k] || 0) + 1; });
     return {
         periode_jours: r.period_days || 'depuis le début',
+        comptes_de_test_exclus: r.test_accounts || null,
         indicateurs: r.kpis,
         parcours_clients: r.funnel_clients,
         parcours_prestataires: r.funnel_partners,
@@ -591,6 +592,64 @@ function cleanAnalysis(parsed, typeValues) {
     };
 }
 
+// ── COMPTES DE TEST (2026-12-01) ─────────────────────────────────────────────
+// FA GENESIS a créé des comptes clients / prestataires pour tester les parcours (inscriptions,
+// devis, paiements) : sans exclusion, l'expert marketing prenait ces essais pour de vrais besoins.
+// `is_test: true` sur le compte (admin → Croissance › Comptes de test) → exclu de Croissance et de
+// l'expert, avec ses commandes, devis et avis.
+function _emailStem(email) {
+    var local = String(email || '').toLowerCase().split('@')[0].split('+')[0];
+    return local.replace(/[^a-z]/g, '');
+}
+function _phoneKey(tel) { var d = String(tel || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; }
+// → { users, partners, orders, requests, testEmails, excluded: { clients, partners, orders, requests } }
+function excludeTestAccounts(data) {
+    var users = data.users || [], partners = data.partners || [];
+    var testEmails = {}, testPartners = {};
+    users.forEach(function(u) { if (u && u.is_test) testEmails[String(u.email || '').toLowerCase()] = true; });
+    partners.forEach(function(p) { if (p && p.is_test) { testPartners[p.id] = true; testEmails[String(p.email || '').toLowerCase()] = true; } });
+    var orders = (data.orders || []).filter(function(o) { return !testEmails[_orderEmail(o)] && !testPartners[o.partner_id]; });
+    var requests = (data.requests || []).filter(function(r) { return r && !testEmails[String(r.client_email || '').toLowerCase()] && !testPartners[r.partner_id]; });
+    var keptUsers = users.filter(function(u) { return u && !u.is_test; });
+    var keptPartners = partners.filter(function(p) { return p && !p.is_test; });
+    return {
+        users: keptUsers, partners: keptPartners, orders: orders, requests: requests, testEmails: testEmails,
+        excluded: { clients: users.length - keptUsers.length, partners: partners.length - keptPartners.length,
+                    orders: (data.orders || []).length - orders.length, requests: (data.requests || []).length - requests.length }
+    };
+}
+// Comptes qui ressemblent à des comptes de test (jamais marqués automatiquement) : même adresse
+// e-mail de base (« prenom.nom3@ » / « prenomnom481@ ») ou même téléphone qu'un autre compte.
+// → { '<role>:<id>': 'raison' }
+function suggestTestAccounts(users, partners) {
+    var all = [];
+    (users || []).forEach(function(u) { if (u) all.push({ key: 'client:' + u.id, email: u.email, tel: u.telephone, name: ((u.prenom || '') + ' ' + (u.nom || '')).trim() }); });
+    (partners || []).forEach(function(p) { if (p) all.push({ key: 'partner:' + p.id, email: p.email, tel: p.telephone, name: ((p.prenom || '') + ' ' + (p.nom || '')).trim() }); });
+    function plural(n) { return n + ' autre' + (n > 1 ? 's comptes' : ' compte'); }
+    function fold(x) { x = String(x || '').toLowerCase(); try { x = x.normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch (e) {} return x.replace(/[^a-z]/g, ''); }
+    all.forEach(function(a) { a.stem = _emailStem(a.email); a.phone = _phoneKey(a.tel); a.nameKey = fold(a.name); });
+    var out = {};
+    if (all.length > 3000) return out;   // garde-fou (comparaison deux à deux)
+    var counts = {};
+    function hit(a, kind) { var c = counts[a.key] || (counts[a.key] = { email: 0, phone: 0, name: 0 }); c[kind]++; }
+    for (var i = 0; i < all.length; i++) {
+        for (var j = i + 1; j < all.length; j++) {
+            var a = all[i], b = all[j];
+            // Adresse de base identique, ou l'une prolonge l'autre (« jeantesteur » / « jeantesteurpro »).
+            var s1 = a.stem, s2 = b.stem;
+            if (s1.length >= 4 && s2.length >= 4 && (s1 === s2 || (Math.min(s1.length, s2.length) >= 6 && (s1.indexOf(s2) === 0 || s2.indexOf(s1) === 0)))) { hit(a, 'email'); hit(b, 'email'); }
+            if (a.phone && a.phone === b.phone) { hit(a, 'phone'); hit(b, 'phone'); }
+            if (a.nameKey.length >= 8 && a.nameKey === b.nameKey) { hit(a, 'name'); hit(b, 'name'); }
+        }
+    }
+    Object.keys(counts).forEach(function(k) {
+        var c = counts[k];
+        out[k] = c.email ? 'Même adresse e-mail de base que ' + plural(c.email)
+            : (c.phone ? 'Même téléphone que ' + plural(c.phone) : 'Même nom que ' + plural(c.name));
+    });
+    return out;
+}
+
 // ── BESOINS RÉELS (base des contenus, 2026-12-01) ───────────────────────────
 // « Le contenu doit être fondé sur de vrais besoins existants » (FA GENESIS) : qui achète quoi,
 // quelles prestations sont demandées, ce qu'on cherche sans trouver, et la matière visuelle réelle
@@ -607,11 +666,12 @@ function buildNeedsDigest(data, deps) {
     var users = data.users || [], partners = data.partners || [], orders = data.orders || [], requests = data.requests || [];
     var label = deps.typeLabel || function(t) { return t; };
     function inP(t) { return t !== null && t >= since && t <= now; }
-    var audienceByEmail = {}, byPublic = { etudiant: 0, particulier: 0, entreprise: 0 };
+    var audienceByEmail = {}, byPublic = { etudiant: 0, particulier: 0, entreprise: 0 }, newByPublic = { etudiant: 0, particulier: 0, entreprise: 0 };
     users.forEach(function(u) {
         var a = ['etudiant', 'particulier', 'entreprise'].indexOf(u.accountType) !== -1 ? u.accountType : 'particulier';
         audienceByEmail[String(u.email || '').toLowerCase()] = a;
         byPublic[a]++;
+        if (inP(_t(u.createdAt || u.created_at))) newByPublic[a]++;
     });
     var partnerById = {};
     partners.forEach(function(p) { if (p && p.id) partnerById[p.id] = p; });
@@ -667,7 +727,10 @@ function buildNeedsDigest(data, deps) {
     });
     return {
         periode_jours: days || 'depuis le début',
-        clients_inscrits_par_public: { etudiants: byPublic.etudiant, particuliers: byPublic.particulier, entreprises: byPublic.entreprise },
+        // Deux chiffres distincts (l'expert a pris le total pour une incohérence avec la période).
+        clients_inscrits_depuis_le_debut_par_public: { etudiants: byPublic.etudiant, particuliers: byPublic.particulier, entreprises: byPublic.entreprise },
+        nouveaux_clients_de_la_periode_par_public: { etudiants: newByPublic.etudiant, particuliers: newByPublic.particulier, entreprises: newByPublic.entreprise },
+        comptes_de_test_exclus: data.excluded || null,
         demandes_par_public_et_metier: Object.keys(matrix).map(function(k) { return matrix[k]; })
             .sort(function(a, b) { return (b.commandes_payees + b.demandes_de_devis) - (a.commandes_payees + a.demandes_de_devis); }),
         prestations_les_plus_demandees: Object.keys(services).map(function(k) { return services[k]; })
@@ -712,6 +775,8 @@ function contentRules() {
         '- Fondé sur de VRAIS besoins : chaque contenu part d’un besoin réel lu dans les données (demandes par public, prestations demandées, recherches sans résultat, origine des inscrits) ' +
         'et cite sa preuve chiffrée (proof). Si les données sont trop minces pour un public, dis-le, et propose au plus un contenu marqué evidence = hypothese, présenté comme un test à mesurer. ' +
         'N’invente jamais un besoin, une statistique de marché, un sondage ou une étude.',
+        '- Les comptes que l’équipe a créés pour tester l’application sont déjà retirés des données (comptes_de_test_exclus). Les chiffres restants sont petits : ' +
+        'si un public n’a quasiment aucune activité réelle, dis-le franchement plutôt que de conclure sur 1 ou 2 cas.',
         '- JAMAIS de réduction, code promo, prestation gratuite, revenu garanti ou nombre de clients promis ; aucun chiffre interne de GENESIS dans le contenu public (nombre d’inscrits, de commandes, montants).',
         '- Aucun faux avis, faux témoignage, faux client ni mise en scène présentée comme réelle. Une vidéo témoignage = un vrai client ou prestataire qui a donné son accord écrit. ' +
         'Les photos et vidéos des prestataires ne s’utilisent qu’avec leur accord ; sinon, motion design, captures de l’application ou images libres de droits.',
@@ -883,6 +948,8 @@ function buildLinkedInRequest(body) {
 }
 
 module.exports = {
+    excludeTestAccounts: excludeTestAccounts,
+    suggestTestAccounts: suggestTestAccounts,
     expertPersona: expertPersona,
     buildNeedsDigest: buildNeedsDigest,
     CONTENT_SCHEMA: CONTENT_SCHEMA,
