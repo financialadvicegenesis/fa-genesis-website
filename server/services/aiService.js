@@ -180,9 +180,62 @@ function draftContactReply(systemPrompt, userContent) {
     });
 }
 
+// ============================================================
+// ANALYSE DE LA SEMAINE (admin → Croissance, 2026-12-01)
+// Lit le rapport de croissance (agrégats, aucune donnée personnelle) et propose 3 actions avec
+// leurs brouillons. Rédige seulement. Lancée en tâche de fond (jamais dans la requête HTTP :
+// délai Cloudflare de 100 s) ; effort « high » (décision qui demande du jugement), réflexion
+// adaptative, sortie structurée, repli automatique si le modèle refuse.
+// ============================================================
+var GROWTH_ANALYSIS_MODEL = 'claude-opus-5-5';
+
+/**
+ * @param {string} systemPrompt - rôle, faits GENESIS et règles (growth.js)
+ * @param {string} userContent - chiffres balisés comme données + analyse précédente
+ * @param {Object} schema - schéma JSON de la réponse (growth.js : ANALYSIS_SCHEMA)
+ * @returns {Promise<Object>} { success, result, model, usage } ou { success:false, unavailable, error }
+ */
+function analyzeGrowth(systemPrompt, userContent, schema) {
+    var client = _getAnthropicClient();
+    if (!client) return Promise.resolve({ success: false, unavailable: true, error: 'Clé API Claude absente (variable ANTHROPIC_API_KEY sur Render).' });
+    var params = {
+        model: GROWTH_ANALYSIS_MODEL,
+        max_tokens: 16000,
+        thinking: { type: 'adaptive' },
+        output_config: { effort: 'high', format: { type: 'json_schema', schema: schema } },
+        system: systemPrompt,
+        messages: [{ role: 'user', content: String(userContent || '') }]
+    };
+    var opts = { timeout: 600000 };
+    return client.beta.messages.create(Object.assign({ betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, params), opts)
+    .catch(function(err) {
+        if (Anthropic && err instanceof Anthropic.BadRequestError) {
+            console.warn('[CROISSANCE-IA] 400 avec repli, nouvelle tentative sans :', err.message);
+            return client.messages.create(params, opts);
+        }
+        throw err;
+    }).then(function(response) {
+        if (response.stop_reason === 'refusal') return { success: false, error: 'Le modèle a refusé de produire cette analyse.' };
+        if (response.stop_reason === 'max_tokens') return { success: false, error: 'Analyse incomplète (trop longue), relancez-la.' };
+        var text = (response.content || []).filter(function(b) { return b.type === 'text'; })
+            .map(function(b) { return b.text; }).join('').trim();
+        var parsed = null;
+        try { parsed = JSON.parse(text); } catch (e) {}
+        if (!parsed) return { success: false, error: 'Réponse illisible, relancez l’analyse.' };
+        return { success: true, result: parsed, model: response.model, usage: response.usage };
+    }).catch(function(err) {
+        var label = '';
+        if (Anthropic && err instanceof Anthropic.AuthenticationError) label = 'Clé API refusée : ';
+        else if (Anthropic && err instanceof Anthropic.RateLimitError) label = 'Limite de débit atteinte, réessayez plus tard : ';
+        else if (Anthropic && err instanceof Anthropic.APIError && err.status) label = 'API ' + err.status + ' : ';
+        return { success: false, error: label + ((err && err.message) || String(err)) };
+    });
+}
+
 module.exports = {
     askJeremie: askJeremie,
     isJeremieAvailable: isJeremieAvailable,
     summarizeQuoteRequest: summarizeQuoteRequest,
-    draftContactReply: draftContactReply
+    draftContactReply: draftContactReply,
+    analyzeGrowth: analyzeGrowth
 };

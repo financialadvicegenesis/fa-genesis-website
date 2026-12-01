@@ -805,6 +805,38 @@
         .gr-details{margin-top:10px;font-size:12px;color:#aaa;}
         .gr-details summary{cursor:pointer;font-weight:800;color:#bbb;}
         .gr-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+        /* Analyse de la semaine (agent marketing) */
+        .ga-card{background:#0d0d0d;border:1px solid rgba(255,215,0,.35);border-radius:12px;padding:18px;margin-bottom:18px;}
+        .ga-head{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:space-between;}
+        .ga-head h3{font-size:13px;font-weight:900;color:var(--c-gold);text-transform:uppercase;letter-spacing:.5px;margin:0 0 6px;}
+        .ga-sub{font-size:12px;color:#999;line-height:1.55;max-width:640px;}
+        .ga-run{background:var(--c-gold);color:#0a0a0a;border:none;border-radius:8px;padding:10px 16px;font-size:12.5px;font-weight:900;cursor:pointer;white-space:nowrap;}
+        .ga-run:disabled{opacity:.5;cursor:default;}
+        .ga-run:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+        .ga-status{font-size:12px;color:#bbb;margin-top:12px;display:flex;align-items:center;gap:8px;}
+        .ga-err{color:#f87171;}
+        .ga-meta{font-size:11px;color:#777;margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+        .ga-meta select{background:#141414;color:#ccc;border:1px solid #333;border-radius:6px;padding:4px 8px;font-size:11px;}
+        .ga-diag{font-size:13.5px;color:#eee;line-height:1.6;margin-top:12px;}
+        .ga-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:16px;}
+        .ga-action{background:#121212;border:1px solid #232323;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0;}
+        .ga-rank{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--c-gold);color:#0a0a0a;font-size:11px;font-weight:900;flex:none;}
+        .ga-title{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;font-weight:900;color:#fff;line-height:1.35;}
+        .ga-tags{display:flex;flex-wrap:wrap;gap:5px;}
+        .ga-why{font-size:12.5px;color:#ccc;line-height:1.55;}
+        .ga-steps{margin:0;padding-left:18px;font-size:12.5px;color:#ddd;line-height:1.55;}
+        .ga-steps li{margin-bottom:3px;}
+        .ga-draft{background:#0a0a0a;border:1px dashed #3a3a3a;border-radius:8px;padding:12px;font-size:12.5px;color:#e5e5e5;line-height:1.55;white-space:pre-wrap;word-break:break-word;}
+        .ga-draft-subj{font-size:11.5px;color:#999;margin-bottom:6px;white-space:normal;}
+        .ga-draft-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:11px;color:#888;font-weight:800;text-transform:uppercase;letter-spacing:.4px;}
+        .ga-measure{font-size:12px;color:#bbb;line-height:1.5;border-top:1px solid #222;padding-top:10px;}
+        .ga-measure strong{color:var(--c-gold);}
+        .ga-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:14px;font-size:12px;color:#aaa;line-height:1.55;}
+        .ga-lists h4{font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.4px;margin:0 0 6px;font-weight:900;}
+        .ga-lists ul{margin:0;padding-left:18px;}
+        @keyframes gaSpin{to{transform:rotate(360deg)}}
+        .ga-spin{animation:gaSpin 1s linear infinite;}
+        @media (prefers-reduced-motion: reduce){.ga-spin{animation:none;}}
     </style>
 </head>
 <body>
@@ -1828,6 +1860,7 @@
                     <button type="button" class="gv-per" data-d="0" onclick="loadGrowth(0)">Depuis le début</button>
                     <button type="button" class="gv-per gv-refresh" onclick="loadGrowth()"><i class="fas fa-rotate-right"></i> Actualiser</button>
                 </div>
+                <div id="growthAnalysis" class="ga-card"></div>
                 <div id="growthBody" style="color:#e0e0e0;">
                     <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
                 </div>
@@ -2517,9 +2550,9 @@
                 loadStudentsList();
             } else if (section === 'croissance') {
                 if (croissanceEl) croissanceEl.style.display = 'block';
-                // loadGrowth est définie dans le <script> plus tardif du document.
-                if (typeof loadGrowth === 'function') loadGrowth();
-                else setTimeout(function(){ if (typeof loadGrowth === 'function') loadGrowth(); }, 0);
+                // loadGrowth / loadGrowthAnalysis sont définies dans le <script> plus tardif du document.
+                if (typeof loadGrowth === 'function') { loadGrowth(); loadGrowthAnalysis(); }
+                else setTimeout(function(){ if (typeof loadGrowth === 'function') { loadGrowth(); loadGrowthAnalysis(); } }, 0);
             } else if (section === 'invites') {
                 if (invitesEl) invitesEl.style.display = 'block';
                 // loadGuestVisits est définie dans le <script> plus tardif du document.
@@ -8545,6 +8578,115 @@
                 }).catch(function() {
                     el.innerHTML = '<div style="color:#f03e3e;padding:12px;">Erreur réseau. Réessayez avec « Actualiser ».</div>';
                 });
+        }
+
+        // ── ANALYSE DE LA SEMAINE (agent marketing, 2026-12-01) ─────────
+        var GA_CHANNELS = { reseaux_sociaux: 'Réseaux sociaux', prospection: 'Prospection', evenement: 'Événement', annonce_app: 'Annonce dans l’app', parrainage: 'Parrainage', partenariat_local: 'Partenariat local', produit: 'Amélioration de l’app' };
+        var GA_AUDIENCES = { clients: 'Clients', prestataires: 'Prestataires', les_deux: 'Clients et prestataires' };
+        var GA_EFFORTS = { faible: 'Moins de 30 min', moyen: 'Une demi-journée', important: 'Plus d’une demi-journée' };
+        var GA_KINDS = { post: 'Publication', message_prive: 'Message privé', email: 'E-mail', annonce: 'Annonce' };
+        var GA_PRIORITY = { clients: 'Priorité : attirer des clients', prestataires: 'Priorité : recruter des prestataires', les_deux: 'Priorité : clients et prestataires' };
+        var _gaDrafts = [], _gaPoll = null, _gaViewId = null, _gaLastError = '';
+        function _gaTok() { return localStorage.getItem('fa_genesis_admin_token') || ''; }
+        function _gaDate(iso) { return iso ? new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; }
+        function _gaVisible() { var el = document.getElementById('croissanceSection'); return !!el && el.style.display !== 'none'; }
+        function copyGaDraft(i, btn) {
+            var t = _gaDrafts[i] || '';
+            function done() { if (btn) { var o = btn.innerHTML; btn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> Copié'; setTimeout(function() { btn.innerHTML = o; }, 1800); } }
+            if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(done, function() { _gaCopyFallback(t); done(); }); }
+            else { _gaCopyFallback(t); done(); }
+        }
+        function _gaCopyFallback(t) {
+            var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} document.body.removeChild(ta);
+        }
+        function _gaGoto(ch, type) {
+            if (ch === 'prospection') goProspectsFor(type || '');
+            else if (ch === 'evenement') showSection('evenements');
+            else if (ch === 'annonce_app') showSection('nouvfonct');
+        }
+        function _gaRender(d) {
+            var el = document.getElementById('growthAnalysis');
+            if (!el) return;
+            var a = d && d.analysis;
+            var running = a && a.status === 'running';
+            var per = _grDays ? _grDays : 30;
+            var h = '<div class="ga-head"><div><h3><i class="fas fa-wand-magic-sparkles" aria-hidden="true" style="margin-right:6px;"></i>Analyse de la semaine</h3>'
+                + '<div class="ga-sub">Claude lit les chiffres ci-dessous (' + per + ' derniers jours) et propose 3 actions concrètes avec leurs brouillons. Rien n’est publié ni envoyé sans vous. Compter 1 à 3 minutes et quelques dizaines de centimes d’API par analyse.</div></div>'
+                + '<button type="button" class="ga-run" id="gaRunBtn" onclick="runGrowthAnalysisNow()"' + (running ? ' disabled' : '') + '>'
+                + (running ? '<i class="fas fa-circle-notch ga-spin" aria-hidden="true"></i> Analyse en cours…' : '<i class="fas fa-play" aria-hidden="true"></i> Lancer l’analyse') + '</button></div>';
+            if (_gaLastError) h += '<div class="ga-status ga-err" role="alert"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>' + _escHtml(_gaLastError) + '</div>';
+            if (d && d.api_key === false) h += '<div class="ga-status ga-err"><i class="fas fa-key" aria-hidden="true"></i>La variable ANTHROPIC_API_KEY n’est pas définie sur Render : l’analyse ne peut pas encore tourner.</div>';
+            if (!a) { el.innerHTML = h + '<div class="ga-status">Aucune analyse pour l’instant.</div>'; return; }
+            if (running) h += '<div class="ga-status" role="status"><i class="fas fa-circle-notch ga-spin" aria-hidden="true"></i>Analyse lancée le ' + _gaDate(a.created_at) + ' — elle s’affichera ici automatiquement.</div>';
+            else if (a.status === 'error') h += '<div class="ga-status ga-err" role="alert"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>' + _escHtml(a.error || 'L’analyse a échoué.') + '</div>';
+            var r = a.status === 'done' ? a.result : null;
+            if (r) {
+                _gaDrafts = [];
+                h += '<div class="ga-meta"><span>Analyse du ' + _gaDate(a.finished_at || a.created_at) + ' · ' + (a.days || 30) + ' derniers jours</span>'
+                    + '<span class="gr-pill need">' + _escHtml(GA_PRIORITY[r.priority] || '') + '</span></div>';
+                h += '<div class="ga-diag">' + _escHtml(r.diagnostic) + '</div>';
+                if (r.follow_up) h += '<div class="gr-note" style="margin-top:12px;"><strong>Depuis la dernière analyse :</strong> ' + _escHtml(r.follow_up) + '</div>';
+                h += '<div class="ga-actions">' + r.actions.map(function(x, i) {
+                    var c = '<div class="ga-action"><div class="ga-title"><span class="ga-rank" aria-label="Priorité ' + (i + 1) + '">' + (i + 1) + '</span><span>' + _escHtml(x.title) + '</span></div>'
+                        + '<div class="ga-tags"><span class="gv-chip">' + _escHtml(GA_AUDIENCES[x.audience] || '') + '</span><span class="gv-chip">' + _escHtml(GA_CHANNELS[x.channel] || '') + '</span>'
+                        + '<span class="gv-chip"><i class="far fa-clock" aria-hidden="true"></i> ' + _escHtml(GA_EFFORTS[x.effort] || '') + '</span></div>'
+                        + '<div class="ga-why">' + _escHtml(x.why) + '</div>';
+                    if (x.steps && x.steps.length) c += '<ol class="ga-steps">' + x.steps.map(function(st) { return '<li>' + _escHtml(st) + '</li>'; }).join('') + '</ol>';
+                    if (x.draft_text) {
+                        var k = _gaDrafts.length;
+                        _gaDrafts.push((x.draft_subject ? 'Objet : ' + x.draft_subject + '\n\n' : '') + x.draft_text);
+                        c += '<div><div class="ga-draft-bar"><span>Brouillon — ' + _escHtml(GA_KINDS[x.draft_kind] || '') + '</span>'
+                            + '<button type="button" class="gr-btn" onclick="copyGaDraft(' + k + ', this)"><i class="far fa-copy" aria-hidden="true"></i> Copier</button></div>'
+                            + '<div class="ga-draft" style="margin-top:6px;">' + (x.draft_subject ? '<div class="ga-draft-subj">Objet : ' + _escHtml(x.draft_subject) + '</div>' : '') + _escHtml(x.draft_text) + '</div></div>';
+                    }
+                    if (x.measure) c += '<div class="ga-measure"><strong>À suivre :</strong> ' + _escHtml(x.measure) + '</div>';
+                    if (x.channel === 'prospection' || x.channel === 'evenement' || x.channel === 'annonce_app') {
+                        var lbl = x.channel === 'prospection' ? 'Ouvrir Prospects' : (x.channel === 'evenement' ? 'Ouvrir Événements' : 'Ouvrir Nouvelles fonctionnalités');
+                        c += '<div><button type="button" class="gr-btn" onclick="_gaGoto(\'' + x.channel + '\', \'' + _escHtml(x.recruit_type || '') + '\')"><i class="fas fa-arrow-right" aria-hidden="true"></i> ' + lbl + '</button></div>';
+                    }
+                    return c + '</div>';
+                }).join('') + '</div>';
+                if ((r.data_gaps && r.data_gaps.length) || (r.cautions && r.cautions.length)) {
+                    h += '<div class="ga-lists">'
+                        + (r.cautions && r.cautions.length ? '<div><h4>Points de vigilance</h4><ul>' + r.cautions.map(function(t) { return '<li>' + _escHtml(t) + '</li>'; }).join('') + '</ul></div>' : '')
+                        + (r.data_gaps && r.data_gaps.length ? '<div><h4>Ce qui manque dans les données</h4><ul>' + r.data_gaps.map(function(t) { return '<li>' + _escHtml(t) + '</li>'; }).join('') + '</ul></div>' : '')
+                        + '</div>';
+                }
+                h += '<div style="font-size:11px;color:#666;margin-top:14px;">Brouillons rédigés par une IA à partir des chiffres de GENESIS : relisez-les avant toute publication.</div>';
+            }
+            var hist = (d.history || []).filter(function(x) { return x.status === 'done'; });
+            if (hist.length > 1) {
+                h += '<div class="ga-meta"><label for="gaHistory">Analyses précédentes :</label><select id="gaHistory" onchange="loadGrowthAnalysis(this.value)">'
+                    + hist.map(function(x) { return '<option value="' + _escHtml(x.id) + '"' + (a && x.id === a.id ? ' selected' : '') + '>' + _gaDate(x.created_at) + (x.title ? ' — ' + _escHtml(x.title) : '') + '</option>'; }).join('')
+                    + '</select></div>';
+            }
+            el.innerHTML = h;
+        }
+        function loadGrowthAnalysis(id) {
+            if (id !== undefined) _gaViewId = id || null;
+            clearTimeout(_gaPoll);
+            var el = document.getElementById('growthAnalysis');
+            if (!el) return;
+            if (!el.innerHTML) el.innerHTML = '<div class="ga-status">Chargement…</div>';
+            fetch(API_BASE_URL + '/api/admin/growth/analysis' + (_gaViewId ? '?id=' + encodeURIComponent(_gaViewId) : ''), { headers: { 'Authorization': 'Bearer ' + _gaTok() } })
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    if (!d || !d.ok) { el.innerHTML = '<div class="ga-status ga-err">Impossible de charger l’analyse.</div>'; return; }
+                    _gaRender(d);
+                    if (d.analysis && d.analysis.status === 'running' && _gaVisible()) _gaPoll = setTimeout(function() { loadGrowthAnalysis(); }, 5000);
+                }).catch(function() { el.innerHTML = '<div class="ga-status ga-err">Erreur réseau. Réessayez.</div>'; });
+        }
+        function runGrowthAnalysisNow() {
+            var btn = document.getElementById('gaRunBtn');
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-circle-notch ga-spin" aria-hidden="true"></i> Lancement…'; }
+            _gaViewId = null;
+            fetch(API_BASE_URL + '/api/admin/growth/analysis', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + _gaTok() }, body: JSON.stringify({ days: _grDays || 30 }) })
+                .then(function(r) { return r.json().then(function(j) { return { status: r.status, body: j }; }); })
+                .then(function(x) {
+                    _gaLastError = (x.status === 202 || x.status === 409) ? '' : ((x.body && x.body.error) || 'Lancement impossible.');
+                    loadGrowthAnalysis();
+                }).catch(function() { _gaLastError = 'Erreur réseau. Réessayez.'; loadGrowthAnalysis(); });
         }
 
         // ── INVITÉS (visites sans compte) ───────────────────────────────

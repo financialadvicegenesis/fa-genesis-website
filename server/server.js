@@ -14166,11 +14166,8 @@ function noteDirectorySearch(req, info, found) {
  * GET /api/admin/growth?days=7|30|90|365|0 (0 = depuis le début, défaut 30)
  * Parcours clients / prestataires, origine des inscriptions, demande non satisfaite, 12 semaines.
  */
-app.get('/api/admin/growth', function(req, res) {
-    try {
-        var d = parseInt(req.query.days, 10);
-        var days = [0, 7, 30, 90, 365].indexOf(d) !== -1 ? d : 30;
-        var report = Growth.buildReport({
+function buildGrowthReport(days) {
+    return Growth.buildReport({
             users: loadUsers(),
             partners: loadPartners(),
             orders: loadOrders(),
@@ -14187,10 +14184,116 @@ app.get('/api/admin/growth', function(req, res) {
             partnerTypes: PARTNER_TYPES,
             typeLabel: function(t) { return partnerTypeLabelFor(null, t); }
         });
+}
+var GROWTH_DAYS_ALLOWED = [0, 7, 30, 90, 365];
+app.get('/api/admin/growth', function(req, res) {
+    try {
+        var d = parseInt(req.query.days, 10);
+        var report = buildGrowthReport(GROWTH_DAYS_ALLOWED.indexOf(d) !== -1 ? d : 30);
         report.channel_labels = Growth.CHANNEL_LABELS;
         res.json(report);
     } catch (e) {
         console.error('[GROWTH] Erreur rapport:', e);
+        res.status(500).json({ ok: false, error: 'Erreur serveur' });
+    }
+});
+
+// ── Analyse de la semaine (agent marketing, 2026-12-01) ──
+// Claude lit le rapport (agrégats seulement) et propose 3 actions + brouillons ; il ne publie ni
+// n'envoie rien. Tâche de fond (délai Cloudflare de 100 s) : POST lance, l'admin relit le résultat
+// par GET. Une seule analyse à la fois. 20 dernières gardées (collection growth_analyses).
+var GROWTH_ANALYSES_FILE = path.join(DATA_DIR, 'growth_analyses.json');
+var GROWTH_ANALYSES_KEEP = 20;
+var GROWTH_ANALYSIS_STALE_MS = 30 * 60000;
+function loadGrowthAnalyses() {
+    try {
+        var d = fs.existsSync(GROWTH_ANALYSES_FILE) ? JSON.parse(fs.readFileSync(GROWTH_ANALYSES_FILE, 'utf8')) : [];
+        return Array.isArray(d) ? d : [];
+    } catch (e) { return []; }
+}
+function saveGrowthAnalyses(list) {
+    list = list.slice().sort(function(a, b) { return String(b.created_at).localeCompare(String(a.created_at)); }).slice(0, GROWTH_ANALYSES_KEEP);
+    try { fs.writeFileSync(GROWTH_ANALYSES_FILE, JSON.stringify(list, null, 2), 'utf8'); }
+    catch (e) { console.error('[CROISSANCE-IA] Erreur écriture:', e.message); }
+    persistentStore.persistToCloud('growth_analyses', list).catch(function() {});
+    return list;
+}
+function _updateGrowthAnalysis(id, patch) {
+    var list = loadGrowthAnalyses();
+    var a = list.find(function(x) { return x.id === id; });
+    if (!a) return null;
+    Object.assign(a, patch);
+    saveGrowthAnalyses(list);
+    return a;
+}
+// Une analyse « en cours » depuis plus de 30 min (serveur redémarré pendant l'appel) n'en est plus une.
+function _growthAnalysisView(a) {
+    if (a && a.status === 'running' && Date.now() - new Date(a.created_at).getTime() > GROWTH_ANALYSIS_STALE_MS) {
+        return Object.assign({}, a, { status: 'error', error: 'Analyse interrompue (le serveur a redémarré). Relancez-la.' });
+    }
+    return a;
+}
+function runGrowthAnalysis(id, days) {
+    var report, previous;
+    try {
+        report = buildGrowthReport(days);
+        previous = loadGrowthAnalyses().filter(function(x) { return x.status === 'done' && x.id !== id; })
+            .sort(function(a, b) { return String(b.created_at).localeCompare(String(a.created_at)); })[0] || null;
+    } catch (e) {
+        _updateGrowthAnalysis(id, { status: 'error', error: 'Calcul des chiffres impossible : ' + e.message, finished_at: new Date().toISOString() });
+        return Promise.resolve();
+    }
+    return aiService.analyzeGrowth(Growth.buildAnalysisSystemPrompt(), Growth.buildAnalysisUserContent(report, previous, Date.now()), Growth.ANALYSIS_SCHEMA)
+        .then(function(out) {
+            var now = new Date().toISOString();
+            var clean = out && out.success ? Growth.cleanAnalysis(out.result, PARTNER_TYPE_VALUES) : null;
+            if (!clean) {
+                _updateGrowthAnalysis(id, { status: 'error', error: (out && out.error) || 'Réponse inutilisable, relancez l’analyse.', finished_at: now });
+                return;
+            }
+            var u = out.usage || {};
+            _updateGrowthAnalysis(id, { status: 'done', result: clean, model: out.model || null, finished_at: now,
+                usage: { input_tokens: u.input_tokens || 0, output_tokens: u.output_tokens || 0 } });
+            console.log('[CROISSANCE-IA] Analyse ' + id + ' terminée (' + (u.input_tokens || 0) + ' + ' + (u.output_tokens || 0) + ' jetons)');
+        })
+        .catch(function(e) {
+            _updateGrowthAnalysis(id, { status: 'error', error: 'Erreur : ' + ((e && e.message) || e), finished_at: new Date().toISOString() });
+        });
+}
+
+/** POST /api/admin/growth/analysis { days } → lance l'analyse (202), ou 409 si une autre tourne. */
+app.post('/api/admin/growth/analysis', function(req, res) {
+    try {
+        var d = parseInt((req.body || {}).days, 10);
+        var days = GROWTH_DAYS_ALLOWED.indexOf(d) !== -1 && d !== 0 ? d : 30;
+        var list = loadGrowthAnalyses();
+        var running = list.map(_growthAnalysisView).find(function(x) { return x.status === 'running'; });
+        if (running) return res.status(409).json({ ok: false, error: 'Une analyse est déjà en cours.', analysis: running });
+        if (!aiService.analyzeGrowth || !process.env.ANTHROPIC_API_KEY) {
+            return res.status(503).json({ ok: false, code: 'no_api_key', error: 'L’analyse utilise l’API Claude : ajoutez la variable ANTHROPIC_API_KEY sur Render (clé créée sur console.anthropic.com).' });
+        }
+        var a = { id: 'GA-' + crypto.randomBytes(5).toString('hex').toUpperCase(), status: 'running', days: days, created_at: new Date().toISOString(),
+                  by: (req.admin && req.admin.email) || null };
+        list.push(a);
+        saveGrowthAnalyses(list);
+        runGrowthAnalysis(a.id, days);
+        res.status(202).json({ ok: true, analysis: a });
+    } catch (e) {
+        console.error('[CROISSANCE-IA] Erreur lancement:', e);
+        res.status(500).json({ ok: false, error: 'Erreur serveur' });
+    }
+});
+
+/** GET /api/admin/growth/analysis → dernière analyse (détail) + historique court. */
+app.get('/api/admin/growth/analysis', function(req, res) {
+    try {
+        var list = loadGrowthAnalyses().map(_growthAnalysisView)
+            .sort(function(a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
+        var wanted = req.query.id ? list.find(function(x) { return x.id === req.query.id; }) : list[0];
+        res.json({ ok: true, analysis: wanted || null, history: list.map(function(x) {
+            return { id: x.id, status: x.status, days: x.days, created_at: x.created_at, title: x.result && x.result.actions && x.result.actions[0] ? x.result.actions[0].title : '' };
+        }), api_key: !!process.env.ANTHROPIC_API_KEY });
+    } catch (e) {
         res.status(500).json({ ok: false, error: 'Erreur serveur' });
     }
 });

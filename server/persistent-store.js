@@ -74,7 +74,9 @@ var COLLECTIONS = [
     // Visites invitées (mesure d'audience anonyme, admin → « Invités »)
     'guest_visits',
     // Recherches sans résultat, comptées par jour sans lien avec une personne (admin → « Croissance »)
-    'demand_signals'
+    'demand_signals',
+    // Analyses de la semaine (agent marketing de l'admin → « Croissance »)
+    'growth_analyses'
 ];
 
 /**
