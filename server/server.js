@@ -14203,7 +14203,7 @@ app.get('/api/admin/growth', function(req, res) {
 // n'envoie rien. Tâche de fond (délai Cloudflare de 100 s) : POST lance, l'admin relit le résultat
 // par GET. Une seule analyse à la fois. 20 dernières gardées (collection growth_analyses).
 var GROWTH_ANALYSES_FILE = path.join(DATA_DIR, 'growth_analyses.json');
-var GROWTH_ANALYSES_KEEP = 20;
+var GROWTH_ANALYSES_KEEP = 40;   // tous modes confondus (actions, plans de contenu, questions)
 var GROWTH_ANALYSIS_STALE_MS = 30 * 60000;
 function loadGrowthAnalyses() {
     try {
@@ -14233,50 +14233,91 @@ function _growthAnalysisView(a) {
     }
     return a;
 }
-function runGrowthAnalysis(id, days) {
-    var report, previous;
+// Besoins réels (qui achète quoi, prestations demandées, matière visuelle) — growth.js : buildNeedsDigest.
+function buildGrowthNeeds(days) {
+    return Growth.buildNeedsDigest({
+        users: loadUsers(), partners: loadPartners(), orders: loadOrders(), requests: loadPartnerRequests(), now: Date.now(), days: days
+    }, {
+        partnerIsListed: partnerIsListed,
+        partnerListedInType: partnerListedInType,
+        serviceCategoryOf: serviceCategoryOf,
+        partnerTypes: PARTNER_TYPES,
+        typeLabel: function(t) { return partnerTypeLabelFor(null, t); },
+        portfolioItemPublic: function(it) { return !isPortfolioExternalLink(it) && imageIsPublic(it.moderation); },
+        reviewsOf: function(id) { try { return publishedPartnerReviews(id); } catch (e) { return []; } }
+    });
+}
+// Trois modes de l'expert marketing (2026-12-01) : weekly = 3 actions de la semaine ; content = plan
+// de contenu réseaux sociaux (5 contenus scénarisés) ; question = conseil sur une question libre.
+var GROWTH_KINDS = ['weekly', 'content', 'question'];
+function _growthKind(x) { return GROWTH_KINDS.indexOf(x && x.kind) !== -1 ? x.kind : 'weekly'; }
+function _latestDone(kind, exceptId) {
+    return loadGrowthAnalyses().filter(function(x) { return x.status === 'done' && x.id !== exceptId && _growthKind(x) === kind; })
+        .sort(function(a, b) { return String(b.created_at).localeCompare(String(a.created_at)); })[0] || null;
+}
+function runGrowthAnalysis(id, days, kind, opts) {
+    opts = opts || {};
+    var job;
     try {
-        report = buildGrowthReport(days);
-        previous = loadGrowthAnalyses().filter(function(x) { return x.status === 'done' && x.id !== id; })
-            .sort(function(a, b) { return String(b.created_at).localeCompare(String(a.created_at)); })[0] || null;
+        var report = buildGrowthReport(days);
+        if (kind === 'content') {
+            var prev = _latestDone('content', id);
+            job = { system: Growth.buildContentSystemPrompt(), schema: Growth.CONTENT_SCHEMA, effort: 'high', clean: Growth.cleanContentPlan,
+                    user: Growth.buildContentUserContent(report, buildGrowthNeeds(days), prev && prev.result ? prev.result.pieces.map(function(p) { return p.title; }) : [], opts.focus || '', Date.now()) };
+        } else if (kind === 'question') {
+            job = { system: Growth.buildQuestionSystemPrompt(), schema: Growth.QUESTION_SCHEMA, effort: 'medium', clean: Growth.cleanAnswer,
+                    user: Growth.buildQuestionUserContent(opts.question, report, buildGrowthNeeds(days), Date.now()) };
+        } else {
+            job = { system: Growth.buildAnalysisSystemPrompt(), schema: Growth.ANALYSIS_SCHEMA, effort: 'high',
+                    clean: function(r) { return Growth.cleanAnalysis(r, PARTNER_TYPE_VALUES); },
+                    user: Growth.buildAnalysisUserContent(report, _latestDone('weekly', id), Date.now()) };
+        }
     } catch (e) {
         _updateGrowthAnalysis(id, { status: 'error', error: 'Calcul des chiffres impossible : ' + e.message, finished_at: new Date().toISOString() });
         return Promise.resolve();
     }
-    return aiService.analyzeGrowth(Growth.buildAnalysisSystemPrompt(), Growth.buildAnalysisUserContent(report, previous, Date.now()), Growth.ANALYSIS_SCHEMA)
+    return aiService.analyzeGrowth(job.system, job.user, job.schema, job.effort)
         .then(function(out) {
             var now = new Date().toISOString();
-            var clean = out && out.success ? Growth.cleanAnalysis(out.result, PARTNER_TYPE_VALUES) : null;
+            var clean = out && out.success ? job.clean(out.result) : null;
             if (!clean) {
-                _updateGrowthAnalysis(id, { status: 'error', error: (out && out.error) || 'Réponse inutilisable, relancez l’analyse.', finished_at: now });
+                _updateGrowthAnalysis(id, { status: 'error', error: (out && out.error) || 'Réponse inutilisable, relancez.', finished_at: now });
                 return;
             }
             var u = out.usage || {};
             _updateGrowthAnalysis(id, { status: 'done', result: clean, model: out.model || null, finished_at: now,
                 usage: { input_tokens: u.input_tokens || 0, output_tokens: u.output_tokens || 0 } });
-            console.log('[CROISSANCE-IA] Analyse ' + id + ' terminée (' + (u.input_tokens || 0) + ' + ' + (u.output_tokens || 0) + ' jetons)');
+            console.log('[CROISSANCE-IA] ' + kind + ' ' + id + ' terminé (' + (u.input_tokens || 0) + ' + ' + (u.output_tokens || 0) + ' jetons)');
         })
         .catch(function(e) {
             _updateGrowthAnalysis(id, { status: 'error', error: 'Erreur : ' + ((e && e.message) || e), finished_at: new Date().toISOString() });
         });
 }
 
-/** POST /api/admin/growth/analysis { days } → lance l'analyse (202), ou 409 si une autre tourne. */
+/** POST /api/admin/growth/analysis { days, kind: weekly|content|question, question, focus } → 202, ou 409 si une autre tourne. */
 app.post('/api/admin/growth/analysis', function(req, res) {
     try {
-        var d = parseInt((req.body || {}).days, 10);
-        var days = GROWTH_DAYS_ALLOWED.indexOf(d) !== -1 && d !== 0 ? d : 30;
+        var b = req.body || {};
+        var kind = GROWTH_KINDS.indexOf(b.kind) !== -1 ? b.kind : 'weekly';
+        var d = parseInt(b.days, 10);
+        // Plan de contenu : 90 jours par défaut (plus de besoins observés qu'en 30 jours).
+        var days = GROWTH_DAYS_ALLOWED.indexOf(d) !== -1 && d !== 0 ? d : (kind === 'content' ? 90 : 30);
+        var question = typeof b.question === 'string' ? b.question.trim().slice(0, 1500) : '';
+        if (kind === 'question' && question.length < 5) return res.status(400).json({ ok: false, error: 'Écrivez votre question.' });
+        var focus = ['entreprises', 'particuliers', 'etudiants', 'associations', 'prestataires'].indexOf(b.focus) !== -1 ? b.focus : '';
         var list = loadGrowthAnalyses();
         var running = list.map(_growthAnalysisView).find(function(x) { return x.status === 'running'; });
-        if (running) return res.status(409).json({ ok: false, error: 'Une analyse est déjà en cours.', analysis: running });
+        if (running) return res.status(409).json({ ok: false, error: 'Une demande est déjà en cours, attendez sa réponse.', analysis: running });
         if (!aiService.analyzeGrowth || !process.env.ANTHROPIC_API_KEY) {
-            return res.status(503).json({ ok: false, code: 'no_api_key', error: 'L’analyse utilise l’API Claude : ajoutez la variable ANTHROPIC_API_KEY sur Render (clé créée sur console.anthropic.com).' });
+            return res.status(503).json({ ok: false, code: 'no_api_key', error: 'L’expert marketing utilise l’API Claude : ajoutez la variable ANTHROPIC_API_KEY sur Render (clé créée sur console.anthropic.com).' });
         }
-        var a = { id: 'GA-' + crypto.randomBytes(5).toString('hex').toUpperCase(), status: 'running', days: days, created_at: new Date().toISOString(),
+        var a = { id: 'GA-' + crypto.randomBytes(5).toString('hex').toUpperCase(), kind: kind, status: 'running', days: days, created_at: new Date().toISOString(),
                   by: (req.admin && req.admin.email) || null };
+        if (question) a.question = question;
+        if (focus) a.focus = focus;
         list.push(a);
         saveGrowthAnalyses(list);
-        runGrowthAnalysis(a.id, days);
+        runGrowthAnalysis(a.id, days, kind, { question: question, focus: focus });
         res.status(202).json({ ok: true, analysis: a });
     } catch (e) {
         console.error('[CROISSANCE-IA] Erreur lancement:', e);
@@ -14284,15 +14325,21 @@ app.post('/api/admin/growth/analysis', function(req, res) {
     }
 });
 
-/** GET /api/admin/growth/analysis → dernière analyse (détail) + historique court. */
+/** GET /api/admin/growth/analysis?kind=weekly|content|question[&id=] → dernière demande de ce mode + historique. */
 app.get('/api/admin/growth/analysis', function(req, res) {
     try {
-        var list = loadGrowthAnalyses().map(_growthAnalysisView)
+        var kind = GROWTH_KINDS.indexOf(req.query.kind) !== -1 ? req.query.kind : 'weekly';
+        var all = loadGrowthAnalyses().map(_growthAnalysisView)
             .sort(function(a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
+        var list = all.filter(function(x) { return _growthKind(x) === kind; });
         var wanted = req.query.id ? list.find(function(x) { return x.id === req.query.id; }) : list[0];
-        res.json({ ok: true, analysis: wanted || null, history: list.map(function(x) {
-            return { id: x.id, status: x.status, days: x.days, created_at: x.created_at, title: x.result && x.result.actions && x.result.actions[0] ? x.result.actions[0].title : '' };
-        }), api_key: !!process.env.ANTHROPIC_API_KEY });
+        var running = all.find(function(x) { return x.status === 'running'; }) || null;
+        res.json({ ok: true, kind: kind, analysis: wanted || null, running: running ? { id: running.id, kind: _growthKind(running) } : null,
+            history: list.map(function(x) {
+                var r = x.result || {};
+                var title = kind === 'question' ? (x.question || '') : (kind === 'content' ? (r.pieces && r.pieces[0] ? r.pieces[0].title : '') : (r.actions && r.actions[0] ? r.actions[0].title : ''));
+                return { id: x.id, status: x.status, days: x.days, created_at: x.created_at, title: String(title).slice(0, 90) };
+            }), api_key: !!process.env.ANTHROPIC_API_KEY });
     } catch (e) {
         res.status(500).json({ ok: false, error: 'Erreur serveur' });
     }

@@ -195,23 +195,26 @@ var GROWTH_ANALYSIS_MODEL = 'claude-opus-5-5';
  * @param {Object} schema - schéma JSON de la réponse (growth.js : ANALYSIS_SCHEMA)
  * @returns {Promise<Object>} { success, result, model, usage } ou { success:false, unavailable, error }
  */
-function analyzeGrowth(systemPrompt, userContent, schema) {
+// effort : 'high' par défaut (actions de la semaine, plan de contenu), 'medium' pour une question.
+function analyzeGrowth(systemPrompt, userContent, schema, effort) {
     var client = _getAnthropicClient();
     if (!client) return Promise.resolve({ success: false, unavailable: true, error: 'Clé API Claude absente (variable ANTHROPIC_API_KEY sur Render).' });
+    // Plan de contenu = longue réponse (5 scripts détaillés) : streaming + finalMessage(), sinon le
+    // SDK refuse un max_tokens élevé sans streaming (« Streaming is required… »).
     var params = {
         model: GROWTH_ANALYSIS_MODEL,
-        max_tokens: 16000,
+        max_tokens: 32000,
         thinking: { type: 'adaptive' },
-        output_config: { effort: 'high', format: { type: 'json_schema', schema: schema } },
+        output_config: { effort: ['low', 'medium', 'high', 'xhigh'].indexOf(effort) !== -1 ? effort : 'high', format: { type: 'json_schema', schema: schema } },
         system: systemPrompt,
         messages: [{ role: 'user', content: String(userContent || '') }]
     };
     var opts = { timeout: 600000 };
-    return client.beta.messages.create(Object.assign({ betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, params), opts)
+    return client.beta.messages.stream(Object.assign({ betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, params), opts).finalMessage()
     .catch(function(err) {
         if (Anthropic && err instanceof Anthropic.BadRequestError) {
             console.warn('[CROISSANCE-IA] 400 avec repli, nouvelle tentative sans :', err.message);
-            return client.messages.create(params, opts);
+            return client.messages.stream(params, opts).finalMessage();
         }
         throw err;
     }).then(function(response) {
