@@ -8691,8 +8691,14 @@
                         h += '</tbody></table></div>';
                         var camps = Object.keys(ac.campaigns || {});
                         if (camps.length) h += '<div class="gr-chips">' + camps.map(function(c) { return '<span class="gv-chip">Campagne « ' + _escHtml(c) + ' » · ' + ac.campaigns[c] + '</span>'; }).join('') + '</div>';
+                        // Réponses à « Comment avez-vous connu GENESIS ? » (plusieurs cases possibles)
+                        if (ac.declared && ac.declared.length) {
+                            var dmap = {}; ac.declared.forEach(function(x) { dmap[x.label] = x.count; });
+                            h += '<h3 style="margin-top:18px;">Réponses à « Comment avez-vous connu GENESIS ? » — ' + ac.declared_answered + ' inscrit' + (ac.declared_answered > 1 ? 's ont' : ' a') + ' répondu</h3>' + _gvBars(dmap);
+                            if (ac.declared_other && ac.declared_other.length) h += '<div style="font-size:12px;color:#aaa;margin-top:8px;line-height:1.6;"><strong style="color:#ddd;">« Autre » :</strong> ' + ac.declared_other.map(function(o) { return '« ' + _escHtml(o.text) + ' »' + (o.role === 'prestataire' ? ' <span style="color:#777;">(prestataire)</span>' : ''); }).join(' · ') + '</div>';
+                        }
                     }
-                    h += '<div style="font-size:11.5px;color:#777;margin-top:12px;line-height:1.6;">Mesure démarrée le 1er décembre 2026 : les inscriptions plus anciennes apparaissent en « Avant la mesure ». Pour qu’une publication soit reconnue, ajoutez à son lien <code style="color:#ccc;">?src=instagram</code> (ou tiktok, linkedin, facebook…) ; les liens d’invitation de l’onglet Prospects portent déjà <code style="color:#ccc;">?src=invitation</code>. Une inscription faite dans l’app téléchargée sur un store apparaît en « Application » : les stores ne disent pas d’où vient la personne.</div>';
+                    h += '<div style="font-size:11.5px;color:#777;margin-top:12px;line-height:1.6;">Mesure démarrée le 1er décembre 2026 : les inscriptions plus anciennes apparaissent en « Avant la mesure ». Pour qu’une publication soit reconnue, ajoutez à son lien <code style="color:#ccc;">?src=instagram</code> (ou tiktok, linkedin, facebook…) ; les liens d’invitation de l’onglet Prospects portent déjà <code style="color:#ccc;">?src=invitation</code>. Une inscription faite dans l’app téléchargée sur un store apparaît en « Application » (les stores ne disent pas d’où vient la personne), sauf si elle a répondu à « Comment avez-vous connu GENESIS ? » : sa réponse s’affiche alors avec la mention « déclaré ». Un lien ?src= mesuré prime toujours sur la réponse déclarée.</div>';
                     h += '</div>';
                     // 6) 12 semaines
                     var wk = d.weekly || [];

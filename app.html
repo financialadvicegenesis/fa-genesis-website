@@ -2777,15 +2777,15 @@ a.sh-a{display:flex!important;align-items:center;justify-content:center;gap:8px;
      même piège de timing inter-<script> déjà rencontré par le passé sur ce fichier
      (voir mobile-bridge.js et son historique de ReferenceError cross-script-tag). -->
 <script src="app-i18n.js?v=20261018c"></script>
-<script src="app-i18n-en.js?v=20261126a"></script>
-<script src="app-i18n-es.js?v=20261126a"></script>
-<script src="app-i18n-hi.js?v=20261126a"></script>
-<script src="app-i18n-pt.js?v=20261126a"></script>
-<script src="app-i18n-ja.js?v=20261126a"></script>
-<script src="app-i18n-zh.js?v=20261126a"></script>
-<script src="app-i18n-ar.js?v=20261126a"></script>
-<script src="app-i18n-it.js?v=20261126a"></script>
-<script src="app-i18n-de.js?v=20261126a"></script>
+<script src="app-i18n-en.js?v=20261201a"></script>
+<script src="app-i18n-es.js?v=20261201a"></script>
+<script src="app-i18n-hi.js?v=20261201a"></script>
+<script src="app-i18n-pt.js?v=20261201a"></script>
+<script src="app-i18n-ja.js?v=20261201a"></script>
+<script src="app-i18n-zh.js?v=20261201a"></script>
+<script src="app-i18n-ar.js?v=20261201a"></script>
+<script src="app-i18n-it.js?v=20261201a"></script>
+<script src="app-i18n-de.js?v=20261201a"></script>
 <!-- Détecteur de liens externes / coordonnées : MÊME fichier que le serveur (server/link-guard.js),
      pour que l'app refuse exactement ce que le serveur refuse. Facultatif côté app : s'il ne
      charge pas, le serveur bloque quand même (voir les gardes `window.LinkGuard`). -->
@@ -3554,6 +3554,7 @@ function _genesisVersionFooter(){
             <button class="reg-eye" id="ptnr-reg-pass-eye" onclick="regTogglePwd('ptnr-reg-pass','ptnr-reg-pass-eye')" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
           </div>
             <input class="ptnr-input" id="ptnr-reg-referral" type="text" placeholder="Code de parrainage (optionnel)" onkeydown="if(event.key==='Enter')_ptnrRegSubmit()">
+            <div data-heard-from id="ptnr-reg-heard"></div>
             <div class="pv-note" style="margin:0 0 12px;"><i class="fa-solid fa-shield-halved" style="color:#FFD700;margin-right:5px;"></i>Étape suivante : votre pièce d’identité, une courte vidéo de votre visage et vos justificatifs. Votre profil devient visible des clients une fois ces documents validés.</div>
             <div class="ptnr-login-err" id="ptnr-reg-err"></div>
             <button class="ptnr-login-btn" id="ptnr-reg-btn" onclick="_ptnrRegSubmit()">CRÉER MON COMPTE</button>
@@ -16602,6 +16603,9 @@ function _ptnrRegSubmit(){
   if(!prenom.trim()||!nom.trim()||!email.trim()||!partnerType||!password){
     if(errEl){errEl.textContent='Merci de remplir tous les champs obligatoires.';errEl.className='ptnr-login-err on';} return;
   }
+  // « Comment avez-vous connu GENESIS ? » : facultatif, mais « Autre » coché doit être précisé.
+  var _hfBody = {};
+  if(window.HeardFrom){ var _hf=HeardFrom.attach(_hfBody,'ptnr-reg-heard'); if(_hf.error){ if(errEl){errEl.textContent=_hf.error;errEl.className='ptnr-login-err on';} return; } }
   // Ville affichée sur la fiche publique : jamais d'e-mail, de téléphone ni de lien (le remplissage
   // automatique du téléphone y a déjà mis une adresse e-mail, visible ensuite par tous les clients).
   // Ville obligatoire (2026-11-18) : elle s'affiche sur la fiche publique de TOUS les prestataires.
@@ -16635,7 +16639,7 @@ function _ptnrRegSubmit(){
   fetch(_ptnrApiUrl()+'/api/partner/auth/register',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({prenom:prenom.trim(), nom:nom.trim(), email:email.trim(), telephone:telephone.trim(), city:ville.trim(), country:country, password:password, partner_type:partnerType, partner_type_other:partnerTypeOther, secondary_types:_ptnrRegSecondary.filter(function(t){ return t!==partnerType; }), company:company.trim(), referralCode:referralCode, _ft:_ptnrRegOpenedAt, legal_profile:_legal.data.legal_profile, siret:_legal.data.siret, company_name:_legal.data.company_name, representative:_legal.data.representative, registered:_legal.data.registered, registration_number:_legal.data.registration_number, siret_pending:_legal.data.siret_pending===true, acquisition:(typeof window.faAcquisition==='function'?window.faAcquisition():undefined)}),
+    body:JSON.stringify({prenom:prenom.trim(), nom:nom.trim(), email:email.trim(), telephone:telephone.trim(), city:ville.trim(), country:country, password:password, partner_type:partnerType, partner_type_other:partnerTypeOther, secondary_types:_ptnrRegSecondary.filter(function(t){ return t!==partnerType; }), company:company.trim(), referralCode:referralCode, _ft:_ptnrRegOpenedAt, legal_profile:_legal.data.legal_profile, siret:_legal.data.siret, company_name:_legal.data.company_name, representative:_legal.data.representative, registered:_legal.data.registered, registration_number:_legal.data.registration_number, siret_pending:_legal.data.siret_pending===true, acquisition:(typeof window.faAcquisition==='function'?window.faAcquisition():undefined), heard_from:_hfBody.heard_from, heard_from_other:_hfBody.heard_from_other}),
     signal: _ptnrRegCtrl ? _ptnrRegCtrl.signal : undefined
   }).then(function(r){return r.text().then(function(t){try{return JSON.parse(t);}catch(e){throw new Error('Réponse serveur invalide');}});})
   .then(function(res){
@@ -20585,6 +20589,9 @@ function regStepIdentity(){
     if(co.error){ if(ge){ge.textContent=co.error;ge.classList.add('on');} return; }
     for(var ck in co.data){ if(co.data.hasOwnProperty(ck)) regData[ck]=co.data[ck]; }
   }
+  // « Comment avez-vous connu GENESIS ? » : facultatif, mais « Autre » coché doit être précisé.
+  delete regData.heard_from; delete regData.heard_from_other;
+  if(window.HeardFrom){ var _hf=HeardFrom.attach(regData,'reg-heard'); if(_hf.error){ if(ge){ge.textContent=_hf.error;ge.classList.add('on');} return; } }
   regData.prenom=prenom; if(nom) regData.nom=nom; if(tel) regData.telephone=tel; if(referral) regData.referralCode=referral;
   if(regData.accountType==='etudiant' && _regCertBase64) regData.studentCertificate = _regCertBase64;
   var btn=document.getElementById('reg-btn3');
@@ -21399,6 +21406,8 @@ function regHandleEnter(e, fn){ if(e.key==='Enter'||e.keyCode===13) fn(); }
           <label class="reg-label" for="reg-referral">Code de parrainage</label>
           <input id="reg-referral" class="reg-input" type="text" placeholder="USR-XXXXXXXX (optionnel)" onkeydown="regHandleEnter(event,regStepIdentity)">
         </div>
+        <!-- « Comment avez-vous connu GENESIS ? » (facultatif, heard-from.js) -->
+        <div class="reg-field" data-heard-from id="reg-heard"></div>
         <!-- Justificatif étudiant (visible uniquement si profil = étudiant) -->
         <div id="reg-cert-section" style="display:none;margin-bottom:8px;">
           <div style="background:rgba(234,179,8,.06);border:1.5px solid rgba(234,179,8,.25);border-radius:12px;padding:14px;">
@@ -21446,6 +21455,7 @@ function regHandleEnter(e, fn){ if(e.key==='Enter'||e.keyCode===13) fn(); }
 <script src="https://js.stripe.com/v3/"></script>
 <script src="config.js" defer></script>
 <script src="acquisition.js?v=20261201" defer></script>
+<script src="heard-from.js?v=20261201" defer></script>
 <script src="pwa-init.js?v=20261016" defer></script>
 
 <!-- ══ MOTEUR TECH : réseau neuronal de particules ══ -->

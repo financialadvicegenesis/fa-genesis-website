@@ -96,15 +96,15 @@ header{position:sticky;top:0;z-index:100;display:flex;align-items:center;justify
 .login-link a{color:var(--gold);font-weight:700;text-decoration:none}
 </style>
 <script src="app-i18n.js?v=20261111h"></script>
-<script src="app-i18n-en.js?v=20261111h"></script>
-<script src="app-i18n-es.js?v=20261111h"></script>
-<script src="app-i18n-pt.js?v=20261111h"></script>
-<script src="app-i18n-ar.js?v=20261111h"></script>
-<script src="app-i18n-de.js?v=20261111h"></script>
-<script src="app-i18n-zh.js?v=20261111h"></script>
-<script src="app-i18n-it.js?v=20261111h"></script>
-<script src="app-i18n-ja.js?v=20261111h"></script>
-<script src="app-i18n-hi.js?v=20261111h"></script>
+<script src="app-i18n-en.js?v=20261201a"></script>
+<script src="app-i18n-es.js?v=20261201a"></script>
+<script src="app-i18n-pt.js?v=20261201a"></script>
+<script src="app-i18n-ar.js?v=20261201a"></script>
+<script src="app-i18n-de.js?v=20261201a"></script>
+<script src="app-i18n-zh.js?v=20261201a"></script>
+<script src="app-i18n-it.js?v=20261201a"></script>
+<script src="app-i18n-ja.js?v=20261201a"></script>
+<script src="app-i18n-hi.js?v=20261201a"></script>
 <script>if (typeof AppI18n !== 'undefined') AppI18n.initAppLanguage();</script>
 <script src="site-lang-picker.js?v=20261014"></script>
 </head>
@@ -281,6 +281,7 @@ header{position:sticky;top:0;z-index:100;display:flex;align-items:center;justify
       <label class="frm-label">Code de parrainage (optionnel)</label>
       <input class="frm-input" id="f-ref" type="text" placeholder="USR-XXXXXXXX" autocomplete="off">
     </div>
+    <div class="frm-group" data-heard-from id="f-heard"></div>
 
     <button class="btn-primary" onclick="goStep2()">
       Continuer <i class="fa-solid fa-arrow-right" style="font-size:11px"></i>
@@ -506,6 +507,7 @@ function goStep2(){
   if(!nom){ showErr(err,'Veuillez entrer votre nom.'); return; }
   if(!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ showErr(err,'Veuillez entrer une adresse e-mail valide.'); return; }
   if(_accountType === 'entreprise'){ var co = coCollect(); if(co.error){ showErr(err, co.error); return; } }
+  if(window.HeardFrom){ var _hf = HeardFrom.read('f-heard'); if(_hf.error){ showErr(err, _hf.error); return; } }
   err.className = 'err-banner';
   showStep(2);
 }
@@ -572,8 +574,9 @@ async function doRegister(){
     var refField = (document.getElementById('f-ref')||{}).value || '';
     var finalRef = (refField.trim() || _refCode || '').trim();
     if(finalRef) body.referralCode = finalRef;
-    // Origine de l'inscription (admin → « Croissance ») — acquisition.js
+    // Origine de l'inscription (admin → « Croissance ») — acquisition.js + « Comment avez-vous connu GENESIS ? »
     try { if (typeof window.faAcquisition === 'function') body.acquisition = window.faAcquisition(); } catch (e) {}
+    try { if (window.HeardFrom) HeardFrom.attach(body, 'f-heard'); } catch (e) {}
 
     var res = await fetch(API+'/api/auth/register', {
       method:'POST',
@@ -632,5 +635,6 @@ function goApp(){
 }
 </script>
 <script src="acquisition.js?v=20261201"></script>
+<script src="heard-from.js?v=20261201"></script>
 </body>
 </html>

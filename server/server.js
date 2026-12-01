@@ -11978,7 +11978,8 @@ app.post('/api/auth/register', async (req, res) => {
         // Origine de l'inscription (canal + campagne, jamais l'adresse complète de la page d'origine) :
         // admin → « Croissance ». Absente = ancienne version de l'app ou du site.
         var _regAcq = null;
-        try { if (req.body.acquisition) _regAcq = Growth.sanitizeAcquisition(req.body.acquisition, { referredBy: referredBy }); } catch (e) { _regAcq = null; }
+        // + réponse facultative « Comment avez-vous connu GENESIS ? » (heard_from / heard_from_other).
+        try { _regAcq = Growth.acquisitionFromSignup(req.body, { referredBy: referredBy }); } catch (e) { _regAcq = null; }
 
         // Creer l'utilisateur
         const newUser = {
@@ -16435,7 +16436,7 @@ app.post('/api/partner/auth/register', async (req, res) => {
             signup_flags: ptnrEmailCheck.flags || []
         };
         // Origine de l'inscription (admin → « Croissance »), comme pour les clients.
-        try { if (req.body.acquisition) partner.acquisition = Growth.sanitizeAcquisition(req.body.acquisition, { referredBy: referredBy }); } catch (e) {}
+        try { var _pAcq = Growth.acquisitionFromSignup(req.body, { referredBy: referredBy }); if (_pAcq) partner.acquisition = _pAcq; } catch (e) {}
         if (ptnrLegal && ptnrLegal.siret) partner.siret = ptnrLegal.siret; // factures automatiques
         partners.push(partner);
         savePartners(partners);

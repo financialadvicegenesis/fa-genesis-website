@@ -30,6 +30,11 @@ var CHANNEL_LABELS = {
     recherche: 'Autre moteur de recherche',
     autre_site: 'Autre site',
     campagne: 'Autre campagne',
+    bouche_a_oreille: 'Bouche-à-oreille (déclaré)',
+    prestataire_genesis: 'Un prestataire GENESIS (déclaré)',
+    ecole_asso: 'École ou association (déclaré)',
+    store: 'App Store / Google Play (déclaré)',
+    autre_declare: 'Autre (déclaré)',
     app: 'Application (store, bouche-à-oreille)',
     direct: 'Accès direct au site',
     inconnu: 'Avant la mesure (origine inconnue)'
@@ -104,8 +109,30 @@ function channelOf(acq, referredBy) {
         for (var j = 0; j < HOST_MAP.length; j++) if (HOST_MAP[j][0].test(h)) return HOST_MAP[j][1];
         return 'autre_site';
     }
+    // Réponse à « Comment avez-vous connu GENESIS ? » : utilisée seulement sans origine mesurée
+    // (un lien ?src= ou le site d'origine priment). Plusieurs cases : la première dans l'ordre affiché.
+    var dec = Array.isArray(acq.declared) ? acq.declared : [];
+    for (var k = 0; k < DECLARED_VALUES.length; k++) {
+        if (dec.indexOf(DECLARED_VALUES[k]) !== -1) return DECLARED_CHANNEL[DECLARED_VALUES[k]];
+    }
     if (acq.platform === 'android' || acq.platform === 'ios') return 'app';
     return 'direct';
+}
+
+// « Comment avez-vous connu GENESIS ? » (2026-12-01, texte validé par FA GENESIS) — heard-from.js.
+var DECLARED_VALUES = ['instagram', 'tiktok', 'linkedin', 'facebook', 'proche', 'prestataire', 'ecole_asso', 'google', 'store', 'autre'];
+var DECLARED_LABELS = { instagram: 'Instagram', tiktok: 'TikTok', linkedin: 'LinkedIn', facebook: 'Facebook', proche: 'Un proche (bouche-à-oreille)',
+    prestataire: 'Un prestataire GENESIS', ecole_asso: 'Mon école ou mon association', google: 'Recherche Google', store: 'App Store / Google Play', autre: 'Autre' };
+var DECLARED_CHANNEL = { instagram: 'instagram', tiktok: 'tiktok', linkedin: 'linkedin', facebook: 'facebook', proche: 'bouche_a_oreille',
+    prestataire: 'prestataire_genesis', ecole_asso: 'ecole_asso', google: 'google', store: 'store', autre: 'autre_declare' };
+// → { declared: [...], declared_other: '' } ou null si rien de valable. « Autre » sans précision reste
+// accepté côté serveur (le formulaire l'exige déjà) ; le texte perd e-mails, liens et numéros.
+function sanitizeDeclared(list, other) {
+    var vals = (Array.isArray(list) ? list : []).filter(function(v, i, a) { return DECLARED_VALUES.indexOf(v) !== -1 && a.indexOf(v) === i; });
+    if (!vals.length) return null;
+    var txt = vals.indexOf('autre') !== -1 ? String(other || '').replace(/\S+@\S+/g, ' ').replace(/https?:\/\/\S+|www\.\S+/g, ' ')
+        .replace(/\d{6,}/g, ' ').replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+    return { declared: vals, declared_other: txt };
 }
 
 // ── Recherches sans résultat ────────────────────────────────────────────────
@@ -383,6 +410,16 @@ function buildReport(data, deps) {
         var c = x.acquisition && x.acquisition.campaign;
         if (c) campaigns[c] = (campaigns[c] || 0) + 1;
     });
+    // Réponses à « Comment avez-vous connu GENESIS ? » (plusieurs cases possibles → comptage par case).
+    var declared = {}, declaredOther = [], answered = 0;
+    cohortClients.forEach(function(x) { tally(x, 'client'); });
+    cohortPartners.forEach(function(x) { tally(x, 'prestataire'); });
+    function tally(x, role) {
+        var a = x.acquisition; if (!a || !Array.isArray(a.declared) || !a.declared.length) return;
+        answered++;
+        a.declared.forEach(function(v) { if (DECLARED_LABELS[v]) declared[v] = (declared[v] || 0) + 1; });
+        if (a.declared_other) declaredOther.push({ text: a.declared_other, role: role, at: x.createdAt || x.created_at || null });
+    }
 
     // ── Demande non satisfaite ──
     var sinceDay = since ? new Date(since).toISOString().slice(0, 10) : '';
@@ -451,7 +488,10 @@ function buildReport(data, deps) {
     paidOrders.forEach(function(o) { var k = wIdx(_orderPaidAt(o)); if (k >= 0) { weeks[k].paid_orders++; weeks[k].gmv += _orderAmount(o); } });
     weeks.forEach(function(w) { w.gmv = _round2(w.gmv); delete w.t; });
 
-    var withAcq = cohortClients.concat(cohortPartners).filter(function(x) { return x.acquisition; }).length;
+    // « Origine connue » = un vrai canal (mesuré ou déclaré), pas « Application », « Accès direct » ni « Avant la mesure ».
+    var withAcq = cohortClients.concat(cohortPartners).filter(function(x) {
+        return ['inconnu', 'app', 'direct'].indexOf(channelOf(x.acquisition || null, x.referredBy)) === -1;
+    }).length;
     return {
         ok: true,
         period_days: days,
@@ -460,7 +500,10 @@ function buildReport(data, deps) {
         funnel_clients: { steps: funnelClients, biggest_drop: biggestDrop(funnelClients), median_days_to_first_order: medDelay === null ? null : Math.round(medDelay * 10) / 10 },
         funnel_partners: { steps: funnelPartners, biggest_drop: biggestDrop(funnelPartners), siret_pending: siretPending },
         guest_journey: buildGuestJourney(guests, since, now),
-        acquisition: { rows: acquisition, measured: withAcq, total: cohortClients.length + cohortPartners.length, campaigns: campaigns },
+        acquisition: { rows: acquisition, measured: withAcq, total: cohortClients.length + cohortPartners.length, campaigns: campaigns,
+            declared: Object.keys(declared).map(function(k) { return { value: k, label: DECLARED_LABELS[k], count: declared[k] }; }).sort(function(a, b) { return b.count - a.count; }),
+            declared_answered: answered,
+            declared_other: declaredOther.slice(-30).reverse() },
         unmet: {
             searches: missList.filter(function(m) { return m.source === 'search'; }).slice(0, 60),
             jeremie: missList.filter(function(m) { return m.source === 'jeremie'; }).slice(0, 30),
@@ -613,7 +656,10 @@ function _compactForAnalysis(report) {
         devis_sans_prestataire_par_metier: qByCat,
         origine_des_inscrits: { lignes: ((r.acquisition && r.acquisition.rows) || []).map(function(a) {
             return { canal: a.label, clients: a.clients, clients_ayant_commande: a.clients_ordered, prestataires: a.partners, prestataires_valides: a.partners_active };
-        }), inscrits_dont_origine_mesuree: r.acquisition && r.acquisition.measured, inscrits_total: r.acquisition && r.acquisition.total, campagnes: r.acquisition && r.acquisition.campaigns },
+        }), inscrits_dont_origine_connue: r.acquisition && r.acquisition.measured, inscrits_total: r.acquisition && r.acquisition.total, campagnes: r.acquisition && r.acquisition.campaigns,
+            // Réponses à « Comment avez-vous connu GENESIS ? » : comptages seulement (jamais les textes « Autre » saisis par le public).
+            reponses_comment_connu: ((r.acquisition && r.acquisition.declared) || []).map(function(d) { return { reponse: d.label, fois: d.count }; }),
+            inscrits_ayant_repondu: r.acquisition && r.acquisition.declared_answered },
         douze_dernieres_semaines: r.weekly
     };
 }
@@ -1025,7 +1071,27 @@ function buildLinkedInRequest(body) {
     return { system: buildLinkedInSystemPrompt(lang), user: user.join('\n'), objective: objective, lang: lang };
 }
 
+// Origine complète d'une inscription : mesurée (acquisition.js) + déclarée (heard-from.js).
+// body = corps de la requête d'inscription. → objet à ranger sur le compte, ou null.
+function acquisitionFromSignup(body, opts) {
+    opts = opts || {};
+    body = body || {};
+    var acq = null;
+    try { if (body.acquisition) acq = sanitizeAcquisition(body.acquisition, opts); } catch (e) { acq = null; }
+    var dec = sanitizeDeclared(body.heard_from, body.heard_from_other);
+    if (dec) {
+        acq = acq || { source: '', medium: '', campaign: '', ref_host: '', platform: opts.platform || 'web', captured_at: null };
+        acq.declared = dec.declared;
+        if (dec.declared_other) acq.declared_other = dec.declared_other;
+    }
+    if (acq) acq.channel = channelOf(acq, opts.referredBy);
+    return acq;
+}
+
 module.exports = {
+    acquisitionFromSignup: acquisitionFromSignup,
+    sanitizeDeclared: sanitizeDeclared,
+    DECLARED_VALUES: DECLARED_VALUES,
     excludeTestAccounts: excludeTestAccounts,
     suggestTestAccounts: suggestTestAccounts,
     expertPersona: expertPersona,

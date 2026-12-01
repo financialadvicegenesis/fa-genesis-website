@@ -291,15 +291,15 @@ a{text-decoration:none;color:inherit;}
 .sh-sec{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px;border-radius:10px;border:1.5px solid rgba(255,215,0,.4);background:transparent;color:var(--gold);font-weight:800;font-size:13px;text-decoration:none;font-family:var(--font-b)}
 </style>
 <script src="app-i18n.js?v=20261018c"></script>
-<script src="app-i18n-en.js?v=20261126a"></script>
-<script src="app-i18n-es.js?v=20261126a"></script>
-<script src="app-i18n-pt.js?v=20261126a"></script>
-<script src="app-i18n-ar.js?v=20261126a"></script>
-<script src="app-i18n-de.js?v=20261126a"></script>
-<script src="app-i18n-zh.js?v=20261126a"></script>
-<script src="app-i18n-it.js?v=20261126a"></script>
-<script src="app-i18n-ja.js?v=20261126a"></script>
-<script src="app-i18n-hi.js?v=20261126a"></script>
+<script src="app-i18n-en.js?v=20261201a"></script>
+<script src="app-i18n-es.js?v=20261201a"></script>
+<script src="app-i18n-pt.js?v=20261201a"></script>
+<script src="app-i18n-ar.js?v=20261201a"></script>
+<script src="app-i18n-de.js?v=20261201a"></script>
+<script src="app-i18n-zh.js?v=20261201a"></script>
+<script src="app-i18n-it.js?v=20261201a"></script>
+<script src="app-i18n-ja.js?v=20261201a"></script>
+<script src="app-i18n-hi.js?v=20261201a"></script>
 <script>if (typeof AppI18n !== 'undefined') AppI18n.initAppLanguage();</script>
 <script src="site-lang-picker.js?v=20261014"></script>
 </head>
@@ -421,6 +421,8 @@ a{text-decoration:none;color:inherit;}
         <label for="company" class="frm-label">Entreprise <span style="color:var(--t3);font-weight:400;">(optionnel)</span></label>
         <input type="text" id="company" name="company" class="frm-input" placeholder="Nom de votre entreprise ou marque">
       </div>
+      <!-- « Comment avez-vous connu GENESIS ? » (facultatif, heard-from.js) -->
+      <div class="frm-group" data-heard-from id="heardFrom"></div>
       <div class="wiz-btn-row wiz-btn-row-end">
         <button type="button" onclick="goFromStep1()" class="btn-primary">Suivant <i class="fa-solid fa-arrow-right" style="font-size:10px;"></i></button>
       </div>
@@ -648,6 +650,7 @@ a{text-decoration:none;color:inherit;}
 
 <script src="config.js"></script>
 <script src="acquisition.js?v=20261201"></script>
+<script src="heard-from.js?v=20261201"></script>
 <script src="partner-auth.js"></script>
 <script>
     if (typeof isPartnerAuthenticated === 'function' && isPartnerAuthenticated()) {
@@ -715,6 +718,7 @@ a{text-decoration:none;color:inherit;}
             showWizardError('Indiquez seulement le nom de votre ville (sans e-mail, numéro de téléphone ni lien).');
             return;
         }
+        if (window.HeardFrom) { var _hf = HeardFrom.read('heardFrom'); if (_hf.error) { showWizardError(_hf.error); return; } }
         showStep(2);
     }
 
@@ -826,6 +830,7 @@ a{text-decoration:none;color:inherit;}
         }
         // Origine de l'inscription (admin → « Croissance ») — acquisition.js
         try { if (typeof window.faAcquisition === 'function') registerData.acquisition = window.faAcquisition(); } catch (e) {}
+        try { if (window.HeardFrom) HeardFrom.attach(registerData, 'heardFrom'); } catch (e) {}
 
         submitBtn.disabled = true;
         submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin" style="font-size:12px;"></i> Création en cours…';
