@@ -10810,14 +10810,36 @@ app.post('/api/admin/accounts/risk-ack', function(req, res) {
     }
 });
 
+// Activité réelle d'un client pour l'admin (2026-12-01). L'ancien badge lisait user.paymentStatus,
+// hérité du modèle « une offre par client » : /api/auth/me le passe à « deposit_paid » dès qu'UNE
+// commande a un premier paiement — y compris un paiement en une fois, une réservation coworking ou
+// une commande ensuite annulée/remboursée → « ACOMPTE PAYÉ » affiché à tort. Ici : comptage des
+// vraies commandes payées, avec les règles de la plateforme (clientOrderCompleted).
+function adminClientOrderActivity(orders) {
+    var byEmail = {};
+    (orders || []).forEach(function(o) {
+        var em = String((o && ((o.client_info && o.client_info.email) || o.client_email || o.email || o.user_email)) || '').toLowerCase();
+        if (!em) return;
+        var paid = o.deposit_paid === true || o.balance_paid === true || o.client_validated === true || Number(o.amount_paid) > 0;
+        if (!paid) return;   // commande créée mais jamais payée : ne compte pas
+        var a = byEmail[em] || (byEmail[em] = { active: 0, completed: 0, cancelled: 0 });
+        if (o.status === 'cancelled' || o.status === 'refunded' || o.refunded_at) a.cancelled++;
+        else if (clientOrderCompleted(o)) a.completed++;
+        else a.active++;
+    });
+    return function(email) { return byEmail[String(email || '').toLowerCase()] || { active: 0, completed: 0, cancelled: 0 }; };
+}
+
 app.get('/api/admin/users', function(req, res) {
     try {
         var users = loadUsers();
         var riskFlags = buildAccountRiskIndex(users, loadPartners());
+        var activityOf = adminClientOrderActivity(loadOrders());
         var safeUsers = users.map(function(u) {
             var rest = Object.assign({}, u);
             delete rest.password;
             rest.risk_flags = riskFlags(u, 'client ' + (u.email || u.id));
+            rest.order_activity = activityOf(u.email);
             var completedOrders = getClientCompletedOrders(u.email);
             rest.genesisPoints = getClientGenesisPoints(u, completedOrders);
             return rest;

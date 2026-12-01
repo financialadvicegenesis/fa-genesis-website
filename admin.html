@@ -150,6 +150,7 @@
         .status-deposit    { background: rgba(34,197,94,.18);  color: #4ade80; border: 1px solid rgba(34,197,94,.25); }
         .status-pending    { background: rgba(245,158,11,.18); color: #fbbf24; border: 1px solid rgba(245,158,11,.25); }
         .status-fully      { background: rgba(96,165,250,.18); color: #93c5fd; border: 1px solid rgba(96,165,250,.25); }
+        .status-none       { background: rgba(156,163,175,.12); color: #9ca3af; border: 1px solid rgba(156,163,175,.25); }
 
         /* ── MODAL ── */
         .modal {
@@ -2854,16 +2855,21 @@
 
             var html = '';
             clients.forEach(function(client) {
-                var statusClass = {
-                    'registered': 'status-registered',
-                    'deposit_paid': 'status-deposit',
-                    'delivery_pending_payment': 'status-pending',
-                    'fully_paid': 'status-fully'
-                }[client.paymentStatus] || 'status-registered';
+                // Activité réelle (vraies commandes payées, calculée par le serveur) — plus l'ancien
+                // client.paymentStatus du modèle « une offre par client », qui affichait « ACOMPTE
+                // PAYÉ » dès le premier paiement de n'importe quelle commande (2026-12-01).
+                var act = client.order_activity || { active: 0, completed: 0, cancelled: 0 };
+                var statusClass, statusText;
+                if (act.active > 0) { statusClass = 'status-pending'; statusText = act.active > 1 ? act.active + ' commandes en cours' : 'Commande en cours'; }
+                else if (act.completed > 0) { statusClass = 'status-deposit'; statusText = act.completed > 1 ? act.completed + ' prestations terminées' : '1 prestation terminée'; }
+                else if (act.cancelled > 0) { statusClass = 'status-none'; statusText = act.cancelled > 1 ? act.cancelled + ' commandes annulées' : 'Commande annulée'; }
+                else { statusClass = 'status-none'; statusText = 'Aucune commande'; }
+                var _totalOrders = act.active + act.completed + act.cancelled;
 
-                var offerName = client.offre || 'N/A';
+                var offerName = client.offre || '';
                 var offer = typeof getOfferById === 'function' ? getOfferById(client.offre) : null;
                 if (offer) offerName = offer.nom;
+                if (!offerName) offerName = _totalOrders ? (_totalOrders + (_totalOrders > 1 ? ' commandes payées' : ' commande payée')) : '—';
 
                 var acctPill = '';
                 if (client.accountType === 'etudiant') {
@@ -2885,7 +2891,7 @@
                             '<div class="text-xs font-bold opacity-50 mt-1">Inscrit le ' + ((client.createdAt || client.created_at) ? new Date(client.createdAt || client.created_at).toLocaleDateString('fr-FR') : 'N/A') + '</div>' +
                         '</div>' +
                         '<div>' +
-                            '<div class="status-badge ' + statusClass + '">' + getStatusLabel(client.paymentStatus) + '</div>' +
+                            '<div class="status-badge ' + statusClass + '">' + statusText + '</div>' +
                         '</div>' +
                         '<div class="text-right min-w-[200px]">' +
                             '<div class="font-black">' + offerName + '</div>' +
