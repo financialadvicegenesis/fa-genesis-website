@@ -647,6 +647,7 @@ a{text-decoration:none;color:inherit;}
 <p class="reg-footer">Déjà partenaire ? <a href="partner-login.html">Se connecter →</a></p>
 
 <script src="config.js"></script>
+<script src="acquisition.js?v=20261201"></script>
 <script src="partner-auth.js"></script>
 <script>
     if (typeof isPartnerAuthenticated === 'function' && isPartnerAuthenticated()) {
@@ -823,6 +824,8 @@ a{text-decoration:none;color:inherit;}
             registerData.legal_profile = 'micro';
             registerData.siret_pending = true;
         }
+        // Origine de l'inscription (admin → « Croissance ») — acquisition.js
+        try { if (typeof window.faAcquisition === 'function') registerData.acquisition = window.faAcquisition(); } catch (e) {}
 
         submitBtn.disabled = true;
         submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin" style="font-size:12px;"></i> Création en cours…';

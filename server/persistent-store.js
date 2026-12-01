@@ -72,7 +72,9 @@ var COLLECTIONS = [
     'jeremie_messages',
     'jeremie_memory',
     // Visites invitées (mesure d'audience anonyme, admin → « Invités »)
-    'guest_visits'
+    'guest_visits',
+    // Recherches sans résultat, comptées par jour sans lien avec une personne (admin → « Croissance »)
+    'demand_signals'
 ];
 
 /**

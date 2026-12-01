@@ -15109,6 +15109,8 @@ function _appSubmitSeanceForm(){
 // ── REGISTER (fallback direct API pour app.html) ──────────────
 function register(userData){
   var apiUrl = window.FA_GENESIS_API || API;
+  // Origine de l'inscription (admin → « Croissance ») — acquisition.js
+  try{ if(userData && !userData.acquisition && typeof window.faAcquisition==='function') userData.acquisition = window.faAcquisition(); }catch(e){}
   return fetch(apiUrl+'/api/auth/register',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
@@ -16633,7 +16635,7 @@ function _ptnrRegSubmit(){
   fetch(_ptnrApiUrl()+'/api/partner/auth/register',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({prenom:prenom.trim(), nom:nom.trim(), email:email.trim(), telephone:telephone.trim(), city:ville.trim(), country:country, password:password, partner_type:partnerType, partner_type_other:partnerTypeOther, secondary_types:_ptnrRegSecondary.filter(function(t){ return t!==partnerType; }), company:company.trim(), referralCode:referralCode, _ft:_ptnrRegOpenedAt, legal_profile:_legal.data.legal_profile, siret:_legal.data.siret, company_name:_legal.data.company_name, representative:_legal.data.representative, registered:_legal.data.registered, registration_number:_legal.data.registration_number, siret_pending:_legal.data.siret_pending===true}),
+    body:JSON.stringify({prenom:prenom.trim(), nom:nom.trim(), email:email.trim(), telephone:telephone.trim(), city:ville.trim(), country:country, password:password, partner_type:partnerType, partner_type_other:partnerTypeOther, secondary_types:_ptnrRegSecondary.filter(function(t){ return t!==partnerType; }), company:company.trim(), referralCode:referralCode, _ft:_ptnrRegOpenedAt, legal_profile:_legal.data.legal_profile, siret:_legal.data.siret, company_name:_legal.data.company_name, representative:_legal.data.representative, registered:_legal.data.registered, registration_number:_legal.data.registration_number, siret_pending:_legal.data.siret_pending===true, acquisition:(typeof window.faAcquisition==='function'?window.faAcquisition():undefined)}),
     signal: _ptnrRegCtrl ? _ptnrRegCtrl.signal : undefined
   }).then(function(r){return r.text().then(function(t){try{return JSON.parse(t);}catch(e){throw new Error('Réponse serveur invalide');}});})
   .then(function(res){
@@ -21443,6 +21445,7 @@ function regHandleEnter(e, fn){ if(e.key==='Enter'||e.keyCode===13) fn(); }
 
 <script src="https://js.stripe.com/v3/"></script>
 <script src="config.js" defer></script>
+<script src="acquisition.js?v=20261201" defer></script>
 <script src="pwa-init.js?v=20261016" defer></script>
 
 <!-- ══ MOTEUR TECH : réseau neuronal de particules ══ -->

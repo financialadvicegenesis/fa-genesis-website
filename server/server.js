@@ -26,6 +26,7 @@ const emailService = require('./email-service');
 // Anti-abus (e-mail strict, adresses jetables, domaines inexistants, tri des messages de contact)
 const antiAbuse = require('./anti-abuse');
 const PartnerVerif = require('./partner-verification');
+const Growth = require('./growth');
 const ClientCo = require('./client-company');
 const aiService = require('./services/aiService');
 const mps = require('./services/marketplace-payment-service');
@@ -11974,6 +11975,11 @@ app.post('/api/auth/register', async (req, res) => {
             if (referrer) referredBy = referrer.id;
         }
 
+        // Origine de l'inscription (canal + campagne, jamais l'adresse complète de la page d'origine) :
+        // admin → « Croissance ». Absente = ancienne version de l'app ou du site.
+        var _regAcq = null;
+        try { if (req.body.acquisition) _regAcq = Growth.sanitizeAcquisition(req.body.acquisition, { referredBy: referredBy }); } catch (e) { _regAcq = null; }
+
         // Creer l'utilisateur
         const newUser = {
             id: _regUserId,
@@ -12003,6 +12009,7 @@ app.post('/api/auth/register', async (req, res) => {
             company: regCompany,
             // Signaux à vérifier, affichés dans l'admin (jamais bloquants à eux seuls)
             signup_flags: regEmailCheck.flags || [],
+            acquisition: _regAcq || undefined,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
             lastLogin: new Date().toISOString()
@@ -14090,6 +14097,104 @@ app.get('/api/admin/guests', function(req, res) {
     }
 });
 
+// ============================================================
+// CROISSANCE — demande non satisfaite + rapport (admin → « Croissance », 2026-12-01)
+// ============================================================
+// demand_signals = recherches sans résultat comptées PAR JOUR : { day, source: 'search'|'jeremie',
+// term, category, city, count }. Aucun identifiant de personne ni d'appareil, aucune IP. Le texte
+// recherché est réduit (minuscules, sans e-mail, lien ni chiffres : normDemandText). Conservé 13 mois.
+var DEMAND_SIGNALS_FILE = path.join(DATA_DIR, 'demand_signals.json');
+var DEMAND_SIGNALS_KEEP_DAYS = 396;
+var _demandSignals = null, _demandDirty = false, _demandTimer = null;
+function loadDemandSignals() {
+    if (_demandSignals) return _demandSignals;
+    try {
+        var d = fs.existsSync(DEMAND_SIGNALS_FILE) ? JSON.parse(fs.readFileSync(DEMAND_SIGNALS_FILE, 'utf8')) : [];
+        _demandSignals = Array.isArray(d) ? d : [];
+    } catch (e) { _demandSignals = []; }
+    return _demandSignals;
+}
+function flushDemandSignals() {
+    _demandTimer = null;
+    if (!_demandDirty || !_demandSignals) return;
+    _demandDirty = false;
+    var cutoff = new Date(Date.now() - DEMAND_SIGNALS_KEEP_DAYS * 86400000).toISOString().slice(0, 10);
+    _demandSignals = _demandSignals.filter(function(s) { return s && s.day >= cutoff; });
+    try { fs.writeFileSync(DEMAND_SIGNALS_FILE, JSON.stringify(_demandSignals, null, 2), 'utf8'); }
+    catch (e) { console.error('[DEMAND] Erreur écriture:', e.message); }
+    persistentStore.persistToCloud('demand_signals', _demandSignals).catch(function() {});
+}
+function recordDemandSignal(sig) {
+    if (!sig || (sig.source !== 'search' && sig.source !== 'jeremie')) return;
+    if (!sig.term && !sig.category) return;
+    var list = loadDemandSignals();
+    var day = new Date().toISOString().slice(0, 10);
+    var term = sig.term || '', category = sig.category || '', city = sig.city || '';
+    var row = list.find(function(s) { return s.day === day && s.source === sig.source && s.term === term && s.category === category && s.city === city; });
+    if (row) row.count = (row.count || 0) + 1;
+    else list.push({ day: day, source: sig.source, term: term, category: category, city: city, count: 1 });
+    _demandDirty = true;
+    if (!_demandTimer) _demandTimer = setTimeout(flushDemandSignals, 30000);
+}
+// L'annuaire est interrogé à chaque lettre tapée : la dernière recherche sans résultat d'une même
+// personne reste « en attente » 15 s et n'est comptée qu'une fois (la plus précise). La clé est une
+// empreinte éphémère gardée en mémoire seulement, jamais enregistrée.
+var _pendingSearchMiss = {};
+var SEARCH_MISS_SETTLE_MS = 15000;
+function noteDirectorySearch(req, info, found) {
+    var key = crypto.createHash('sha256').update(String(req.ip || '') + '|' + String(req.get('user-agent') || '')).digest('hex').slice(0, 20);
+    var sig = { source: 'search', term: info.term || '', category: info.category || '', city: info.city || '' };
+    if (!sig.term && !sig.category) return;
+    var pend = _pendingSearchMiss[key];
+    function settle(s) {
+        var t = setTimeout(function() { if (_pendingSearchMiss[key] && _pendingSearchMiss[key].sig === s) { delete _pendingSearchMiss[key]; recordDemandSignal(s); } }, SEARCH_MISS_SETTLE_MS);
+        if (t && t.unref) t.unref();
+        _pendingSearchMiss[key] = { sig: s, timer: t };
+    }
+    if (pend) {
+        clearTimeout(pend.timer);
+        delete _pendingSearchMiss[key];
+        var rel = Growth.compareSearches(pend.sig, sig);
+        if (rel === 'refine' || rel === 'same') { if (!found) settle(sig); return; }        // on tape la suite
+        if (rel === 'broaden') { if (!found) settle(pend.sig); else recordDemandSignal(pend.sig); return; } // on efface
+        recordDemandSignal(pend.sig);                                                        // autre recherche
+    }
+    if (!found && Object.keys(_pendingSearchMiss).length < 5000) settle(sig);
+}
+
+/**
+ * GET /api/admin/growth?days=7|30|90|365|0 (0 = depuis le début, défaut 30)
+ * Parcours clients / prestataires, origine des inscriptions, demande non satisfaite, 12 semaines.
+ */
+app.get('/api/admin/growth', function(req, res) {
+    try {
+        var d = parseInt(req.query.days, 10);
+        var days = [0, 7, 30, 90, 365].indexOf(d) !== -1 ? d : 30;
+        var report = Growth.buildReport({
+            users: loadUsers(),
+            partners: loadPartners(),
+            orders: loadOrders(),
+            requests: loadPartnerRequests(),
+            guests: loadGuestVisits(),
+            signals: loadDemandSignals(),
+            now: Date.now(),
+            days: days
+        }, {
+            clientOrderCompleted: clientOrderCompleted,
+            partnerIsListed: partnerIsListed,
+            partnerListedInType: partnerListedInType,
+            serviceCategoryOf: serviceCategoryOf,
+            partnerTypes: PARTNER_TYPES,
+            typeLabel: function(t) { return partnerTypeLabelFor(null, t); }
+        });
+        report.channel_labels = Growth.CHANNEL_LABELS;
+        res.json(report);
+    } catch (e) {
+        console.error('[GROWTH] Erreur rapport:', e);
+        res.status(500).json({ ok: false, error: 'Erreur serveur' });
+    }
+});
+
 /**
  * GET /api/my-partners — Client recupere les partenaires assignes a sa commande
  * Utilise pour alimenter le selecteur de destinataires dans messagerie.html
@@ -16114,6 +16219,8 @@ app.post('/api/partner/auth/register', async (req, res) => {
             createdBy: 'self-register',
             signup_flags: ptnrEmailCheck.flags || []
         };
+        // Origine de l'inscription (admin → « Croissance »), comme pour les clients.
+        try { if (req.body.acquisition) partner.acquisition = Growth.sanitizeAcquisition(req.body.acquisition, { referredBy: referredBy }); } catch (e) {}
         if (ptnrLegal && ptnrLegal.siret) partner.siret = ptnrLegal.siret; // factures automatiques
         partners.push(partner);
         savePartners(partners);
@@ -20091,6 +20198,14 @@ function buildPartnerContextForJeremie(message, audience, out, opts) {
             detectedCats.forEach(function(cat) { (catToTypes[cat] || []).forEach(function(t) { if (wanted.indexOf(t) === -1) wanted.push(t); }); });
             var byType = allPartners.filter(function(p) { return wanted.some(function(t) { return partnerListedInType(p, t); }); });
             if (byType.length) { filtered = byType; _matchedTypes = wanted; }
+            // Demande non satisfaite (admin → « Croissance ») : métier demandé à Jérémie sans aucun
+            // prestataire visible. Le métier seulement, jamais le message du client.
+            detectedCats.forEach(function(cat) {
+                var tps = catToTypes[cat] || [];
+                if (tps.length && !allPartners.some(function(p) { return tps.some(function(t) { return partnerListedInType(p, t); }); })) {
+                    try { recordDemandSignal({ source: 'jeremie', term: '', category: tps[0], city: '' }); } catch (e) {}
+                }
+            });
         }
         // Catégories du client (Créateur+, déduites de ses favoris et commandes) : c'est SA catégorie,
         // présentée comme telle (cartes « dans votre catégorie »), jamais un classement général.
@@ -20940,6 +21055,15 @@ app.get('/api/partners/directory', (req, res) => {
                 results = results.filter(r => r.fromPrice !== null && r.fromPrice <= maxPriceNum);
             }
         }
+
+        // Demande non satisfaite (admin → « Croissance ») : recherche d'un métier ou d'un mot-clé qui
+        // ne trouve personne. Pas pour les filtres de confort (promo, prix, note, à distance) ni pour
+        // les sections de l'accueil (pas de recherche saisie).
+        try {
+            if ((q || category) && !promo && !maxPrice && !req.query.minRating && !req.query.avail) {
+                noteDirectorySearch(req, { term: Growth.normDemandText(q), category: PARTNER_TYPE_VALUES.indexOf(category) !== -1 ? category : '', city: Growth.normDemandText(city) }, results.length > 0);
+            }
+        } catch (e) {}
 
         res.json({ success: true, partners: results });
     } catch (error) {

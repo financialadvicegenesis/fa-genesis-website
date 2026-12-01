@@ -572,6 +572,8 @@ async function doRegister(){
     var refField = (document.getElementById('f-ref')||{}).value || '';
     var finalRef = (refField.trim() || _refCode || '').trim();
     if(finalRef) body.referralCode = finalRef;
+    // Origine de l'inscription (admin → « Croissance ») — acquisition.js
+    try { if (typeof window.faAcquisition === 'function') body.acquisition = window.faAcquisition(); } catch (e) {}
 
     var res = await fetch(API+'/api/auth/register', {
       method:'POST',
@@ -629,5 +631,6 @@ function goApp(){
   window.location.href = 'app.html';
 }
 </script>
+<script src="acquisition.js?v=20261201"></script>
 </body>
 </html>
