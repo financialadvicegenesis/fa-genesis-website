@@ -397,6 +397,24 @@ workflows:
           )
           File.write('ios/App/App/AppDelegate.swift', content)
           RUBYEOF
+      - name: Raise iOS deployment target to 15.0 (minimum required by Xcode 27.2)
+        # BUILD #40 (2026-12-01, version 1.0.5) ÉCHOUÉ à l'archivage : « The iOS deployment target
+        # 'IPHONEOS_DEPLOYMENT_TARGET' is set to 13.0, but the range of supported deployment target
+        # versions is 15.0 to 27.2.x » pour l'app ET chaque bibliothèque (Capacitor, Firebase…).
+        # `xcode: latest` a pris Xcode 27.2, qui n'accepte plus iOS 13 ; le modèle Capacitor 6 règle
+        # tout à 13.0 et son assertDeploymentTarget() (pods_helpers.rb) ne relève que ce qui est
+        # EN DESSOUS de 13.0. On passe donc le minimum à iOS 15 partout AVANT `pod install` :
+        # Podfile (cible Pods-App), project.pbxproj (cible App) et pods_helpers.rb (toutes les
+        # bibliothèques). Conséquence : l'app ne s'installe plus sur iOS 13–14 (iPhone 6s et plus
+        # récents peuvent tous passer en iOS 15).
+        script: |
+          sed -i '' "s/platform :ios, '13.0'/platform :ios, '15.0'/" ios/App/Podfile
+          grep -n "platform :ios" ios/App/Podfile
+          sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET = 13.0;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g" ios/App/App.xcodeproj/project.pbxproj
+          echo "Cibles App à 15.0 : $(grep -c 'IPHONEOS_DEPLOYMENT_TARGET = 15.0;' ios/App/App.xcodeproj/project.pbxproj)"
+          sed -i '' "s/< 13.0/< 15.0/; s/'13.0'/'15.0'/" node_modules/@capacitor/ios/scripts/pods_helpers.rb
+          cat node_modules/@capacitor/ios/scripts/pods_helpers.rb
+          if grep -q "IPHONEOS_DEPLOYMENT_TARGET = 13.0;" ios/App/App.xcodeproj/project.pbxproj; then echo "ERREUR : cible iOS 13.0 restante"; exit 1; fi
       - name: Install CocoaPods
         script: |
           cd ios/App && pod install
