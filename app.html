@@ -10227,6 +10227,17 @@ function _epOnPhotoSelected(input){
     if(preview) preview.innerHTML = '<img src="'+dataUri+'" alt="" style="width:100%;height:100%;object-fit:cover;">';
   }).catch(function(){});
 }
+// Prénom / nom / photo modifiés : l'accueil (« Bonjour » + prénom) et l'initiale de l'en-tête
+// n'étaient dessinés qu'à l'ouverture de l'app ou à la connexion → l'ancien prénom restait affiché
+// jusqu'au redémarrage (signalé le 2026-12-01). À appeler après chaque enregistrement de l'identité.
+function _refreshClientIdentity(){
+  if(!USER || GUEST) return;
+  var fn = USER.prenom || USER.firstName || USER.first_name || (USER.email||'').split('@')[0] || '';
+  var greetEl = document.getElementById('greetName');
+  if(greetEl) greetEl.textContent = fn;
+  var avatarEl = document.getElementById('hdrAvatar');
+  if(avatarEl) avatarEl.textContent = (fn[0]||'U').toUpperCase();
+}
 function saveProfilEdits(){
   if(!USER||GUEST) return;
   var prenom = ((document.getElementById('ep-prenom')||{}).value||'').trim();
@@ -10252,6 +10263,7 @@ function saveProfilEdits(){
     USER.prenom=u.prenom; USER.nom=u.nom; USER.telephone=u.telephone; USER.photo=u.photo;
     delete USER._pendingPhoto;
     try{ localStorage.setItem('fa_genesis_session', JSON.stringify(USER)); }catch(e){}
+    _refreshClientIdentity();
     showToast('Profil mis à jour','Vos informations ont été enregistrées','success');
     renderProfil();
   }).catch(function(err){
@@ -10321,6 +10333,7 @@ function _pcSaveProfil(){
     USER.prenom=u.prenom;USER.nom=u.nom;USER.telephone=u.telephone;if(u.photo)USER.photo=u.photo;
     delete USER._pendingPhoto;
     try{localStorage.setItem('fa_genesis_session',JSON.stringify(USER));}catch(e){}
+    _refreshClientIdentity();
     showToast('Profil mis à jour','Vos informations ont été enregistrées','success');
     if(btn){btn.disabled=false;btn.textContent='ENREGISTRER';}
   }).catch(function(err){
