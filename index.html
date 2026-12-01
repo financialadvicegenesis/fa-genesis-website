@@ -171,6 +171,11 @@ nav.scrolled{background:rgba(5,5,5,.92);backdrop-filter:blur(20px);border-color:
 /* ── HERO PHONES ─────────────────────────────────────────── */
 .hero-phones{position:relative;display:flex;align-items:center;justify-content:center;height:560px;}
 .phone-wrap{position:absolute;transition:transform .3s;}
+/* Captures réelles de l'app dans le héros (2026-12-01) — cadre du téléphone inclus dans l'image. */
+.hero-shot{display:block;width:200px;height:auto;}
+.phone-wrap:nth-child(1) .hero-shot{width:185px;}
+.phone-wrap:nth-child(2) .hero-shot{width:215px;}
+.phone-wrap:nth-child(3) .hero-shot{width:185px;}
 .phone-wrap:nth-child(1){transform:translateX(-90px) translateY(20px) rotate(-6deg);z-index:1;}
 .phone-wrap:nth-child(2){transform:translateX(0) translateY(-10px) rotate(0deg);z-index:3;}
 .phone-wrap:nth-child(3){transform:translateX(90px) translateY(20px) rotate(6deg);z-index:2;}
@@ -254,6 +259,14 @@ nav.scrolled{background:rgba(5,5,5,.92);backdrop-filter:blur(20px);border-color:
 .espace-cta-partner{background:linear-gradient(135deg,var(--orange),#ff6a00);color:#fff;}
 .espace-cta-btn:hover{opacity:.85;}
 .espace-phone-wrap{background:var(--s3);padding:32px 32px 0;display:flex;justify-content:center;}
+/* Captures réelles de l'app (2026-12-01) : le cadre du téléphone fait partie de l'image (fond
+   transparent). Affichées en entier pour rester lisibles ; width/height évitent tout saut de mise en page. */
+.app-shot{display:block;width:100%;height:auto;max-width:300px;margin:0 auto;position:relative;z-index:1;}
+.espace-phone-wrap{padding:32px 24px 36px;flex:1;align-items:center;}
+.espaces-grid{align-items:stretch;}
+.espace-card{display:flex;flex-direction:column;}
+.espace-phone-wrap .app-shot{max-width:260px;}
+@media(max-width:768px){.app-shot{max-width:280px;}.espace-phone-wrap .app-shot{max-width:250px;}}
 .espace-phone{width:220px;background:#0a0a0a;border:1.5px solid rgba(255,215,0,.2);border-radius:28px 28px 0 0;overflow:hidden;box-shadow:0 -20px 60px rgba(0,0,0,.5);}
 .espace-phone.gphone{width:240px;border-color:rgba(255,215,0,.3);}
 .gp-status{display:flex;align-items:center;justify-content:space-between;padding:5px 14px 0;font-size:6.5px;font-weight:700;color:var(--t2);background:#0a0a0a;font-family:var(--font-b);}
@@ -474,136 +487,13 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
     <div class="hero-phones">
 
       <!-- Phone 1 — Client Accueil (onglets réels : Accueil·Explorer·Prestataires·Panier·Profil) -->
-      <div class="phone-wrap">
-        <div class="phone" style="width:175px;">
-          <div class="phone-notch"><div class="phone-notch-pill"></div></div>
-          <div class="phone-screen">
-            <!-- Header -->
-            <div class="ms-header">
-              <div style="display:flex;align-items:center;gap:4px;"><img src="assets/images/logo-genesis.png?v=2" alt="" style="height:10px;"><div class="ms-logo">GENESIS</div></div>
-              <div style="display:flex;align-items:center;gap:4px;"><i class="fa-solid fa-cart-shopping" style="font-size:7px;color:#555;"></i><i class="fa-solid fa-bell" style="font-size:7px;color:#555;"></i><div class="ms-avatar"></div></div>
-            </div>
-            <!-- Greeting -->
-            <div class="ms-greeting">Bonjour <i class="fa-solid fa-hand" style="font-size:7px;color:var(--gold);"></i> Sophie</div>
-            <!-- QG widget -->
-            <div style="background:#141414;border:1px solid rgba(255,215,0,.15);border-radius:7px;padding:5px 6px;margin-bottom:6px;display:flex;align-items:center;gap:5px;">
-              <div style="width:17px;height:17px;background:linear-gradient(135deg,var(--gold),var(--orange));border-radius:5px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:7px;color:#0a0800;"><i class="fa-solid fa-building-columns"></i></div>
-              <div style="flex:1;min-width:0;"><div style="font-size:5.5px;color:var(--gold);font-weight:700;margin-bottom:2px;">Niv. 2 — Explorateur</div><div style="height:2px;background:#1a1a1a;border-radius:2px;"><div style="width:48%;height:100%;background:linear-gradient(90deg,var(--gold),var(--orange));border-radius:2px;"></div></div></div>
-            </div>
-            <!-- Status card -->
-            <div style="background:#141414;border:1px solid rgba(34,197,94,.2);border-radius:7px;padding:6px 7px;margin-bottom:6px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px;"><span style="font-size:5.5px;background:rgba(34,197,94,.18);color:#22c55e;padding:1px 5px;border-radius:10px;font-weight:700;">En cours</span></div>
-              <div style="font-size:7.5px;font-weight:800;color:#fff;margin-bottom:1px;">Audit patrimonial</div>
-              <div style="font-size:5.5px;color:#555;">Antoine M. · GENESIS SAFE™</div>
-              <div style="height:2px;background:#1a1a1a;border-radius:2px;margin-top:4px;"><div style="width:60%;height:100%;background:linear-gradient(90deg,var(--gold),var(--orange));border-radius:2px;"></div></div>
-            </div>
-            <!-- Quick actions -->
-            <div style="display:flex;gap:3px;margin-bottom:6px;">
-              <div style="flex:1;background:#141414;border:1px solid #1e1e1e;border-radius:6px;padding:4px 2px;text-align:center;font-size:5px;color:#666;"><i class="fa-solid fa-building" style="font-size:8px;color:var(--gold);display:block;margin-bottom:2px;"></i>Réserver</div>
-              <div style="flex:1;background:#141414;border:1px solid #1e1e1e;border-radius:6px;padding:4px 2px;text-align:center;font-size:5px;color:#666;"><i class="fa-solid fa-comment-dots" style="font-size:8px;color:var(--gold);display:block;margin-bottom:2px;"></i>Messages</div>
-              <div style="flex:1;background:#141414;border:1px solid #1e1e1e;border-radius:6px;padding:4px 2px;text-align:center;font-size:5px;color:#666;"><i class="fa-solid fa-folder-open" style="font-size:8px;color:var(--gold);display:block;margin-bottom:2px;"></i>Livrables</div>
-              <div style="flex:1;background:#141414;border:1px solid #1e1e1e;border-radius:6px;padding:4px 2px;text-align:center;font-size:5px;color:#666;"><i class="fa-solid fa-calendar-days" style="font-size:8px;color:var(--gold);display:block;margin-bottom:2px;"></i>Séances</div>
-            </div>
-            <!-- Search -->
-            <div style="background:#141414;border:1px solid #1e1e1e;border-radius:6px;padding:4px 6px;display:flex;align-items:center;gap:4px;margin-bottom:6px;font-size:5.5px;color:#444;"><i class="fa-solid fa-magnifying-glass" style="font-size:6px;"></i>Que recherchez-vous ?</div>
-            <!-- Nav 5 onglets réels -->
-            <div class="ms-bottom-nav">
-              <div class="ms-bnav-item active"><i class="fa-solid fa-house"></i>Accueil</div>
-              <div class="ms-bnav-item"><i class="fa-solid fa-magnifying-glass"></i>Explorer</div>
-              <div class="ms-bnav-item"><i class="fa-solid fa-handshake"></i>Prestataires</div>
-              <div class="ms-bnav-item"><i class="fa-solid fa-cart-shopping"></i>Panier</div>
-              <div class="ms-bnav-item"><i class="fa-solid fa-user"></i>Profil</div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div class="phone-wrap"><img class="hero-shot" src="assets/images/app-screens/accueil-client.webp?v=20261201" width="640" height="1373" alt="Accueil client de l’application GENESIS" decoding="async"></div>
 
       <!-- Phone 2 — Partner Accueil (onglets réels : Accueil·Missions·Messages·Portefeuille·Profil) -->
-      <div class="phone-wrap">
-        <div class="phone" style="width:210px;">
-          <div class="phone-notch"><div class="phone-notch-pill"></div></div>
-          <div class="phone-screen">
-            <!-- Header hamburger + logo + avatar orange -->
-            <div class="ms-header">
-              <div style="display:flex;align-items:center;gap:6px;"><i class="fa-solid fa-bars" style="font-size:9px;color:#555;"></i><div style="display:flex;align-items:center;gap:4px;"><img src="assets/images/logo-genesis.png?v=2" alt="" style="height:11px;"><div class="ms-logo">GENESIS</div></div></div>
-              <div style="display:flex;align-items:center;gap:4px;"><div style="position:relative;"><i class="fa-solid fa-bell" style="font-size:8px;color:#555;"></i><span style="position:absolute;top:-1px;right:-1px;width:4px;height:4px;background:var(--orange);border-radius:50%;"></span></div><div class="ms-avatar" style="background:linear-gradient(135deg,var(--orange),#ff6a00);"></div></div>
-            </div>
-            <!-- Greeting + badge Bronze -->
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1px;"><div style="font-size:7px;color:#666;">Bonjour <i class="fa-solid fa-hand" style="font-size:6px;color:var(--orange);"></i></div><div style="font-size:5.5px;background:rgba(205,127,50,.15);border:1px solid rgba(205,127,50,.4);color:#cd7f32;padding:1px 5px;border-radius:10px;font-weight:700;"><i class="fa-solid fa-fire" style="font-size:5px;"></i> Bronze</div></div>
-            <div style="font-family:var(--font-d);font-size:12px;font-weight:900;color:#fff;margin-bottom:7px;">Maxime</div>
-            <!-- QG widget orange -->
-            <div style="background:#141414;border:1px solid rgba(255,72,0,.15);border-radius:7px;padding:5px 7px;margin-bottom:7px;display:flex;align-items:center;gap:5px;">
-              <div style="width:18px;height:18px;background:linear-gradient(135deg,var(--orange),#ff6a00);border-radius:5px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:8px;color:#fff;"><i class="fa-solid fa-bolt"></i></div>
-              <div style="flex:1;min-width:0;"><div style="font-size:5.5px;color:var(--orange);font-weight:700;margin-bottom:2px;">Niv. 3 — Pro · 720 XP</div><div style="height:2px;background:#1a1a1a;border-radius:2px;"><div style="width:72%;height:100%;background:linear-gradient(90deg,var(--orange),#ff6a00);border-radius:2px;"></div></div></div>
-            </div>
-            <!-- Finance stats -->
-            <div class="ms-stat-row" style="margin-bottom:7px;">
-              <div class="ms-stat" style="border-color:rgba(255,215,0,.12);"><div style="font-size:5.5px;color:#555;margin-bottom:1px;">Revenus</div><div class="ms-stat-val" style="font-size:9px;">1 240€</div></div>
-              <div class="ms-stat" style="border-color:rgba(255,215,0,.12);"><div style="font-size:5.5px;color:#555;margin-bottom:1px;">Note</div><div class="ms-stat-val" style="font-size:9px;color:#fbbf24;">4.9★</div></div>
-              <div class="ms-stat" style="border-color:rgba(255,215,0,.12);"><div style="font-size:5.5px;color:#555;margin-bottom:1px;">Missions</div><div class="ms-stat-val" style="font-size:9px;color:#22c55e;">12</div></div>
-            </div>
-            <!-- Alert dispatch -->
-            <div style="background:linear-gradient(135deg,rgba(255,72,0,.08),rgba(255,72,0,.03));border:1px solid rgba(255,72,0,.3);border-radius:8px;padding:6px 8px;margin-bottom:7px;">
-              <div style="display:flex;align-items:center;gap:4px;margin-bottom:2px;"><span style="width:5px;height:5px;background:var(--orange);border-radius:50%;flex-shrink:0;display:inline-block;"></span><span style="font-size:5.5px;font-weight:800;color:var(--orange);">1 demande en attente</span></div>
-              <div style="font-size:7px;font-weight:800;color:#fff;margin-bottom:1px;">Un client souhaite vous engager !</div>
-              <div style="font-size:5.5px;color:#555;">Appuyez pour accepter ou refuser.</div>
-            </div>
-            <!-- Mes tarifs & prestations -->
-            <div style="background:#141414;border:1px solid #1e1e1e;border-radius:8px;padding:6px 8px;display:flex;align-items:center;gap:6px;">
-              <div style="width:20px;height:20px;background:rgba(255,215,0,.1);border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--gold);"><i class="fa-solid fa-bag-shopping"></i></div>
-              <div style="flex:1;min-width:0;"><div style="font-size:7px;font-weight:800;color:#fff;margin-bottom:1px;">Mes tarifs &amp; prestations</div><div style="font-size:5.5px;color:#555;">Ajoutez vos offres avec prix et photo</div></div>
-              <i class="fa-solid fa-plus" style="font-size:8px;color:var(--gold);flex-shrink:0;"></i>
-            </div>
-            <!-- Nav 5 onglets réels -->
-            <div class="ms-bottom-nav" style="margin-top:6px;">
-              <div class="ms-bnav-item active"><i class="fa-solid fa-house"></i>Accueil</div>
-              <div class="ms-bnav-item"><i class="fa-solid fa-bolt"></i>Missions</div>
-              <div class="ms-bnav-item"><i class="fa-solid fa-comment"></i>Messages</div>
-              <div class="ms-bnav-item"><i class="fa-solid fa-sack-dollar"></i>Portefeuille</div>
-              <div class="ms-bnav-item"><i class="fa-solid fa-user"></i>Profil</div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div class="phone-wrap"><img class="hero-shot" src="assets/images/app-screens/accueil-prestataire.webp?v=20261201" width="640" height="1267" alt="Accueil prestataire de l’application GENESIS" decoding="async"></div>
 
       <!-- Phone 3 — Partner Portefeuille (Portefeuille actif) -->
-      <div class="phone-wrap">
-        <div class="phone" style="width:175px;">
-          <div class="phone-notch"><div class="phone-notch-pill"></div></div>
-          <div class="phone-screen">
-            <!-- Header -->
-            <div class="ms-header">
-              <div style="display:flex;align-items:center;gap:4px;"><img src="assets/images/logo-genesis.png?v=2" alt="" style="height:10px;"><div class="ms-logo">GENESIS</div></div>
-              <div class="ms-avatar" style="background:linear-gradient(135deg,var(--orange),#ff6a00);"></div>
-            </div>
-            <!-- Wallet card -->
-            <div style="background:linear-gradient(135deg,#1a1200,#1a0800);border:1px solid rgba(255,215,0,.2);border-radius:8px;padding:7px 8px;margin-bottom:6px;">
-              <div style="font-size:5.5px;color:#555;margin-bottom:2px;">Solde disponible</div>
-              <div style="font-size:15px;font-weight:900;color:var(--gold);font-family:'Unbounded',sans-serif;letter-spacing:-.3px;">1 240<span style="font-size:7px;color:#555;"> €</span></div>
-              <div style="display:flex;gap:4px;margin-top:5px;">
-                <div style="flex:1;background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.2);border-radius:4px;padding:4px 0;text-align:center;font-size:5.5px;color:var(--gold);font-weight:700;"><i class="fa-solid fa-arrow-up" style="font-size:5px;"></i> Retirer</div>
-                <div style="flex:1;background:#141414;border:1px solid #222;border-radius:4px;padding:4px 0;text-align:center;font-size:5.5px;color:#555;font-weight:700;"><i class="fa-solid fa-chart-bar" style="font-size:5px;"></i> Historique</div>
-              </div>
-            </div>
-            <!-- Transactions -->
-            <div class="ms-payout-row"><i class="ms-payout-icon fa-solid fa-arrow-down"></i><div class="ms-payout-info"><div class="ms-payout-name">Mission — Claire B.</div><div class="ms-payout-date">Aujourd'hui</div></div><div class="ms-payout-amount">+350€</div></div>
-            <div class="ms-payout-row"><i class="ms-payout-icon fa-solid fa-arrow-down"></i><div class="ms-payout-info"><div class="ms-payout-name">Mission — Marc T.</div><div class="ms-payout-date">Hier</div></div><div class="ms-payout-amount">+490€</div></div>
-            <!-- Badge progress -->
-            <div style="background:#141414;border:1px solid rgba(255,215,0,.1);border-radius:7px;padding:6px 7px;margin-top:5px;">
-              <div style="display:flex;justify-content:space-between;font-size:5.5px;color:#555;margin-bottom:3px;"><span>Progression <span style="color:var(--gold);">Argent</span></span><span>12/20 missions</span></div>
-              <div style="height:2px;background:#1a1a1a;border-radius:2px;"><div style="width:60%;height:100%;background:linear-gradient(90deg,var(--gold),var(--orange));border-radius:2px;"></div></div>
-            </div>
-            <!-- Nav 5 onglets réels — Portefeuille actif -->
-            <div class="ms-bottom-nav" style="margin-top:6px;">
-              <div class="ms-bnav-item"><i class="fa-solid fa-house"></i>Accueil</div>
-              <div class="ms-bnav-item"><i class="fa-solid fa-bolt"></i>Missions</div>
-              <div class="ms-bnav-item"><i class="fa-solid fa-comment"></i>Messages</div>
-              <div class="ms-bnav-item active"><i class="fa-solid fa-sack-dollar"></i>Portefeuille</div>
-              <div class="ms-bnav-item"><i class="fa-solid fa-user"></i>Profil</div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div class="phone-wrap"><img class="hero-shot" src="assets/images/app-screens/explorer.webp?v=20261201" width="640" height="1373" alt="Explorer de l’application GENESIS : carte des prestataires" decoding="async"></div>
 
     </div>
   </div>
@@ -655,85 +545,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
           <button class="espace-cta-btn espace-cta-client" onclick="openLogin('client')"><i class="fa-solid fa-arrow-right"></i>Accéder à l'espace client</button>
         </div>
         <div class="espace-phone-wrap">
-          <div class="espace-phone gphone">
-            <div class="gp-status"><span>9:41</span><span style="display:flex;gap:4px;align-items:center;"><i class="fa-solid fa-wifi" style="font-size:7px;"></i><i class="fa-solid fa-battery-full" style="font-size:7px;"></i></span></div>
-            <div class="phone-notch"><div class="phone-notch-pill"></div></div>
-            <div class="phone-screen" style="padding:8px 10px 0;">
-              <!-- App header bar -->
-              <div class="ms-header" style="margin-bottom:8px;">
-                <div style="display:flex;align-items:center;gap:5px;">
-                  <img src="assets/images/logo-genesis.png?v=2" alt="" style="height:13px;">
-                  <div class="ms-logo">GENESIS</div>
-                </div>
-                <div style="display:flex;align-items:center;gap:5px;">
-                  <div style="position:relative;width:18px;height:18px;display:flex;align-items:center;justify-content:center;">
-                    <i class="fa-solid fa-cart-shopping" style="font-size:9px;color:var(--t2);"></i>
-                  </div>
-                  <div style="position:relative;width:18px;height:18px;display:flex;align-items:center;justify-content:center;">
-                    <i class="fa-solid fa-bell" style="font-size:9px;color:var(--t2);"></i>
-                    <span style="position:absolute;top:0;right:0;width:5px;height:5px;background:var(--orange);border-radius:50%;"></span>
-                  </div>
-                  <div class="ms-avatar" style="width:20px;height:20px;"></div>
-                </div>
-              </div>
-              <!-- Greeting -->
-              <div style="font-size:6.5px;color:var(--t2);">Bonjour <i class="fa-solid fa-hand" style="font-size:6px;color:var(--gold);"></i></div>
-              <div style="font-size:10px;font-weight:900;color:var(--white);font-family:var(--font-d);margin-bottom:8px;letter-spacing:-.2px;">Sophie</div>
-              <!-- QG level widget -->
-              <div style="background:#141414;border:1px solid rgba(255,215,0,.15);border-radius:9px;padding:6px 9px;margin-bottom:8px;display:flex;align-items:center;gap:7px;">
-                <div style="width:22px;height:22px;background:linear-gradient(135deg,var(--gold),var(--orange));border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="fa-solid fa-building-columns" style="font-size:9px;color:#0a0800;"></i></div>
-                <div style="flex:1;min-width:0;">
-                  <div style="display:flex;justify-content:space-between;font-size:6px;color:var(--t2);margin-bottom:3px;"><span style="font-weight:700;color:var(--gold);">Niv. 2 — Explorateur</span><span>480 / 1000 XP</span></div>
-                  <div style="height:3px;background:#222;border-radius:2px;"><div style="width:48%;height:100%;background:linear-gradient(90deg,var(--gold),var(--orange));border-radius:2px;"></div></div>
-                </div>
-              </div>
-              <!-- Active order status card -->
-              <div style="background:linear-gradient(135deg,rgba(34,197,94,.08),rgba(34,197,94,.04));border:1px solid rgba(34,197,94,.25);border-radius:10px;padding:8px 10px;margin-bottom:8px;">
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-                  <span style="font-size:6px;background:rgba(34,197,94,.18);color:#22c55e;padding:2px 7px;border-radius:20px;font-weight:700;">En cours</span>
-                  <div style="width:18px;height:18px;border-radius:50%;background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.3);display:flex;align-items:center;justify-content:center;"><i class="fa-solid fa-user" style="font-size:7px;color:var(--gold);"></i></div>
-                </div>
-                <div style="font-size:8px;font-weight:800;color:var(--white);margin-bottom:1px;">Audit patrimonial</div>
-                <div style="font-size:6.5px;color:var(--t2);margin-bottom:6px;">Antoine M.</div>
-                <div style="display:flex;gap:5px;">
-                  <div style="flex:1;background:rgba(255,215,0,.12);border:1px solid rgba(255,215,0,.25);border-radius:6px;padding:4px 0;text-align:center;font-size:6px;font-weight:800;color:var(--gold);">Voir →</div>
-                  <div style="flex:1;background:#141414;border:1px solid #222;border-radius:6px;padding:4px 0;text-align:center;font-size:6px;font-weight:700;color:var(--t2);">Messages</div>
-                </div>
-              </div>
-              <!-- Quick actions -->
-              <div style="display:flex;gap:5px;margin-bottom:8px;">
-                <div style="flex:1;background:#141414;border:1px solid #1e1e1e;border-radius:9px;padding:7px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;">
-                  <i class="fa-solid fa-building" style="font-size:11px;color:var(--gold);"></i>
-                  <span style="font-size:6px;color:var(--t2);font-weight:600;">Réserver</span>
-                </div>
-                <div style="flex:1;background:#141414;border:1px solid #1e1e1e;border-radius:9px;padding:7px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;">
-                  <i class="fa-solid fa-comment-dots" style="font-size:11px;color:var(--gold);"></i>
-                  <span style="font-size:6px;color:var(--t2);font-weight:600;">Messages</span>
-                </div>
-                <div style="flex:1;background:#141414;border:1px solid #1e1e1e;border-radius:9px;padding:7px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;">
-                  <i class="fa-solid fa-folder-open" style="font-size:11px;color:var(--gold);"></i>
-                  <span style="font-size:6px;color:var(--t2);font-weight:600;">Livrables</span>
-                </div>
-                <div style="flex:1;background:#141414;border:1px solid #1e1e1e;border-radius:9px;padding:7px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;">
-                  <i class="fa-solid fa-calendar-days" style="font-size:11px;color:var(--gold);"></i>
-                  <span style="font-size:6px;color:var(--t2);font-weight:600;">Séances</span>
-                </div>
-              </div>
-              <!-- Search bar -->
-              <div style="background:#141414;border:1px solid #222;border-radius:8px;padding:6px 8px;display:flex;align-items:center;gap:5px;margin-bottom:8px;">
-                <i class="fa-solid fa-magnifying-glass" style="font-size:8px;color:var(--t3);"></i>
-                <span style="font-size:6.5px;color:var(--t3);">Que recherchez-vous ?</span>
-              </div>
-              <!-- Bottom Nav — 5 onglets réels -->
-              <div class="ms-bottom-nav">
-                <div class="ms-bnav-item active"><i class="fa-solid fa-house"></i>Accueil</div>
-                <div class="ms-bnav-item"><i class="fa-solid fa-magnifying-glass"></i>Explorer</div>
-                <div class="ms-bnav-item"><i class="fa-solid fa-handshake"></i>Prestataires</div>
-                <div class="ms-bnav-item"><i class="fa-solid fa-cart-shopping"></i>Panier</div>
-                <div class="ms-bnav-item"><i class="fa-solid fa-user"></i>Profil</div>
-              </div>
-            </div>
-          </div>
+          <img class="app-shot" src="assets/images/app-screens/accueil-client.webp?v=20261201" width="640" height="1373" alt="Accueil de l’application GENESIS côté client : niveau GENESIS, raccourcis et prestataires à la une" loading="lazy" decoding="async">
         </div>
       </div>
       <!-- Partner -->
@@ -752,84 +564,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
           <button class="espace-cta-btn espace-cta-partner" onclick="openLogin('partner')"><i class="fa-solid fa-arrow-right"></i>Accéder à l'espace prestataire</button>
         </div>
         <div class="espace-phone-wrap">
-          <div class="espace-phone gphone">
-            <div class="gp-status"><span>9:41</span><span style="display:flex;gap:4px;align-items:center;"><i class="fa-solid fa-wifi" style="font-size:7px;"></i><i class="fa-solid fa-battery-full" style="font-size:7px;"></i></span></div>
-            <div class="phone-notch"><div class="phone-notch-pill"></div></div>
-            <div class="phone-screen" style="padding:8px 10px 0;">
-              <!-- App header bar — hamburger + logo + avatar (tiroir de navigation) -->
-              <div class="ms-header" style="margin-bottom:8px;">
-                <div style="display:flex;align-items:center;gap:7px;">
-                  <i class="fa-solid fa-bars" style="font-size:10px;color:var(--t2);"></i>
-                  <div style="display:flex;align-items:center;gap:4px;">
-                    <img src="assets/images/logo-genesis.png?v=2" alt="" style="height:13px;">
-                    <div class="ms-logo">GENESIS</div>
-                  </div>
-                </div>
-                <div style="display:flex;align-items:center;gap:5px;">
-                  <div style="position:relative;width:18px;height:18px;display:flex;align-items:center;justify-content:center;">
-                    <i class="fa-solid fa-bell" style="font-size:9px;color:var(--t2);"></i>
-                    <span style="position:absolute;top:0;right:0;width:5px;height:5px;background:var(--orange);border-radius:50%;"></span>
-                  </div>
-                  <div class="ms-avatar" style="width:20px;height:20px;background:linear-gradient(135deg,var(--orange),#ff6a00);"></div>
-                </div>
-              </div>
-              <!-- Greeting + badge pill -->
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1px;">
-                <div style="font-size:6.5px;color:var(--t2);">Bonjour <i class="fa-solid fa-hand" style="font-size:6px;color:var(--orange);"></i></div>
-                <div style="font-size:6px;background:rgba(205,127,50,.15);border:1px solid rgba(205,127,50,.4);color:#cd7f32;padding:1px 6px;border-radius:20px;font-weight:700;display:flex;align-items:center;gap:3px;"><i class="fa-solid fa-fire" style="font-size:5px;"></i>Bronze</div>
-              </div>
-              <div style="font-size:10px;font-weight:900;color:var(--white);font-family:var(--font-d);margin-bottom:8px;letter-spacing:-.2px;">Maxime</div>
-              <!-- QG widget prestataire -->
-              <div style="background:#141414;border:1px solid rgba(255,72,0,.15);border-radius:9px;padding:6px 9px;margin-bottom:8px;display:flex;align-items:center;gap:7px;">
-                <div style="width:22px;height:22px;background:linear-gradient(135deg,var(--orange),#ff6a00);border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="fa-solid fa-bolt" style="font-size:9px;color:#fff;"></i></div>
-                <div style="flex:1;min-width:0;">
-                  <div style="display:flex;justify-content:space-between;font-size:6px;color:var(--t2);margin-bottom:3px;"><span style="font-weight:700;color:var(--orange);">Niv. 3 — Pro</span><span>720 / 1000 XP</span></div>
-                  <div style="height:3px;background:#222;border-radius:2px;"><div style="width:72%;height:100%;background:linear-gradient(90deg,var(--orange),#ff6a00);border-radius:2px;"></div></div>
-                </div>
-              </div>
-              <!-- Finance cards -->
-              <div class="ms-stat-row" style="margin-bottom:8px;">
-                <div class="ms-stat" style="border-color:rgba(255,215,0,.15);">
-                  <div style="font-size:6px;color:var(--t3);margin-bottom:1px;">Revenus</div>
-                  <div class="ms-stat-val" style="font-size:10px;">1 240€</div>
-                </div>
-                <div class="ms-stat" style="border-color:rgba(255,215,0,.15);">
-                  <div style="font-size:6px;color:var(--t3);margin-bottom:1px;">Note</div>
-                  <div class="ms-stat-val" style="font-size:10px;color:#fbbf24;">4.9★</div>
-                </div>
-                <div class="ms-stat" style="border-color:rgba(255,215,0,.15);">
-                  <div style="font-size:6px;color:var(--t3);margin-bottom:1px;">Missions</div>
-                  <div class="ms-stat-val" style="font-size:10px;color:#22c55e;">12</div>
-                </div>
-              </div>
-              <!-- Alert card — demande en attente -->
-              <div style="background:linear-gradient(135deg,rgba(255,72,0,.08),rgba(255,72,0,.04));border:1px solid rgba(255,72,0,.3);border-radius:10px;padding:8px 10px;margin-bottom:8px;">
-                <div style="display:flex;align-items:center;gap:5px;margin-bottom:3px;">
-                  <span style="width:6px;height:6px;background:var(--orange);border-radius:50%;flex-shrink:0;display:inline-block;"></span>
-                  <span style="font-size:6px;font-weight:800;color:var(--orange);">1 demande en attente</span>
-                </div>
-                <div style="font-size:7px;font-weight:800;color:var(--white);margin-bottom:1px;">Un client souhaite vous engager !</div>
-                <div style="font-size:6px;color:var(--t2);">Appuyez pour accepter ou refuser.</div>
-              </div>
-              <!-- Mes tarifs & prestations -->
-              <div style="background:#141414;border:1px solid #1e1e1e;border-radius:10px;padding:8px 10px;display:flex;align-items:center;gap:7px;">
-                <div style="width:22px;height:22px;background:rgba(255,215,0,.1);border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="fa-solid fa-bag-shopping" style="font-size:9px;color:var(--gold);"></i></div>
-                <div style="flex:1;min-width:0;">
-                  <div style="font-size:7px;font-weight:800;color:var(--white);margin-bottom:1px;">Mes tarifs &amp; prestations</div>
-                  <div style="font-size:6px;color:var(--t3);">Ajoutez vos offres avec prix et photo</div>
-                </div>
-                <i class="fa-solid fa-plus" style="font-size:8px;color:var(--gold);flex-shrink:0;"></i>
-              </div>
-              <!-- Bottom Nav — 5 onglets réels -->
-              <div class="ms-bottom-nav" style="margin-top:8px;">
-                <div class="ms-bnav-item active"><i class="fa-solid fa-house"></i>Accueil</div>
-                <div class="ms-bnav-item"><i class="fa-solid fa-bolt"></i>Missions</div>
-                <div class="ms-bnav-item"><i class="fa-solid fa-comment"></i>Messages</div>
-                <div class="ms-bnav-item"><i class="fa-solid fa-sack-dollar"></i>Portefeuille</div>
-                <div class="ms-bnav-item"><i class="fa-solid fa-user"></i>Profil</div>
-              </div>
-            </div>
-          </div>
+          <img class="app-shot" src="assets/images/app-screens/accueil-prestataire.webp?v=20261201" width="640" height="1267" alt="Accueil de l’application GENESIS côté prestataire : badge, revenus générés et prestations" loading="lazy" decoding="async">
         </div>
       </div>
     </div>
@@ -898,60 +633,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
       <!-- ── 1. Accueil client ─────────────────────────────── -->
       <div class="feat-showcase-row reveal">
         <div class="feat-showcase-img">
-          <div class="fmk-wrap">
-            <!-- Status bar -->
-            <div class="fmk-status"><span>9:41</span><span class="fmk-status-r"><i class="fa-solid fa-wifi"></i><i class="fa-solid fa-battery-full"></i></span></div>
-            <div class="fmk-notch"><div class="fmk-pill"></div></div>
-            <div class="fmk-screen">
-              <!-- Header -->
-              <div class="fmk-hdr">
-                <div class="fmk-hdr-l"><img src="assets/images/logo-genesis.png?v=2" alt="" style="height:15px;"><span class="fmk-logo">GENESIS</span></div>
-                <div class="fmk-hdr-r">
-                  <div class="fmk-ico-btn"><i class="fa-solid fa-cart-shopping"></i></div>
-                  <div class="fmk-ico-btn fmk-ico-notif"><i class="fa-solid fa-bell"></i><span class="fmk-dot"></span></div>
-                  <div class="fmk-av"></div>
-                </div>
-              </div>
-              <!-- Greeting -->
-              <div class="fmk-greet-hi">Bonjour <i class="fa-solid fa-hand" style="color:var(--gold);font-size:9px;"></i></div>
-              <div class="fmk-greet-name">Sophie</div>
-              <!-- QG widget -->
-              <div class="fmk-qg">
-                <div class="fmk-qg-ico"><i class="fa-solid fa-building-columns"></i></div>
-                <div style="flex:1;min-width:0;">
-                  <div class="fmk-qg-row"><span style="color:var(--gold);font-weight:700;">Niv. 2 — Explorateur</span><span>480 / 1000 XP</span></div>
-                  <div class="fmk-bar"><div class="fmk-bar-fill" style="width:48%;background:linear-gradient(90deg,var(--gold),var(--orange));"></div></div>
-                </div>
-              </div>
-              <!-- Status card -->
-              <div class="fmk-scard">
-                <div class="fmk-scard-top"><span class="fmk-pill-status">En cours</span><div class="fmk-scard-av"><i class="fa-solid fa-user" style="font-size:8px;color:var(--gold);"></i></div></div>
-                <div class="fmk-scard-title">Audit patrimonial</div>
-                <div class="fmk-scard-sub">Antoine M.</div>
-                <div class="fmk-scard-btns">
-                  <div class="fmk-btn-gold">Voir →</div>
-                  <div class="fmk-btn-ghost">Messages</div>
-                </div>
-              </div>
-              <!-- Quick actions -->
-              <div class="fmk-qa">
-                <div class="fmk-qa-item"><i class="fa-solid fa-building"></i><span>Réserver</span></div>
-                <div class="fmk-qa-item"><i class="fa-solid fa-comment-dots"></i><span>Messages</span></div>
-                <div class="fmk-qa-item"><i class="fa-solid fa-folder-open"></i><span>Livrables</span></div>
-                <div class="fmk-qa-item"><i class="fa-solid fa-calendar-days"></i><span>Séances</span></div>
-              </div>
-              <!-- Search -->
-              <div class="fmk-search"><i class="fa-solid fa-magnifying-glass" style="font-size:9px;color:#555;"></i><span>Que recherchez-vous ?</span></div>
-              <!-- Nav -->
-              <div class="fmk-nav">
-                <div class="fmk-nb on"><i class="fa-solid fa-house"></i><span>Accueil</span></div>
-                <div class="fmk-nb"><i class="fa-solid fa-magnifying-glass"></i><span>Explorer</span></div>
-                <div class="fmk-nb"><i class="fa-solid fa-handshake"></i><span>Prestataires</span></div>
-                <div class="fmk-nb"><i class="fa-solid fa-cart-shopping"></i><span>Panier</span></div>
-                <div class="fmk-nb"><i class="fa-solid fa-user"></i><span>Profil</span></div>
-              </div>
-            </div>
-          </div>
+          <img class="app-shot" src="assets/images/app-screens/accueil-client.webp?v=20261201" width="640" height="1373" alt="Accueil de l’application GENESIS côté client : niveau GENESIS, raccourcis et prestataires à la une" loading="lazy" decoding="async">
         </div>
         <div class="feat-showcase-text">
           <span class="feat-badge" style="display:inline-block;margin-bottom:16px;">Espace client</span>
@@ -968,59 +650,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
       <!-- ── 2. Explorer ───────────────────────────────────── -->
       <div class="feat-showcase-row feat-showcase-row-rev reveal">
         <div class="feat-showcase-img">
-          <div class="fmk-wrap">
-            <div class="fmk-status"><span>9:41</span><span class="fmk-status-r"><i class="fa-solid fa-wifi"></i><i class="fa-solid fa-battery-full"></i></span></div>
-            <div class="fmk-notch"><div class="fmk-pill"></div></div>
-            <div class="fmk-screen" style="padding:0;">
-              <!-- Explorer sticky header -->
-              <div class="fmk-exp-hdr">
-                <div class="fmk-exp-search-row">
-                  <div class="fmk-exp-search"><i class="fa-solid fa-magnifying-glass" style="font-size:9px;color:#555;margin-right:5px;"></i><span>Rechercher</span></div>
-                  <div class="fmk-exp-filter"><i class="fa-solid fa-sliders" style="font-size:10px;color:var(--gold);"></i></div>
-                </div>
-                <div class="fmk-exp-tabs">
-                  <div class="fmk-exp-tab on"><i class="fa-solid fa-briefcase" style="font-size:8px;"></i> Offres</div>
-                  <div class="fmk-exp-tab"><i class="fa-solid fa-champagne-glasses" style="font-size:8px;"></i> Événements</div>
-                </div>
-              </div>
-              <!-- Simulated map -->
-              <div class="fmk-map">
-                <!-- Grid lines -->
-                <div class="fmk-map-grid"></div>
-                <!-- Location pins -->
-                <div class="fmk-pin" style="top:22%;left:30%;"><i class="fa-solid fa-location-dot"></i></div>
-                <div class="fmk-pin" style="top:38%;left:55%;"><i class="fa-solid fa-location-dot"></i></div>
-                <div class="fmk-pin fmk-pin-active" style="top:52%;left:42%;"><i class="fa-solid fa-location-dot"></i></div>
-                <div class="fmk-pin" style="top:30%;left:72%;"><i class="fa-solid fa-location-dot"></i></div>
-                <div class="fmk-pin" style="top:65%;left:22%;"><i class="fa-solid fa-location-dot"></i></div>
-                <div class="fmk-pin" style="top:18%;left:60%;"><i class="fa-solid fa-location-dot"></i></div>
-                <!-- Popup card -->
-                <div class="fmk-map-popup">
-                  <div class="fmk-popup-av"><i class="fa-solid fa-user" style="font-size:12px;color:var(--gold);"></i></div>
-                  <div class="fmk-popup-info">
-                    <div class="fmk-popup-name">Léa Rousseau <span class="fmk-tier-bronze">Bronze</span></div>
-                    <div class="fmk-popup-cat">Coach business · Paris</div>
-                    <div class="fmk-popup-price">À partir de 90€</div>
-                  </div>
-                </div>
-                <!-- Zoom controls -->
-                <div class="fmk-map-zoom">
-                  <div class="fmk-zoom-btn"><i class="fa-solid fa-plus" style="font-size:8px;"></i></div>
-                  <div style="height:1px;background:#333;"></div>
-                  <div class="fmk-zoom-btn"><i class="fa-solid fa-minus" style="font-size:8px;"></i></div>
-                </div>
-                <div class="fmk-geo-btn"><i class="fa-solid fa-location-arrow" style="font-size:9px;color:var(--gold);"></i></div>
-              </div>
-              <!-- Nav -->
-              <div class="fmk-nav">
-                <div class="fmk-nb"><i class="fa-solid fa-house"></i><span>Accueil</span></div>
-                <div class="fmk-nb on"><i class="fa-solid fa-magnifying-glass"></i><span>Explorer</span></div>
-                <div class="fmk-nb"><i class="fa-solid fa-handshake"></i><span>Prestataires</span></div>
-                <div class="fmk-nb"><i class="fa-solid fa-cart-shopping"></i><span>Panier</span></div>
-                <div class="fmk-nb"><i class="fa-solid fa-user"></i><span>Profil</span></div>
-              </div>
-            </div>
-          </div>
+          <img class="app-shot" src="assets/images/app-screens/explorer.webp?v=20261201" width="640" height="1373" alt="Explorer de l’application GENESIS : carte des prestataires autour de Montpellier" loading="lazy" decoding="async">
         </div>
         <div class="feat-showcase-text">
           <span class="feat-badge" style="display:inline-block;margin-bottom:16px;">Découverte</span>
@@ -1037,117 +667,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
       <!-- ── 3. Jérémie IA ─────────────────────────────────── -->
       <div class="feat-showcase-row reveal">
         <div class="feat-showcase-img">
-          <div class="fmk-wrap fmk-jer-wrap">
-            <div class="fmk-status"><span>9:41</span><span class="fmk-status-r"><i class="fa-solid fa-wifi"></i><i class="fa-solid fa-battery-full"></i></span></div>
-            <div class="fmk-notch"><div class="fmk-pill"></div></div>
-            <!-- Full-screen Jérémie IA chat view — flex column, no absolute -->
-            <div class="fmk-jer-full">
-              <!-- Dot grid pattern (::before on fmk-jer-full via CSS) -->
-              <!-- Header -->
-              <div class="fmk-jer-hdr">
-                <div class="fmk-jer-av">
-                  <svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-                    <defs>
-                      <radialGradient id="jSk1" cx="38%" cy="28%" r="80%"><stop offset="0%" stop-color="#ffe0bd"/><stop offset="50%" stop-color="#e3ad7c"/><stop offset="100%" stop-color="#a87c50"/></radialGradient>
-                      <linearGradient id="jHr1" x1="15%" y1="0%" x2="85%" y2="100%"><stop offset="0%" stop-color="#3d4f7a"/><stop offset="50%" stop-color="#161f3a"/><stop offset="100%" stop-color="#05070f"/></linearGradient>
-                      <linearGradient id="jHd1" x1="20%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#23315e"/><stop offset="100%" stop-color="#090f28"/></linearGradient>
-                      <radialGradient id="jBl1" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFD700" stop-opacity=".3"/><stop offset="100%" stop-color="#FFD700" stop-opacity="0"/></radialGradient>
-                    </defs>
-                    <path d="M14 92 Q26 78 36 88 L32 100 L12 100 Z" fill="#101a3c"/>
-                    <path d="M86 92 Q74 78 64 88 L68 100 L88 100 Z" fill="#101a3c"/>
-                    <path d="M16 100 Q50 72 84 100 L84 110 L16 110 Z" fill="url(#jHd1)"/>
-                    <g>
-                      <ellipse cx="26" cy="46" rx="4" ry="6" fill="url(#jSk1)"/>
-                      <ellipse cx="74" cy="46" rx="4" ry="6" fill="url(#jSk1)"/>
-                      <path d="M23 40 Q20 14 50 11 Q80 14 77 40 Q72 22 50 22 Q28 22 23 40 Z" fill="url(#jHr1)"/>
-                      <ellipse cx="50" cy="44" rx="24" ry="26" fill="url(#jSk1)"/>
-                      <path d="M34 22 Q42 10 50 16 Q58 10 66 22 Q58 18 50 21 Q42 18 34 22 Z" fill="url(#jHr1)"/>
-                      <ellipse cx="35" cy="52" rx="6" ry="4" fill="url(#jBl1)"/>
-                      <ellipse cx="65" cy="52" rx="6" ry="4" fill="url(#jBl1)"/>
-                      <path d="M30 35 Q37 31 45 34" fill="none" stroke="#161f3a" stroke-width="2.3" stroke-linecap="round"/>
-                      <path d="M55 34 Q63 31 70 35" fill="none" stroke="#161f3a" stroke-width="2.3" stroke-linecap="round"/>
-                      <g><ellipse cx="39" cy="44" rx="5.4" ry="6.4" fill="#16234a"/><circle cx="41.2" cy="41.2" r="1.3" fill="#fff"/></g>
-                      <g><ellipse cx="61" cy="44" rx="5.4" ry="6.4" fill="#16234a"/><circle cx="63.2" cy="41.2" r="1.3" fill="#fff"/></g>
-                      <path d="M49 48 Q48 53 50 54.5" fill="none" stroke="#a87c50" stroke-width="1.5" stroke-linecap="round"/>
-                      <path d="M37 60 Q50 70 63 60 Q50 66 37 60 Z" fill="#7a3a2a"/>
-                    </g>
-                    <path d="M44 96 Q50 103 56 96" fill="none" stroke="#FFD700" stroke-width="1.3"/>
-                    <circle cx="50" cy="102" r="2.3" fill="#FFD700"/>
-                  </svg>
-                </div>
-                <div style="flex:1;min-width:0;">
-                  <div class="fmk-jer-name">JÉRÉMIE IA</div>
-                  <div class="fmk-jer-sub"><span class="fmk-jer-dot-on"></span>Powered by Claude · En ligne</div>
-                </div>
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <div style="font-size:11px;color:#555;"><i class="fa-solid fa-expand"></i></div>
-                  <div style="font-size:11px;color:#555;"><i class="fa-solid fa-xmark"></i></div>
-                </div>
-              </div>
-              <!-- Messages -->
-              <div class="fmk-jer-msgs">
-                <!-- Welcome avatar -->
-                <div style="display:flex;justify-content:center;margin-bottom:8px;">
-                  <div class="fmk-jer-greet-av">
-                    <svg viewBox="0 0 100 100" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-                      <defs>
-                        <radialGradient id="jSk2" cx="38%" cy="28%" r="80%"><stop offset="0%" stop-color="#ffe0bd"/><stop offset="50%" stop-color="#e3ad7c"/><stop offset="100%" stop-color="#a87c50"/></radialGradient>
-                        <linearGradient id="jHr2" x1="15%" y1="0%" x2="85%" y2="100%"><stop offset="0%" stop-color="#3d4f7a"/><stop offset="50%" stop-color="#161f3a"/><stop offset="100%" stop-color="#05070f"/></linearGradient>
-                        <linearGradient id="jHd2" x1="20%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#23315e"/><stop offset="100%" stop-color="#090f28"/></linearGradient>
-                        <radialGradient id="jBl2" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFD700" stop-opacity=".3"/><stop offset="100%" stop-color="#FFD700" stop-opacity="0"/></radialGradient>
-                      </defs>
-                      <path d="M14 92 Q26 78 36 88 L32 100 L12 100 Z" fill="#101a3c"/>
-                      <path d="M86 92 Q74 78 64 88 L68 100 L88 100 Z" fill="#101a3c"/>
-                      <path d="M16 100 Q50 72 84 100 L84 110 L16 110 Z" fill="url(#jHd2)"/>
-                      <g>
-                        <ellipse cx="26" cy="46" rx="4" ry="6" fill="url(#jSk2)"/>
-                        <ellipse cx="74" cy="46" rx="4" ry="6" fill="url(#jSk2)"/>
-                        <path d="M23 40 Q20 14 50 11 Q80 14 77 40 Q72 22 50 22 Q28 22 23 40 Z" fill="url(#jHr2)"/>
-                        <ellipse cx="50" cy="44" rx="24" ry="26" fill="url(#jSk2)"/>
-                        <path d="M34 22 Q42 10 50 16 Q58 10 66 22 Q58 18 50 21 Q42 18 34 22 Z" fill="url(#jHr2)"/>
-                        <ellipse cx="35" cy="52" rx="6" ry="4" fill="url(#jBl2)"/>
-                        <ellipse cx="65" cy="52" rx="6" ry="4" fill="url(#jBl2)"/>
-                        <path d="M30 35 Q37 31 45 34" fill="none" stroke="#161f3a" stroke-width="2.3" stroke-linecap="round"/>
-                        <path d="M55 34 Q63 31 70 35" fill="none" stroke="#161f3a" stroke-width="2.3" stroke-linecap="round"/>
-                        <g><ellipse cx="39" cy="44" rx="5.4" ry="6.4" fill="#16234a"/><circle cx="41.2" cy="41.2" r="1.3" fill="#fff"/></g>
-                        <g><ellipse cx="61" cy="44" rx="5.4" ry="6.4" fill="#16234a"/><circle cx="63.2" cy="41.2" r="1.3" fill="#fff"/></g>
-                        <path d="M49 48 Q48 53 50 54.5" fill="none" stroke="#a87c50" stroke-width="1.5" stroke-linecap="round"/>
-                        <path d="M37 60 Q50 70 63 60 Q50 66 37 60 Z" fill="#7a3a2a"/>
-                      </g>
-                      <path d="M44 96 Q50 103 56 96" fill="none" stroke="#FFD700" stroke-width="1.3"/>
-                      <circle cx="50" cy="102" r="2.3" fill="#FFD700"/>
-                    </svg>
-                  </div>
-                </div>
-                <!-- Jérémie msg 1 -->
-                <div class="fmk-jer-msg fmk-jer-msg-ai">
-                  <div class="fmk-jer-from">Jérémie</div>
-                  Bonjour Sophie ! Je suis votre conseiller IA GENESIS. Comment puis-je vous aider ?
-                </div>
-                <!-- User msg -->
-                <div class="fmk-jer-msg fmk-jer-msg-user">
-                  Montre-moi mes missions en cours
-                </div>
-                <!-- Jérémie reply -->
-                <div class="fmk-jer-msg fmk-jer-msg-ai">
-                  <div class="fmk-jer-from">Jérémie</div>
-                  Vous avez <strong style="color:var(--gold);">2 missions actives</strong> : Audit patrimonial (60%) et Coaching business (terminé). Note moy. 4.8★.
-                </div>
-                <!-- Thinking -->
-                <div class="fmk-jer-thinking">
-                  <i class="fa-solid fa-brain" style="color:var(--gold);font-size:9px;"></i>
-                  <span>Jérémie analyse…</span>
-                  <span class="fmk-jer-dots-anim"><span></span><span></span><span></span></span>
-                </div>
-              </div>
-              <!-- Compose bar -->
-              <div class="fmk-jer-compose">
-                <div class="fmk-jer-mic"><i class="fa-solid fa-microphone" style="font-size:9px;"></i></div>
-                <div class="fmk-jer-input">Posez votre question…</div>
-                <div class="fmk-jer-send"><i class="fa-solid fa-paper-plane" style="font-size:9px;"></i></div>
-              </div>
-            </div>
-          </div>
+          <img class="app-shot" src="assets/images/app-screens/jeremie.webp?v=20261201" width="640" height="1373" alt="Jérémie IA, le conseiller GENESIS, propose des photographes dans la conversation" loading="lazy" decoding="async">
         </div>
         <div class="feat-showcase-text">
           <span class="feat-badge" style="display:inline-block;margin-bottom:16px;color:var(--orange);background:rgba(255,72,0,.1);">Powered by Claude</span>
