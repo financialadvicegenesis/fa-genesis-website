@@ -70,10 +70,39 @@ function requiredDocs(profile, registered, opts) {
     return docs;
 }
 
-function requiredFor(v) {
+// p (le prestataire) : sert à la dispense de preuve d'immatriculation (registrationWaived).
+function requiredFor(v, p) {
     v = v || {};
     if (!v.legal_profile) return null;
-    return requiredDocs(v.legal_profile, !!v.registered, { idType: v.id_doc_type, legacySelfie: !!(v.docs && v.docs.selfie) });
+    var docs = requiredDocs(v.legal_profile, !!v.registered, { idType: v.id_doc_type, legacySelfie: !!(v.docs && v.docs.selfie) });
+    if (registrationWaived(v, p)) docs = docs.filter(function(k) { return k !== 'registration'; });
+    return docs;
+}
+
+// Dispense de preuve d'immatriculation (décision FA GENESIS, 2026-12-02) : INDÉPENDANT en France
+// dont le SIRET est EN ACTIVITÉ dans l'annuaire officiel ET dont le nom publié contient le prénom ET
+// le nom du compte. Le SIRET est alors relié à la personne par sa pièce d'identité (même nom, vidéo
+// du visage) : la preuve n'apporte rien de plus. Toujours exigée si le nom n'est pas publié
+// (« non diffusible »), ne correspond pas, ou pour une société (le nom de l'entreprise ne prouve
+// pas que la personne en est le représentant : Kbis exigé).
+function registrationWaived(v, p) {
+    v = v || {};
+    if (v.legal_profile !== 'micro' || !v.siret) return false;
+    var c = v.siret_check;
+    if (!c || !c.found || c.status !== 'active') return false;
+    return nameStrongMatch(c, p) === true;
+}
+// Correspondance STRICTE avec le nom publié de l'entreprise individuelle (et non les dirigeants) :
+// le premier prénom ET chaque mot du nom (2 lettres et plus) doivent y figurer. null si non publié.
+function nameStrongMatch(check, person) {
+    if (!check || !check.found || !person) return null;
+    var hay = _norm(check.name || '');
+    if (!hay || /NON DIFFUSIBLE/.test(hay)) return null;
+    var first = _norm(person.prenom || '').split(' ').filter(Boolean)[0] || '';
+    var last = _norm(person.nom || '').split(' ').filter(function(w) { return w.length >= 2; });
+    if (first.length < 2 || !last.length) return false;
+    var padded = ' ' + hay + ' ';
+    return padded.indexOf(' ' + first + ' ') !== -1 && last.every(function(w) { return padded.indexOf(' ' + w + ' ') !== -1; });
 }
 
 // Niveau de badge obtenu une fois le dossier validé.
@@ -232,7 +261,8 @@ function partnerView(p) {
         registration_number: v.registration_number || '',
         activity_proof: v.activity_proof || '',
         docs: docs,
-        required: requiredFor(v),
+        required: requiredFor(v, p),
+        registration_waived: registrationWaived(v, p),
         id_doc_type: v.id_doc_type || null,
         siret_status: v.siret_check ? v.siret_check.status : null,
         siret_name: v.siret_check && v.siret_check.found ? v.siret_check.name : '',
@@ -260,6 +290,8 @@ module.exports = {
     isVideoKind: isVideoKind,
     maxBytesFor: maxBytesFor,
     requiredFor: requiredFor,
+    registrationWaived: registrationWaived,
+    nameStrongMatch: nameStrongMatch,
     DEADLINE_DAYS: DEADLINE_DAYS,
     usesSiret: usesSiret,
     cleanSiret: cleanSiret,

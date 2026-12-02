@@ -5331,6 +5331,7 @@
                     h += _vRow('<span style="color:#ff6b6b;">SIRET déjà utilisé par</span>', d.duplicates.map(function(x) { return _escHtml(x.name + ' (' + x.email + ')'); }).join('<br>'));
                 }
             }
+            if (v.registration_waived) h += _vRow('Preuve d’immatriculation', '<span style="color:#51cf66;">Non demandée</span> <span style="color:#ccc;font-weight:400;">— l’annuaire officiel publie le même prénom et nom que le compte. Vérifiez que la pièce d’identité porte bien ce nom.</span>');
             if (v.company_name) h += _vRow('Raison sociale / représentant', _escHtml(v.company_name) + ' · ' + _escHtml(v.representative || ''));
             if (v.registration_number) h += _vRow('Immatriculation locale', _escHtml(v.registration_number));
             if (v.activity_proof) h += _vRow('Preuve d’activité (texte)', '<span style="font-weight:400;white-space:pre-wrap;">' + _escHtml(v.activity_proof) + '</span>');
