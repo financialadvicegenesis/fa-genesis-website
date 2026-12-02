@@ -18028,6 +18028,9 @@ function _ptnrApplyPendingNotifTarget(){
   console.log('[GENESIS_NOTIFICATION] destination_restored', target.screen);
   if(target.threadEmail) _ptnrPendingScrollThread = target.threadEmail;
   _ptnrNav(target.screen);
+  if(target.scrollTo){
+    setTimeout(function(){ try{ var el = document.querySelector('.' + target.scrollTo); if(el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }catch(e){} }, 600);
+  }
   return true;
 }
 // Appelé dès l'analyse du script (avant même le timer de démarrage/splash, avant toute
@@ -18972,6 +18975,13 @@ function _handleNotifHash(hash, _retryCount){
   // Justificatifs demandés / à compléter / validés → écran « Vérifier mon compte ».
   if(hash === 'partner:verification'){
     _ptnrSetPendingNotifTarget({ screen: 'verification', threadEmail: null });
+    nav('partner');
+    return;
+  }
+  // Relance « Vos clients ne vous voient pas encore » (2026-12-02) : accueil prestataire, section
+  // « Mes tarifs & prestations ».
+  if(hash === 'partner:prestations'){
+    _ptnrSetPendingNotifTarget({ screen: 'home', threadEmail: null, scrollTo: 'ptnr-menu-hero' });
     nav('partner');
     return;
   }

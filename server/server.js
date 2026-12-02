@@ -17675,6 +17675,61 @@ function checkPartnerVerificationReminders(nowMs) {
 setTimeout(function() { checkPartnerVerificationReminders(); }, 180000);
 setInterval(function() { checkPartnerVerificationReminders(); }, 60 * 60 * 1000);
 
+// ── Relance « Vos clients ne vous voient pas encore » (textes validés par FA GENESIS, 2026-12-02) ──
+// Un prestataire validé SANS prestation n'apparaît chez aucun client connecté (l'annuaire ne montre
+// à chacun que les prestataires ayant une offre pour son public, voir scopePartnersForAudience).
+// 3 relances au plus, une seule série : lendemain de la validation, J+3, J+7 (écarts 1, 2, 4 jours),
+// 10 h – 20 h heure locale, push + in-app à chaque fois, e-mail avec la 1re et la 3e. Arrêt dès
+// qu'une prestation est en ligne. Prestataires déjà actifs au lancement : série comptée à partir
+// du lancement. Jamais pour un compte masqué (vérification), désactivé, supprimé ou de test.
+var SERVICES_REMINDER_GAPS_MS = [1, 2, 4].map(function(d) { return d * 86400000; });
+var SERVICES_REMINDER_START = Date.parse('2026-12-02T00:00:00Z');
+var SERVICES_REMINDER_PUSH = { title: 'Vos clients ne vous voient pas encore',
+    body: 'Votre compte est validé, mais sans prestation les clients ne peuvent pas vous trouver. Ajoutez vos prix (ou « Devis ») et une photo : Accueil › Mes tarifs & prestations.' };
+function _partnerHasOnlineService(p) { return (p.services || []).some(function(s) { return s && s.active !== false; }); }
+function _servicesReminderBase(p) {
+    var v = p.verification || {};
+    var t = Math.max(Date.parse(v.verified_at || '') || 0, Date.parse(p.approvedAt || p.approved_at || p.activatedAt || p.activated_at || '') || 0,
+        Date.parse(p.createdAt || p.created_at || '') || 0, SERVICES_REMINDER_START);
+    return t || NaN;
+}
+function checkPartnerServicesReminders(nowMs) {
+    var now = nowMs || Date.now();
+    try {
+        var partners = loadPartners(), sent = [];
+        partners.forEach(function(p) {
+            // = partnerIsListed(p), à l'heure de passage (et non l'heure réelle)
+            if (!p || !p.email || p.is_test || p.deleted || p.deletedAt || p.accountStatus !== 'active' || PartnerVerif.isHiddenForVerification(p, now)) return;
+            if (_partnerHasOnlineService(p)) return;
+            var r = p.services_reminders || { count: 0, last_at: null, emails: 0 };
+            if (r.count >= SERVICES_REMINDER_GAPS_MS.length) return;
+            var from = r.count === 0 ? _servicesReminderBase(p) : Date.parse(r.last_at || '');
+            if (isNaN(from) || now < from + SERVICES_REMINDER_GAPS_MS[r.count]) return;
+            var hour = Math.floor(CW.localNow(now, CW.tzFor(p)).min / 60);
+            if (hour < 10 || hour >= 20) return;
+            var nr = { count: r.count + 1, last_at: new Date(now).toISOString(), emails: r.emails || 0 };
+            var email = nr.count === 1 || nr.count === 3;
+            if (email) { nr.emails++; nr.last_email_at = nr.last_at; } else if (r.last_email_at) nr.last_email_at = r.last_email_at;
+            sent.push({ p: p, r: nr, email: email });
+        });
+        if (!sent.length) return 0;
+        var fresh = loadPartners();   // relecture : pas d'écrasement d'une modification faite entre-temps
+        sent.forEach(function(x) {
+            var i = fresh.findIndex(function(q) { return q.id === x.p.id; });
+            if (i !== -1) fresh[i].services_reminders = x.r;
+        });
+        savePartners(fresh);
+        sent.forEach(function(x) {
+            notifyUser(x.p.email, 'partner', 'prestations-rappel', SERVICES_REMINDER_PUSH.title, SERVICES_REMINDER_PUSH.body, '/app.html#partner:prestations', { jeremie: false });
+            if (x.email) emailService.sendPartnerAddServicesEmail(x.p).catch(function(e) { console.warn('[PRESTATIONS] e-mail relance:', e && e.message); });
+        });
+        console.log('[PRESTATIONS] Relances « aucune prestation » envoyées :', sent.length);
+        return sent.length;
+    } catch (e) { console.error('[PRESTATIONS] relances:', e.message); return 0; }
+}
+setTimeout(function() { checkPartnerServicesReminders(); }, 240000);
+setInterval(function() { checkPartnerServicesReminders(); }, 60 * 60 * 1000);
+
 // Contrôle du SIRET pendant la saisie (inscription comprise, donc sans compte) : nom et état
 // d'activité, tirés de l'annuaire public des entreprises (recherche-entreprises.api.gouv.fr).
 app.get('/api/partner/siret-check', async function(req, res) {

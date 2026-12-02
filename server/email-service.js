@@ -1845,6 +1845,24 @@ async function sendPartnerFinishSignupEmail(partner, opts) {
     return _sendPartnerMail(partner, 'Finalisez votre inscription sur GENESIS', 'Finalisez votre inscription', content, 'Email rappel inscription prestataire');
 }
 
+// Relance « Ajoutez vos prestations » (texte validé par FA GENESIS le 2026-12-02) : prestataire
+// validé sans aucune prestation en ligne, donc invisible des clients connectés. Envoyé avec la 1re
+// et la 3e relance de checkPartnerServicesReminders.
+async function sendPartnerAddServicesEmail(partner) {
+    const frontUrl = process.env.FRONT_URL || 'https://fagenesis.com';
+    const p = 'margin: 0 0 18px 0; font-size: 16px; color: #333333; line-height: 1.6;';
+    const content = `
+        <p style="${p}">Bonjour ${escapeHtml(partner.prenom || '')},</p>
+        <p style="${p}">Votre compte prestataire GENESIS est validé. Pour que les clients vous trouvent, il vous reste à ajouter vos prestations : un prix (ou « Devis » si votre tarif dépend du projet) et une photo pour chacune. Les clients choisissent d’abord les profils avec des prix clairs et des visuels. Cela prend quelques minutes.</p>
+        <div style="text-align: center; margin: 26px 0;">
+            <a href="${frontUrl}/app.html#partner:prestations"
+               style="display: inline-block; background-color: #FFD700; color: #000; padding: 14px 28px; text-decoration: none; font-weight: 700; border-radius: 4px; font-size: 16px;">Ajouter mes prestations</a>
+        </div>
+        <p style="margin: 26px 0 0 0; font-size: 16px; color: #333333;"><strong style="color: #000000;">L’équipe FA GENESIS</strong></p>
+    `;
+    return _sendPartnerMail(partner, 'Ajoutez vos prestations pour être visible sur GENESIS', 'Ajoutez vos prestations', content, 'Email relance prestations');
+}
+
 // Prestataires historiques (inscrits avant la vérification) qui ont reçu la demande de justificatifs
 // le 2026-11-11 : la vérification devient facultative pour eux (décision de FA GENESIS).
 async function sendPartnerVerificationOptionalEmail(partner) {
@@ -2853,6 +2871,7 @@ module.exports = {
     sendPartnerVerificationRejectedEmail,
     sendPartnerVerificationOptionalEmail,
     sendPartnerFinishSignupEmail,
+    sendPartnerAddServicesEmail,
     sendPartnerWelcomeEmail,
     sendQuoteToClient,
     sendSessionConfirmedEmail,
