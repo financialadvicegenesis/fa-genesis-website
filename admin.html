@@ -5312,7 +5312,11 @@
             if (!v.legal_profile) return h + '<p style="color:#999;font-size:12px;">Le prestataire n’a pas encore indiqué son statut.</p>';
 
             h += '<div class="grid md:grid-cols-2 gap-4">';
-            if (v.id_doc_type) h += _vRow('Pièce d’identité envoyée', VERIF_ID_TYPES[v.id_doc_type] || _escHtml(v.id_doc_type));
+            if (v.id_doc_type) {
+                var _idSent = !!(v.docs && v.docs.identity && !v.docs.identity.deleted);
+                h += _vRow('Type de pièce d’identité choisi', (VERIF_ID_TYPES[v.id_doc_type] || _escHtml(v.id_doc_type))
+                    + (_idSent ? '' : ' <span style="color:#fbbf24;font-weight:700;">— fichier pas encore envoyé</span>'));
+            }
             h += _vRow('Statut déclaré', VERIF_PROFILE_LABELS[v.legal_profile] + (v.legal_profile === 'foreign' ? (v.business_kind === 'company' ? ', entreprise' : ', indépendant') + (v.registered ? ', immatriculé' : ', sans immatriculation') : '') + ' · pays ' + _escHtml(d.country || '?'));
             if (v.siret) {
                 var c = d.siret_check || {};
@@ -5335,10 +5339,11 @@
             h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px;">';
             (v.required || []).forEach(function(k) {
                 var doc = v.docs && v.docs[k];
+                var _lab = (k === 'identity' && v.id_doc_type === 'passport') ? 'Passeport (page avec la photo)' : VERIF_DOC_LABELS_ADMIN[k];
                 if (doc && !doc.deleted) {
-                    h += '<button onclick="openVerifDoc(\'' + sid + '\', \'' + k + '\')" style="background:#1a1a1a;border:1.5px solid #FFD700;color:#FFD700;padding:8px 12px;font-size:12px;font-weight:800;cursor:pointer;"><i class="fas fa-eye mr-1"></i>' + VERIF_DOC_LABELS_ADMIN[k] + '</button>';
+                    h += '<button onclick="openVerifDoc(\'' + sid + '\', \'' + k + '\')" style="background:#1a1a1a;border:1.5px solid #FFD700;color:#FFD700;padding:8px 12px;font-size:12px;font-weight:800;cursor:pointer;"><i class="fas fa-eye mr-1"></i>' + _lab + '</button>';
                 } else {
-                    h += '<span style="border:1.5px dashed #555;color:#999;padding:8px 12px;font-size:12px;font-weight:700;">' + VERIF_DOC_LABELS_ADMIN[k] + (doc && doc.deleted ? ' — supprimé après validation' : ' — non envoyé') + '</span>';
+                    h += '<span style="border:1.5px dashed #555;color:#999;padding:8px 12px;font-size:12px;font-weight:700;">' + _lab + (doc && doc.deleted ? ' — supprimé après validation' : ' — non envoyé') + '</span>';
                 }
             });
             h += '</div>';
