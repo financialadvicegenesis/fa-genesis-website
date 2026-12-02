@@ -10781,6 +10781,11 @@ function buildAccountRiskIndex(users, partners) {
         var k = _phoneKey(acc && acc.telephone);
         var others = k ? (byPhone[k] || []).filter(function(x) { return x !== selfLabel; }) : [];
         if (others.length) flags.push('Même téléphone que ' + others.length + ' autre' + (others.length > 1 ? 's comptes' : ' compte') + ' : ' + others.slice(0, 3).join(', ') + (others.length > 3 ? '…' : ''));
+        // Prestataire : mots de vente de produits (GENESIS = prestations de service uniquement). Informatif.
+        if (selfLabel && selfLabel.indexOf('prestataire ') === 0) {
+            var _ps = PartnerVerif.productSaleSignals(acc);
+            if (_ps.length) flags.push('Vente de produits ? Mots relevés : ' + _ps.join(', ') + ' (GENESIS n’accepte que des prestations de service)');
+        }
         if (raw) return flags;
         // Signal déjà examiné par l'admin (« C'est normal ») : masqué tant qu'il est identique.
         // Un NOUVEAU compte avec le même téléphone change le texte → le signal réapparaît.
@@ -17926,6 +17931,7 @@ app.post('/api/partner/verification/submit', authenticatePartner, function(req, 
         var v = req.partner.verification || {};
         if (v.status === 'verified') return res.status(409).json({ error: 'Votre compte est déjà vérifié.', code: 'already_verified' });
         if (v.status === 'submitted') return res.status(409).json({ error: 'Vos justificatifs sont déjà en cours d’examen.', code: 'already_submitted' });
+        if (v.status === 'ineligible') return res.status(409).json({ error: 'Votre activité ne correspond pas aux prestations de service proposées sur GENESIS (la vente de produits n’est pas acceptée). Votre compte prestataire n’a donc pas été validé.', code: 'ineligible' });
         if (!v.legal_profile) return res.status(400).json({ error: 'Choisissez d’abord votre statut.', code: 'legal_profile_required' });
         var proof = typeof req.body.activity_proof === 'string' ? req.body.activity_proof.trim().slice(0, 1000) : (v.activity_proof || '');
         var docs = v.docs || {};
@@ -17989,6 +17995,8 @@ app.get('/api/admin/partners/:partnerId/verification', async function(req, res) 
             verification: PartnerVerif.partnerView(p),
             siret_check: v.siret_check || null,
             name_match: PartnerVerif.nameMatches(v.siret_check, { nom: p.nom, company_name: v.company_name }),
+            product_signals: PartnerVerif.productSaleSignals(p),
+            ineligible: v.status === 'ineligible' ? { at: v.ineligible_at || null, by: v.reviewed_by || null } : null,
             duplicates: dup,
             contract_signed: !!p.contract_signed,
             account_status: p.accountStatus,
@@ -18132,6 +18140,43 @@ app.post('/api/admin/partners/:partnerId/verification/reject', function(req, res
         res.json({ success: true, verification: PartnerVerif.partnerView(p) });
     } catch (e) {
         console.error('[VERIF] Refus:', e);
+        res.status(500).json({ error: 'Erreur serveur' });
+    }
+});
+
+// Refus définitif « activité non éligible » (2026-12-02, décision et textes validés par FA GENESIS) :
+// GENESIS n'accepte que des prestations de service (pas de vente de produits : import-export, revente,
+// pièces…). Réservé aux comptes JAMAIS validés (`pending`) : un compte actif a peut-être des missions
+// et des paiements en cours → bouton « Désactiver » de la fiche. Effets : compte désactivé (connexion
+// refusée), justificatifs supprimés, dossier `ineligible` (plus d'envoi possible), e-mail conservé sur le
+// compte (une nouvelle inscription avec la même adresse est refusée : ne pas SUPPRIMER le compte).
+app.post('/api/admin/partners/:partnerId/verification/ineligible', function(req, res) {
+    try {
+        var partners = loadPartners();
+        var idx = partners.findIndex(function(x) { return x.id === req.params.partnerId; });
+        if (idx === -1) return res.status(404).json({ error: 'Prestataire introuvable' });
+        var p = partners[idx];
+        if (p.accountStatus !== 'pending') return res.status(409).json({ error: 'Réservé aux comptes en attente de validation. Pour un compte actif, utilisez « Désactiver ».', code: 'not_pending' });
+        var v = p.verification || (p.verification = { status: 'none', docs: {} });
+        if (v.status === 'verified') return res.status(409).json({ error: 'Dossier déjà validé.', code: 'already_verified' });
+        _removeVerificationDocs(p, true);
+        v.status = 'ineligible';
+        v.ineligible_at = new Date().toISOString();
+        v.reviewed_by = (req.admin && req.admin.email) || 'admin';
+        delete v.reject_reason;
+        _verifHistory(v, { action: 'ineligible', by: v.reviewed_by });
+        p.accountStatus = 'deactivated';
+        p.deactivatedAt = v.ineligible_at;
+        p.deactivated_reason = 'ineligible_activity';
+        p.sessionToken = null;
+        p.updatedAt = v.ineligible_at;
+        savePartners(partners);
+        notifyUser(p.email, 'partner', 'verification-refusee', 'Inscription non retenue', 'Votre activité ne correspond pas aux prestations de service proposées sur GENESIS (la vente de produits n’est pas acceptée). Votre compte prestataire n’a donc pas été validé.', '/app.html', { jeremie: false });
+        emailService.sendPartnerIneligibleEmail(p).catch(function(e) { console.warn('[VERIF] e-mail non éligible:', e && e.message); });
+        console.log('[VERIF] Inscription non retenue (activité non éligible) : ' + p.id);
+        res.json({ success: true, verification: PartnerVerif.partnerView(p) });
+    } catch (e) {
+        console.error('[VERIF] Non éligible:', e);
         res.status(500).json({ error: 'Erreur serveur' });
     }
 });
@@ -19981,7 +20026,8 @@ function buildBecomePartnerGuide() {
         'metier, mot de passe ; en France le numero SIRET), 4) justificatifs (piece d\'identite, courte video du visage, preuve ' +
         'd\'immatriculation), puis signature du contrat de partenariat. Inscription gratuite, sans abonnement : GENESIS preleve ' +
         GENESIS_TIER_BENEFITS[null].commissionPct + ' % sur chaque paiement. Le profil devient visible des clients une fois le dossier ' +
-        'valide par l\'equipe FA GENESIS.');
+        'valide par l\'equipe FA GENESIS. GENESIS accepte uniquement des PRESTATIONS DE SERVICE (photo, video, web, conseil, ' +
+        'evenementiel...) : la vente de produits (import-export, revente, pieces, articles) n\'est pas acceptee.');
     g.push('PAS ENCORE DE SIRET (France) : sous le champ SIRET de l\'etape 3, "Je n\'ai pas encore de numero SIRET" explique ' +
         'comment l\'obtenir et permet a un independant de "Continuer sans SIRET pour l\'instant" : il cree son compte tout de ' +
         'suite et ajoute son SIRET plus tard dans Profil > Verifier mon compte (son profil reste invisible des clients d\'ici la). ' +
@@ -20032,7 +20078,7 @@ function buildPartnerSpaceGuide() {
     g.push('PROFIL > MON ACTIVITE : Messages clients ; Mes missions ; Mon Wallet GENESIS ; Mes badges ; Mes avis (note moyenne, repartition par etoiles et tous les avis laisses par ses clients, avec prenom, prestation et date ; le prestataire recoit une notification a chaque nouvel avis) ; Mon palmares (missions, clients, avis recus, prestataires parraines, classement dans sa categorie) ; Mes promotions ; Mon portfolio ; Mes livrables (contrat de partenariat FA GENESIS, contrats de prestation signes par les clients, factures).');
     g.push('PROFIL > MON PROFIL : Verifier mon compte ; Parametres du profil (photo de profil, prenom et nom, VILLE affichee sur la fiche publique : seulement le nom de la ville, sans e-mail ni numero ; un champ a renseigner et le bouton Enregistrer) ; Mes metiers ; Coordonnees de versement (moyen de retrait + Facturation : SIRET et adresse pour les factures automatiques) ; Temps de reponse ; Pays et zone d\'intervention (sur place ou "A distance" pour travailler avec des clients d\'autres pays) ; Langue ; Assistance (ecrire a l\'equipe FA GENESIS) ; deverrouillage par empreinte ou Face ID dans l\'application mobile.');
     g.push('PROFIL > MON RESEAU : Evenements GENESIS (inscription aux evenements) et la case de parrainage avec son code et son lien a partager.');
-    g.push('VERIFIER MON COMPTE : pour proteger les clients, chaque prestataire envoie les justificatifs demandes a l\'ecran : statut (independant, entreprise ou professionnel a l\'etranger), SIRET en France ou immatriculation locale, piece d\'identite, courte video du visage (3 a 5 secondes), preuve d\'immatriculation ou d\'activite (une preuve d\'activite ecrite doit contenir au moins un lien vers ses travaux ou sa page professionnelle ; un independant en France n\'a pas besoin de preuve d\'immatriculation quand l\'annuaire officiel publie un nom identique a celui de son compte : la case n\'apparait alors pas). Pas encore de SIRET (France) : le lien "Je n\'ai pas encore de numero SIRET" sous le champ SIRET explique comment l\'obtenir ; un independant peut creer son compte sans SIRET et l\'ajouter plus tard ici (son profil reste invisible des clients d\'ici la). L\'equipe valide le dossier ; il y a ' + PartnerVerif.DEADLINE_DAYS + ' jours pour le completer, sinon le profil est masque aux clients jusqu\'a l\'envoi. Un dossier valide affiche le badge "Identite verifiee" ou "Entreprise verifiee" sur la fiche.');
+    g.push('VERIFIER MON COMPTE : pour proteger les clients, chaque prestataire envoie les justificatifs demandes a l\'ecran : statut (independant, entreprise ou professionnel a l\'etranger), SIRET en France ou immatriculation locale, piece d\'identite, courte video du visage (3 a 5 secondes), preuve d\'immatriculation ou d\'activite (une preuve d\'activite ecrite doit contenir au moins un lien vers ses travaux ou sa page professionnelle et montrer des prestations de service realisees pour des clients : GENESIS n\'accepte pas la vente de produits (import-export, revente, pieces) ; un independant en France n\'a pas besoin de preuve d\'immatriculation quand l\'annuaire officiel publie un nom identique a celui de son compte : la case n\'apparait alors pas). Pas encore de SIRET (France) : le lien "Je n\'ai pas encore de numero SIRET" sous le champ SIRET explique comment l\'obtenir ; un independant peut creer son compte sans SIRET et l\'ajouter plus tard ici (son profil reste invisible des clients d\'ici la). L\'equipe valide le dossier ; il y a ' + PartnerVerif.DEADLINE_DAYS + ' jours pour le completer, sinon le profil est masque aux clients jusqu\'a l\'envoi. Un dossier valide affiche le badge "Identite verifiee" ou "Entreprise verifiee" sur la fiche.');
     g.push('MES BADGES : badge actuel, progression (missions et note) vers le suivant, avantages. A partir du badge Argent, bouton "Booster mon profil (48h)" dans la carte du badge : le profil remonte dans l\'annuaire pendant ' + PARTNER_BOOST_DURATION_HOURS + ' h (jamais "en tete" garanti) ; 2 boosts par mois en Argent, 4 en Or, 8 en Elite. Badge Or : inscription prioritaire aux evenements GENESIS, une place garantie meme complet. Distinctions : Nouveau Talent a la premiere prestation terminee (+' + PROFILE_BOOST_DAYS_FILLEUL + ' jours de mise en avant) ; Ambassadeur GENESIS quand un prestataire parraine termine sa premiere prestation (+' + PROFILE_BOOST_DAYS_PARRAIN + ' jours). Jeremie IA Plus (Argent) analyse les avis clients, Pro (Or) la strategie de devis et de prix, Expert (Elite) le suivi des revenus et le plan de developpement.');
     g.push('PARRAINAGE PRESTATAIRE : uniquement entre prestataires. Le code est l\'identifiant du prestataire (PTR-...), dans Profil > MON RESEAU, avec un lien a partager. Le parrainage compte quand le filleul termine sa premiere prestation : le parrain obtient alors la distinction Ambassadeur. Pas de points ni d\'argent.');
     g.push('MES PROMOTIONS : "Nouvelle promotion" : titre, type (Reduction en %, Reduction montant fixe en EUR, Prestation offerte, Bonus offert, Consultation gratuite, Deplacement offert), valeur, dates de debut et de fin, montant minimum et nombre maximal d\'utilisations facultatifs, puis "PUBLIER LA PROMOTION". Les reductions en % et en EUR sont appliquees automatiquement au paiement et financees par le prestataire ; les autres offres sont affichees aux clients et c\'est a lui de les honorer. On peut modifier ou terminer une promotion. Pour une simple remise sur une prestation, il y a aussi la remise de Mes tarifs & prestations.');

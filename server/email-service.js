@@ -1883,6 +1883,17 @@ async function sendPartnerVerificationOptionalEmail(partner) {
     return _sendPartnerMail(partner, 'Vérification de votre compte : aucune date limite', 'Vérification de votre compte prestataire', content, 'Email vérification facultative');
 }
 
+// Inscription non retenue : activité non éligible (vente de produits). Texte validé par FA GENESIS le 2026-12-02.
+async function sendPartnerIneligibleEmail(partner) {
+    const p = 'margin: 0 0 18px 0; font-size: 16px; color: #333333; line-height: 1.6;';
+    const content = `
+        <p style="${p}">Bonjour ${escapeHtml(partner.prenom || '')},</p>
+        <p style="${p}">Votre activité ne correspond pas aux prestations de service proposées sur GENESIS (la vente de produits n’est pas acceptée). Votre compte prestataire n’a donc pas été validé.</p>
+        <p style="margin: 26px 0 0 0; font-size: 16px; color: #333333;"><strong style="color: #000000;">L’équipe FA GENESIS</strong></p>
+    `;
+    return _sendPartnerMail(partner, 'Inscription non retenue', 'Inscription non retenue', content, 'Email inscription non retenue');
+}
+
 async function sendPartnerVerificationRejectedEmail(partner, reason) {
     const frontUrl = process.env.FRONT_URL || 'https://fagenesis.com';
     const p = 'margin: 0 0 18px 0; font-size: 16px; color: #333333; line-height: 1.6;';
@@ -2869,6 +2880,7 @@ module.exports = {
     sendPartnerAccountApprovedEmail,
     sendPartnerVerificationRequestEmail,
     sendPartnerVerificationRejectedEmail,
+    sendPartnerIneligibleEmail,
     sendPartnerVerificationOptionalEmail,
     sendPartnerFinishSignupEmail,
     sendPartnerAddServicesEmail,

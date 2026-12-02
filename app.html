@@ -2777,15 +2777,15 @@ a.sh-a{display:flex!important;align-items:center;justify-content:center;gap:8px;
      même piège de timing inter-<script> déjà rencontré par le passé sur ce fichier
      (voir mobile-bridge.js et son historique de ReferenceError cross-script-tag). -->
 <script src="app-i18n.js?v=20261018c"></script>
-<script src="app-i18n-en.js?v=20261202a"></script>
-<script src="app-i18n-es.js?v=20261202a"></script>
-<script src="app-i18n-hi.js?v=20261202a"></script>
-<script src="app-i18n-pt.js?v=20261202a"></script>
-<script src="app-i18n-ja.js?v=20261202a"></script>
-<script src="app-i18n-zh.js?v=20261202a"></script>
-<script src="app-i18n-ar.js?v=20261202a"></script>
-<script src="app-i18n-it.js?v=20261202a"></script>
-<script src="app-i18n-de.js?v=20261202a"></script>
+<script src="app-i18n-en.js?v=20261202b"></script>
+<script src="app-i18n-es.js?v=20261202b"></script>
+<script src="app-i18n-hi.js?v=20261202b"></script>
+<script src="app-i18n-pt.js?v=20261202b"></script>
+<script src="app-i18n-ja.js?v=20261202b"></script>
+<script src="app-i18n-zh.js?v=20261202b"></script>
+<script src="app-i18n-ar.js?v=20261202b"></script>
+<script src="app-i18n-it.js?v=20261202b"></script>
+<script src="app-i18n-de.js?v=20261202b"></script>
 <!-- Détecteur de liens externes / coordonnées : MÊME fichier que le serveur (server/link-guard.js),
      pour que l'app refuse exactement ce que le serveur refuse. Facultatif côté app : s'il ne
      charge pas, le serveur bloque quand même (voir les gardes `window.LinkGuard`). -->
@@ -3520,6 +3520,7 @@ function _genesisVersionFooter(){
             <option value="influencer">Influenceur / Influenceuse</option>
             <option value="other">Autre</option>
           </select>
+          <div class="ptnr-reg-services-only" style="font-size:12px;color:#bbb;line-height:1.5;margin:-2px 0 12px;"><i class="fa-solid fa-circle-info" style="color:#FFD700;margin-right:5px;"></i>GENESIS réunit des prestataires de services (photo, vidéo, web, conseil, événementiel…). La vente de produits (import-export, revente, pièces, articles) n’est pas acceptée.</div>
           <input class="ptnr-input" id="ptnr-reg-type-other" type="text" placeholder="Précisez votre profil" style="display:none;">
           <div id="ptnr-reg-secondary-wrap" style="display:none;margin:0 0 12px;">
             <div id="ptnr-reg-secondary-title" style="font-size:11px;color:#888;font-weight:700;text-transform:uppercase;margin:2px 0 6px;">Autres métiers (optionnel, 2 maximum)</div>
@@ -17229,7 +17230,7 @@ function _pvDocInfo(kind, v){
     if(v && v.legal_profile === 'foreign') return { label: 'Document d’immatriculation', icon: 'fa-file-lines', hint: 'Document officiel d’immatriculation de votre pays (ICE, RCCM, NIF…).' };
     return { label: 'Preuve d’immatriculation', icon: 'fa-file-lines', hint: 'Au choix : avis de situation SIRENE (gratuit et immédiat, recommandé), extrait RNE ou attestation URSSAF.' };
   }
-  return { label: 'Preuve d’activité', icon: 'fa-briefcase', hint: 'Anciens travaux, page professionnelle (Instagram, Behance, site…) ou références clients : envoyez une capture ou un document, ou décrivez-les ci-dessous avec au moins un lien.' };
+  return { label: 'Preuve d’activité', icon: 'fa-briefcase', hint: 'Montrez des prestations de service que vous avez réalisées pour des clients : réalisations, page professionnelle (Instagram, Behance, site…) ou références clients. Envoyez une capture ou un document, ou décrivez-les ci-dessous avec au moins un lien. Les annonces de vente de produits ne sont pas acceptées.' };
 }
 
 function _pvStatusCard(v){

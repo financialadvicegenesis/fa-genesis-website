@@ -4637,7 +4637,7 @@
             if (!f.length) return '';
             var labels = [];
             f.forEach(function(x) {
-                var l = /^Même téléphone/.test(x) ? 'TÉLÉPHONE PARTAGÉ' : (/jetable/i.test(x) ? 'E-MAIL JETABLE' : (/peu fiable/i.test(x) ? 'E-MAIL DOUTEUX' : 'SIGNAL ANTI-ABUS'));
+                var l = /^Vente de produits/.test(x) ? 'VENTE DE PRODUITS ?' : (/^Même téléphone/.test(x) ? 'TÉLÉPHONE PARTAGÉ' : (/jetable/i.test(x) ? 'E-MAIL JETABLE' : (/peu fiable/i.test(x) ? 'E-MAIL DOUTEUX' : 'SIGNAL ANTI-ABUS')));
                 if (labels.indexOf(l) === -1) labels.push(l);
             });
             return ' <span class="risk-pill" title="' + _studEsc(f.join('\n')) + '"><i class="fas fa-triangle-exclamation" style="margin-right:4px;"></i>' + labels.join(' · ') + '</span>';
@@ -5291,11 +5291,32 @@
             }
         }
 
+        // Refus définitif « activité non éligible » (vente de produits, 2026-12-02) : comptes en attente seulement.
+        function _ineligibleBlock(sid, d, v) {
+            if (d.account_status !== 'pending' || v.status === 'verified' || v.status === 'ineligible') return '';
+            return '<div style="margin-top:10px;padding-top:10px;border-top:1px solid #333;">' +
+                '<button onclick="refusePartnerIneligible(\'' + sid + '\')" style="background:transparent;border:1.5px solid #ff6b6b;color:#ff6b6b;padding:8px 14px;font-size:12px;font-weight:900;cursor:pointer;"><i class="fas fa-ban mr-1"></i>REFUSER : ACTIVITÉ NON ÉLIGIBLE</button>' +
+                '<div style="color:#999;font-size:11px;margin-top:4px;">Vente de produits (import-export, revente, pièces…) : compte désactivé définitivement, justificatifs supprimés, e-mail « Inscription non retenue ».</div></div>';
+        }
+        async function refusePartnerIneligible(partnerId) {
+            if (!confirm('Refuser définitivement ce prestataire (activité non éligible) ?\n\nSon compte sera désactivé, ses justificatifs supprimés, et il recevra :\n« Votre activité ne correspond pas aux prestations de service proposées sur GENESIS (la vente de produits n’est pas acceptée). Votre compte prestataire n’a donc pas été validé. »')) return;
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/' + encodeURIComponent(partnerId) + '/verification/ineligible', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+                var d = await r.json();
+                if (!d.success) throw new Error(d.error || 'Erreur');
+                alert('Inscription non retenue : compte désactivé, prestataire prévenu.');
+                openPartnerModal(partnerId);
+                loadPartnersList();
+            } catch (e) {
+                alert('Erreur : ' + e.message);
+            }
+        }
+
         function renderPartnerVerification(partnerId, d) {
             var v = d.verification || {};
             var sid = String(partnerId).replace(/'/g, '');
-            var stLabel = { none: 'Aucun dossier envoyé', submitted: 'Dossier envoyé, à examiner', verified: 'Vérifié', rejected: 'Refusé, en attente de correction' }[v.status] || v.status;
-            var stCol = { none: '#999', submitted: '#51cf66', verified: '#FFD700', rejected: '#ff6b6b' }[v.status] || '#999';
+            var stLabel = { none: 'Aucun dossier envoyé', submitted: 'Dossier envoyé, à examiner', verified: 'Vérifié', rejected: 'Refusé, en attente de correction', ineligible: 'Inscription non retenue : activité non éligible' }[v.status] || v.status;
+            var stCol = { none: '#999', submitted: '#51cf66', verified: '#FFD700', rejected: '#ff6b6b', ineligible: '#ff6b6b' }[v.status] || '#999';
             var h = '<div style="border:1.5px solid ' + stCol + ';padding:12px 14px;margin-bottom:14px;">' +
                 '<div style="color:' + stCol + ';font-weight:900;font-size:14px;">' + stLabel + (v.status === 'verified' ? ' · ' + (v.level === 'business' ? 'Entreprise vérifiée' : 'Identité vérifiée') : '') + '</div>' +
                 (v.submitted_at && v.status === 'submitted' ? '<div style="color:#ccc;font-size:12px;">Envoyé le ' + new Date(v.submitted_at).toLocaleString('fr-FR') + '</div>' : '') +
@@ -5306,6 +5327,9 @@
                 (v.deadline ? '<div style="color:' + (v.hidden ? '#ff6b6b' : '#fbbf24') + ';font-size:12px;">Date limite : ' + new Date(v.deadline).toLocaleDateString('fr-FR') + (v.hidden ? ' — dépassée, profil masqué des clients' : '') + '</div>' : '') +
                 '<div style="color:' + (d.contract_signed ? '#51cf66' : '#ff6b6b') + ';font-size:12px;font-weight:700;margin-top:4px;">' + (d.contract_signed ? 'Contrat de partenariat signé' : 'Contrat de partenariat NON signé') + '</div>' +
                 _finishSignupEmailBlock(sid, d, v) +
+                (d.ineligible && d.ineligible.at ? '<div style="color:#fca5a5;font-size:12px;">Refusé le ' + new Date(d.ineligible.at).toLocaleString('fr-FR') + (d.ineligible.by ? ' par ' + _escHtml(d.ineligible.by) : '') + ' : compte désactivé, justificatifs supprimés, e-mail « Inscription non retenue » envoyé. Ne supprimez pas ce compte : il empêche une nouvelle inscription avec la même adresse.</div>' : '') +
+                (d.product_signals && d.product_signals.length && v.status !== 'ineligible' ? '<div style="color:#fbbf24;font-size:12px;font-weight:700;margin-top:4px;"><i class="fas fa-triangle-exclamation" style="margin-right:4px;"></i>Vente de produits ? Mots relevés : ' + _escHtml(d.product_signals.join(', ')) + '</div>' : '') +
+                _ineligibleBlock(sid, d, v) +
                 '</div>';
 
             if (v.siret_pending) return h + '<p style="color:#fbbf24;font-size:12px;">Inscrit sans SIRET (en cours d’obtention' + (v.siret_pending_at ? ', depuis le ' + new Date(v.siret_pending_at).toLocaleDateString('fr-FR') : '') + ') : son profil reste invisible des clients jusqu’à l’ajout du SIRET et la validation du dossier. Rappels automatiques à J+3, J+7, J+14 et J+21.</p>';

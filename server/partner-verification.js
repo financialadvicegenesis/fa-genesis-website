@@ -97,6 +97,45 @@ function activityTextOk(text) {
     return t.length >= 10 && hasProofLink(t);
 }
 
+// Signalement admin « Vente de produits ? » (2026-12-02, décision FA GENESIS : GENESIS n'accepte que des
+// prestations de service ; un prestataire étranger vendait des pièces auto). INFORMATIF seulement :
+// jamais de refus automatique, l'admin décide (« Refuser : activité non éligible »). Renvoie les mots
+// relevés dans les textes saisis par le prestataire (métier « Autre », description, prestations,
+// raison sociale, preuve d'activité).
+var PRODUCT_SALE_PATTERNS = [
+    ['import-export', /\bimport[\s\/-]*export\b/],
+    // Pas « importer / exporter » (« exporter vos vidéos »), ni « e-commerce / boutique en ligne »
+    // (un développeur web en crée), ni « en gros » (« gros plan ») : trop de faux signaux.
+    ['import', /\bimport(?:ation|ations|ateur|ateurs|atrice)?\b/],
+    ['export', /\bexport(?:ation|ations|ateur|ateurs|atrice)?\b/],
+    ['revente', /\brevente\b|\brevendeu(?:r|se)s?\b|\breseller\b|\bresell(?:ing)?\b/],
+    ['grossiste', /\bgrossistes?\b|\bwholesale(?:r)?\b/],
+    ['vente de produits', /\bvente (?:de|des) (?:produits|articles|marchandises|vetements|pieces|accessoires)\b/],
+    ['dropshipping', /\bdropshipping\b/],
+    ['pièces détachées', /\bpieces? (?:detachees|auto|automobiles?)\b|\bspare parts\b|\bcar parts\b/],
+    ['marchandises', /\bmarchandises?\b|\bnegoce\b|\bgoods\b|\btrading company\b/],
+    ['استيراد / تصدير', /استيراد|تصدير/],
+    ['قطع غيار', /قطع غيار/]
+];
+function productSaleSignals(p) {
+    if (!p) return [];
+    var v = p.verification || {};
+    var parts = [p.partner_type_other, p.secondary_type_other, p.bio, p.description, p.entreprise, p.company, p.company_name,
+        v.company_name, v.activity_proof];
+    (Array.isArray(p.services) ? p.services : []).forEach(function(s) {
+        if (s) parts.push(s.label, s.name, s.title, s.description);
+    });
+    var hay = parts.filter(function(x) { return typeof x === 'string' && x; }).join(' \n ')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (!hay) return [];
+    var out = [];
+    PRODUCT_SALE_PATTERNS.forEach(function(x) {
+        if (x[1].test(hay) && out.indexOf(x[0]) === -1) out.push(x[0]);
+    });
+    if (out.indexOf('import-export') !== -1) out = out.filter(function(w) { return w !== 'import' && w !== 'export'; });
+    return out;
+}
+
 function registrationWaived(v, p) {
     v = v || {};
     if (v.legal_profile !== 'micro' || !v.siret) return false;
@@ -279,6 +318,7 @@ function partnerView(p) {
         siret_status: v.siret_check ? v.siret_check.status : null,
         siret_name: v.siret_check && v.siret_check.found ? v.siret_check.name : '',
         reject_reason: v.status === 'rejected' ? (v.reject_reason || '') : '',
+        ineligible_at: v.status === 'ineligible' ? (v.ineligible_at || null) : null,
         submitted_at: v.submitted_at || null,
         verified_at: v.verified_at || null,
         level: publicLevel(p),
@@ -304,6 +344,7 @@ module.exports = {
     requiredFor: requiredFor,
     registrationWaived: registrationWaived,
     hasProofLink: hasProofLink,
+    productSaleSignals: productSaleSignals,
     activityTextOk: activityTextOk,
     nameStrongMatch: nameStrongMatch,
     DEADLINE_DAYS: DEADLINE_DAYS,
