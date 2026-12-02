@@ -88,6 +88,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Space+Grotesk:wght@300;400;500;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script>document.documentElement.classList.add('js');</script>
 <style>
 /* ── RESET & TOKENS ──────────────────────────────────────── */
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
@@ -117,8 +118,8 @@ img{max-width:100%;display:block;}
 .wrap{width:100%;max-width:var(--max);margin:0 auto;padding:0 32px;}
 .grad-text{background:linear-gradient(135deg,#FFD700,#FF8C00);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
 .sec-label{font-family:var(--font-d);font-size:10px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--gold);margin-bottom:16px;display:block;}
-.reveal{opacity:0;transform:translateY(32px);transition:opacity .7s cubic-bezier(.4,0,.2,1),transform .7s cubic-bezier(.4,0,.2,1);}
-.reveal.visible{opacity:1;transform:none;}
+.js .reveal{opacity:0;transform:translateY(32px);transition:opacity .7s cubic-bezier(.4,0,.2,1),transform .7s cubic-bezier(.4,0,.2,1);}
+.js .reveal.visible{opacity:1;transform:none;}
 .reveal-delay-1{transition-delay:.1s;}
 .reveal-delay-2{transition-delay:.2s;}
 .reveal-delay-3{transition-delay:.3s;}
@@ -398,6 +399,48 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 #insc-ov-close{position:fixed;top:18px;right:24px;z-index:9999;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:var(--white);border-radius:50%;width:36px;height:36px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;transition:background .2s,border-color .2s,color .2s;}
 #insc-ov-close:hover{background:rgba(255,215,0,.15);border-color:rgba(255,215,0,.35);color:var(--gold);}
 #insc-frame{width:100%;height:100%;border:none;display:block;}
+
+/* ── EFFETS DE ZOOM AU DÉFILEMENT (2026-12-02) ───────────────
+   Désactiver un effet : retirer sa classe dans le HTML
+     zoom-hero (téléphones du hero) · zoom-espaces / zoom-espaces-2 (cartes Espaces)
+     zoom-feat (visuels Fonctionnalités) · zoom-dl (halo de Télécharger).
+   Tout couper d'un coup : passer --zf à 0 dans :root.
+   Moteur : animations CSS liées au défilement (animation-timeline) ; sinon repli JS
+   (classe html.zfx-fallback, posée en bas de page). Rien avec « réduire les animations ».
+   Seuls transform, scale et opacity sont animés ; le défilement reste natif. */
+:root{--zf:1;}                                   /* amplitude des effets */
+@media(max-width:768px){:root{--zf:.5;}}         /* mobile : moitié */
+.dl-glow{transform-origin:0 0;}                  /* zoom centré sur le halo (déjà décalé de -50 %) */
+@keyframes zfxHero{
+  from{transform:perspective(1200px) rotateX(calc(12deg * var(--zf))) scale(calc(1 - .1 * var(--zf)));}
+  to{transform:perspective(1200px) rotateX(0deg) scale(calc(1 + .08 * var(--zf)));}
+}
+@keyframes zfxFeat{from{scale:calc(1 - .15 * var(--zf));opacity:0;}to{scale:1;opacity:1;}}
+@keyframes zfxEsp{from{scale:calc(1 - .04 * var(--zf));}to{scale:1;}}
+@keyframes zfxDl{from{scale:1;}to{scale:calc(1 + .06 * var(--zf));}}
+@media (prefers-reduced-motion:no-preference){
+  @supports (animation-timeline:view()){
+    html:not(.zfx-fallback) .zoom-hero{transform-origin:50% 60%;animation:zfxHero linear both;animation-timeline:scroll(root);animation-range:0 45vh;}   /* redressés pendant qu’ils sont encore bien visibles */
+    html:not(.zfx-fallback) .zoom-feat img{animation:zfxFeat linear both;animation-timeline:view();animation-range:entry 0% cover 30%;}
+    html:not(.zfx-fallback) .zoom-espaces{animation:zfxEsp linear both;animation-timeline:view();animation-range:entry 0% cover 30%;}
+    html:not(.zfx-fallback) .zoom-espaces-2{animation-range:entry 8% cover 34%;}
+    /* #telecharger est en overflow:hidden (donc conteneur de défilement) : view() sur le halo suivrait la
+       section au lieu de la page. La section publie sa propre timeline, que le halo suit. */
+    html:not(.zfx-fallback) #telecharger{view-timeline:--zfx-dl block;}
+    html:not(.zfx-fallback) .zoom-dl{animation:zfxDl linear both;animation-timeline:--zfx-dl;animation-range:entry 0% contain 100%;}   /* dernière section : la plage doit finir avant la fin de page */
+  }
+  /* Repli (Firefox, Safari sans animation-timeline) : --zp (0 → 1) mis à jour par le script. */
+  .zfx-fallback .zoom-hero{transform-origin:50% 60%;transform:perspective(1200px) rotateX(calc((1 - var(--zp,0)) * 12deg * var(--zf))) scale(calc(1 + (var(--zp,0) * .18 - .1) * var(--zf)));}
+  .zfx-fallback .zoom-dl{scale:calc(1 + var(--zp,0) * .06 * var(--zf));}
+  .zfx-fallback .zoom-feat img{scale:calc(1 - .15 * var(--zf));opacity:0;transition:scale .9s cubic-bezier(.2,.7,.2,1),opacity .9s ease;}
+  .zfx-fallback .zoom-feat.zfx-in img{scale:1;opacity:1;}
+  .zfx-fallback .zoom-espaces{scale:calc(1 - .04 * var(--zf));transition:opacity .7s cubic-bezier(.4,0,.2,1),transform .7s cubic-bezier(.4,0,.2,1),border-color .3s,scale .8s cubic-bezier(.2,.7,.2,1);}
+  .zfx-fallback .zoom-espaces-2{transition-delay:.2s,.2s,0s,.1s;}
+  .zfx-fallback .zoom-espaces.zfx-in{scale:1;}
+}
+@media (prefers-reduced-motion:reduce){
+  .js .reveal{opacity:1;transform:none;transition:none;}   /* contenu visible directement */
+}
 </style>
 <script src="app-i18n.js?v=20261018c"></script>
 <script src="app-i18n-en.js?v=20261019c"></script>
@@ -484,7 +527,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
         <div class="hero-trust-item"><i class="fa-solid fa-star"></i> 4.9★</div>
       </div>
     </div>
-    <div class="hero-phones">
+    <div class="hero-phones zoom-hero">
 
       <!-- Phone 1 — Client Accueil (onglets réels : Accueil·Explorer·Prestataires·Panier·Profil) -->
       <div class="phone-wrap"><img class="hero-shot" src="assets/images/app-screens/accueil-client.webp?v=20261201" width="640" height="1373" alt="Accueil client de l’application GENESIS" decoding="async"></div>
@@ -530,7 +573,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
     </div>
     <div class="espaces-grid">
       <!-- Client -->
-      <div class="espace-card reveal">
+      <div class="espace-card reveal zoom-espaces">
         <div class="espace-card-top">
           <div class="espace-card-tag tag-client"><i class="fa-solid fa-user" style="font-size:10px;"></i>&nbsp;Espace Client</div>
           <h3 class="espace-card-title">Trouvez le bon expert.<br>Sans compromis.</h3>
@@ -549,7 +592,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
         </div>
       </div>
       <!-- Partner -->
-      <div class="espace-card reveal reveal-delay-2">
+      <div class="espace-card reveal reveal-delay-2 zoom-espaces zoom-espaces-2">
         <div class="espace-card-top">
           <div class="espace-card-tag tag-partner"><i class="fa-solid fa-briefcase" style="font-size:10px;"></i>&nbsp;Espace Prestataire</div>
           <h3 class="espace-card-title">Développez votre<br>activité. Sans friction.</h3>
@@ -632,7 +675,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 
       <!-- ── 1. Accueil client ─────────────────────────────── -->
       <div class="feat-showcase-row reveal">
-        <div class="feat-showcase-img">
+        <div class="feat-showcase-img zoom-feat">
           <img class="app-shot" src="assets/images/app-screens/accueil-client.webp?v=20261201" width="640" height="1373" alt="Accueil de l’application GENESIS côté client : niveau GENESIS, raccourcis et prestataires à la une" loading="lazy" decoding="async">
         </div>
         <div class="feat-showcase-text">
@@ -649,7 +692,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 
       <!-- ── 2. Explorer ───────────────────────────────────── -->
       <div class="feat-showcase-row feat-showcase-row-rev reveal">
-        <div class="feat-showcase-img">
+        <div class="feat-showcase-img zoom-feat">
           <img class="app-shot" src="assets/images/app-screens/explorer.webp?v=20261201" width="640" height="1373" alt="Explorer de l’application GENESIS : carte des prestataires autour de Montpellier" loading="lazy" decoding="async">
         </div>
         <div class="feat-showcase-text">
@@ -666,7 +709,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 
       <!-- ── 3. Jérémie IA ─────────────────────────────────── -->
       <div class="feat-showcase-row reveal">
-        <div class="feat-showcase-img">
+        <div class="feat-showcase-img zoom-feat">
           <img class="app-shot" src="assets/images/app-screens/jeremie.webp?v=20261201" width="640" height="1373" alt="Jérémie IA, le conseiller GENESIS, propose des photographes dans la conversation" loading="lazy" decoding="async">
         </div>
         <div class="feat-showcase-text">
@@ -873,7 +916,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 
 <!-- ── DOWNLOAD ───────────────────────────────────────────── -->
 <section id="telecharger">
-  <div class="dl-glow"></div>
+  <div class="dl-glow zoom-dl"></div>
   <div class="dl-inner wrap">
     <span class="sec-label" style="display:block;text-align:center;" >Disponible maintenant</span>
     <h2 class="dl-title reveal">
@@ -1019,6 +1062,62 @@ var _observer = new IntersectionObserver(function(entries){
   entries.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('visible'); _observer.unobserve(e.target); } });
 },{threshold:.12});
 document.querySelectorAll('.reveal').forEach(function(el){ _observer.observe(el); });
+
+/* ── Effets de zoom : repli pour les navigateurs sans animation-timeline (Firefox, anciens Safari).
+   Rien avec « réduire les animations ». ?zfx=fallback force ce repli (tests). ── */
+(function(){
+  try{
+    if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var force = /[?&]zfx=fallback\b/.test(location.search);
+    if(!force && window.CSS && CSS.supports && CSS.supports('animation-timeline: view()')) return;
+    if(!('IntersectionObserver' in window)) return;
+    document.documentElement.classList.add('zfx-fallback');
+    // Entrées (visuels Fonctionnalités, cartes Espaces) : déclenchées à l'apparition.
+    var ioIn = new IntersectionObserver(function(es){
+      es.forEach(function(e){
+        if(!e.isIntersecting) return;
+        var el = e.target, t = el.classList.contains('zoom-feat') ? el.querySelector('img') : el;
+        ioIn.unobserve(el);
+        if(t) t.style.willChange = 'scale, opacity';
+        el.classList.add('zfx-in');
+        setTimeout(function(){ if(t) t.style.willChange = ''; }, 1300);
+      });
+    }, { threshold: .15 });
+    document.querySelectorAll('.zoom-feat, .zoom-espaces').forEach(function(el){ ioIn.observe(el); });
+    // Effets liés au défilement (téléphones du hero, halo de Télécharger) : --zp de 0 à 1.
+    var items = [];
+    var hero = document.querySelector('.zoom-hero'), dl = document.querySelector('.zoom-dl');
+    if(hero) items.push({ el: hero, ref: hero, mode: 'hero', on: true });
+    if(dl) items.push({ el: dl, ref: dl.closest('section') || dl, mode: 'cover', on: false });
+    function prog(it){
+      var vh = window.innerHeight || 1;
+      if(it.mode === 'hero') return Math.min(1, Math.max(0, (window.scrollY || 0) / (vh * .45)));
+      // Même plage que le CSS (entry 0% → contain 100%) : de « le haut entre » à « entièrement entrée ».
+      var r = it.ref.getBoundingClientRect();
+      return Math.min(1, Math.max(0, (vh - r.top) / Math.max(vh, r.height)));
+    }
+    var ticking = false;
+    function update(){
+      ticking = false;
+      items.forEach(function(it){ if(it.on) it.el.style.setProperty('--zp', prog(it).toFixed(4)); });
+    }
+    function req(){ if(!ticking){ ticking = true; window.requestAnimationFrame(update); } }
+    var ioLive = new IntersectionObserver(function(es){
+      es.forEach(function(e){
+        items.forEach(function(it){
+          if(it.ref !== e.target) return;
+          it.on = e.isIntersecting;
+          it.el.style.willChange = it.on ? (it.mode === 'hero' ? 'transform' : 'scale') : '';
+        });
+      });
+      req();
+    });
+    items.forEach(function(it){ ioLive.observe(it.ref); });
+    window.addEventListener('scroll', req, { passive: true });
+    window.addEventListener('resize', req, { passive: true });
+    update();
+  }catch(e){ document.documentElement.classList.remove('zfx-fallback'); }
+})();
 
 /* ── How it works tabs ── */
 function switchTab(mode){
