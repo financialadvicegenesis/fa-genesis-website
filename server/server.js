@@ -17573,8 +17573,11 @@ function _sendVerificationRequest(p) {
 // (J+1, puis +2 j, +4 j, +7 j), jamais la nuit (10 h – 20 h, heure locale du prestataire).
 // Un refus démarre un nouveau cycle. Rien pour les dossiers envoyés/validés ni les historiques.
 var VERIF_REMINDER_GAPS_MS = [24, 48, 96, 168].map(function(h) { return h * 3600000; });
-// Inscrit sans SIRET (2026-11-26) : rappels espacés (J+3, J+7, J+14, J+21), le temps de recevoir le SIRET.
-var VERIF_REMINDER_SIRET_GAPS_MS = [3, 7, 14, 21].map(function(d) { return d * 86400000; });
+// Inscrit sans SIRET (2026-11-26) : rappels espacés à J+3, J+7, J+14 et J+21, le temps de recevoir le
+// SIRET. Ce sont des ÉCARTS entre deux rappels (le 1er compté depuis l'inscription) : [3, 4, 7, 7].
+// Corrigé le 2026-12-02 : [3, 7, 14, 21] donnait en réalité J+3, J+10, J+24 et J+45, alors que l'admin
+// affiche « J+3, J+7, J+14 et J+21 ».
+var VERIF_REMINDER_SIRET_GAPS_MS = [3, 4, 7, 7].map(function(d) { return d * 86400000; });
 function _verifReminderTarget(p) {
     if (!p || !p.email || p.verification_grandfathered || p.deleted || p.deletedAt) return null;
     if (p.accountStatus !== 'pending' && p.accountStatus !== 'active') return null;
@@ -17635,7 +17638,15 @@ function checkPartnerVerificationReminders(nowMs) {
             if (isNaN(from) || now < from + gaps[r.count]) return;
             var hour = Math.floor(CW.localNow(now, CW.tzFor(p)).min / 60);
             if (hour < 10 || hour >= 20) return;
-            sent.push({ p: p, r: { cycle: t.cycle, count: r.count + 1, last_at: new Date(now).toISOString() }, push: verificationReminderPush(p, t) });
+            var nr = { cycle: t.cycle, count: r.count + 1, last_at: new Date(now).toISOString(), emails: r.emails || 0 };
+            if (r.last_email_at) nr.last_email_at = r.last_email_at;
+            // E-mail « Finalisez votre inscription » (texte validé le 2026-12-02) avec le 1er et le 3e
+            // rappel : les push / notifications in-app sont invisibles pour qui a quitté l'app sans
+            // activer les notifications. Seulement pour une inscription jamais terminée (compte en
+            // attente, aucun dossier envoyé) — pas pour un refus ni un compte déjà actif.
+            var email = t.status === 'none' && p.accountStatus === 'pending' && (nr.count === 1 || nr.count === 3);
+            if (email) { nr.emails++; nr.last_email_at = nr.last_at; }
+            sent.push({ p: p, t: t, r: nr, email: email, push: verificationReminderPush(p, t) });
         });
         if (!sent.length) return 0;
         // Écriture ciblée (relecture) pour ne pas écraser une modification faite entre-temps.
@@ -17647,6 +17658,10 @@ function checkPartnerVerificationReminders(nowMs) {
         savePartners(fresh);
         sent.forEach(function(x) {
             notifyUser(x.p.email, 'partner', 'verification-rappel', x.push.title, x.push.body, '/app.html#partner:verification', { jeremie: false });
+            if (x.email) {
+                emailService.sendPartnerFinishSignupEmail(x.p, { contractSigned: !!x.p.contract_signed, siretPending: !!x.t.siretPending })
+                    .catch(function(e) { console.warn('[VERIF] e-mail rappel inscription:', e && e.message); });
+            }
         });
         console.log('[VERIF] Rappels de vérification envoyés :', sent.length);
         return sent.length;
@@ -17918,7 +17933,8 @@ app.get('/api/admin/partners/:partnerId/verification', async function(req, res) 
             history: v.history || [],
             reviewed_by: v.reviewed_by || null,
             requested_at: p.verification_requested_at || null,
-            reminders: p.verif_reminders ? { count: p.verif_reminders.count || 0, last_at: p.verif_reminders.last_at || null, max: VERIF_REMINDER_GAPS_MS.length } : null
+            reminders: p.verif_reminders ? { count: p.verif_reminders.count || 0, last_at: p.verif_reminders.last_at || null, max: VERIF_REMINDER_GAPS_MS.length,
+                emails: p.verif_reminders.emails || 0, last_email_at: p.verif_reminders.last_email_at || null } : null
         });
     } catch (e) {
         res.status(500).json({ error: 'Erreur serveur' });

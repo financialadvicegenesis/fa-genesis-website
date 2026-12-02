@@ -1821,6 +1821,30 @@ async function sendPartnerVerificationRequestEmail(partner, deadlineIso, inFranc
         'Vérification de votre compte prestataire', content, 'Email demande de justificatifs');
 }
 
+// Rappel par e-mail d'une inscription prestataire non terminée (texte validé par FA GENESIS le
+// 2026-12-02). Envoyé avec le 1er et le 3e rappel automatique : les rappels push / in-app restent
+// invisibles pour qui a quitté l'app sans activer les notifications. E-mail transactionnel (son
+// propre compte), pas une promotion.
+// opts : { contractSigned: bool, siretPending: bool }
+async function sendPartnerFinishSignupEmail(partner, opts) {
+    opts = opts || {};
+    const frontUrl = process.env.FRONT_URL || 'https://fagenesis.com';
+    const p = 'margin: 0 0 18px 0; font-size: 16px; color: #333333; line-height: 1.6;';
+    // Contrat déjà signé : on ne demande plus de le signer (le reste du texte est inchangé).
+    const todo = (opts.contractSigned ? 'Il vous reste à envoyer vos justificatifs' : 'Il vous reste à signer le contrat de partenariat et à envoyer vos justificatifs')
+        + ' (pièce d’identité et courte vidéo du visage' + (opts.siretPending ? ', et votre SIRET dès que vous l’avez reçu' : '') + ').';
+    const content = `
+        <p style="${p}">Bonjour ${escapeHtml(partner.prenom || '')},</p>
+        <p style="${p}">Votre compte prestataire GENESIS est créé, mais il n’est pas encore visible des clients. ${todo} Cela prend quelques minutes.</p>
+        <div style="text-align: center; margin: 26px 0;">
+            <a href="${frontUrl}/app.html#partner:verification"
+               style="display: inline-block; background-color: #FFD700; color: #000; padding: 14px 28px; text-decoration: none; font-weight: 700; border-radius: 4px; font-size: 16px;">Terminer mon inscription</a>
+        </div>
+        <p style="margin: 26px 0 0 0; font-size: 16px; color: #333333;"><strong style="color: #000000;">L’équipe FA GENESIS</strong></p>
+    `;
+    return _sendPartnerMail(partner, 'Finalisez votre inscription sur GENESIS', 'Finalisez votre inscription', content, 'Email rappel inscription prestataire');
+}
+
 // Prestataires historiques (inscrits avant la vérification) qui ont reçu la demande de justificatifs
 // le 2026-11-11 : la vérification devient facultative pour eux (décision de FA GENESIS).
 async function sendPartnerVerificationOptionalEmail(partner) {
@@ -2828,6 +2852,7 @@ module.exports = {
     sendPartnerVerificationRequestEmail,
     sendPartnerVerificationRejectedEmail,
     sendPartnerVerificationOptionalEmail,
+    sendPartnerFinishSignupEmail,
     sendPartnerWelcomeEmail,
     sendQuoteToClient,
     sendSessionConfirmedEmail,
