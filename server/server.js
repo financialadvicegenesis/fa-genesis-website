@@ -8181,9 +8181,9 @@ function _computeClientWallet(clientEmail) {
                 ? 'Mensualités versées directement au prestataire'
                 : released > 0 && _hasPendingAdminPayout ? 'Virement en cours de traitement par GENESIS'
                 : held > 0 && pendingClientValidation ? 'Livraison reçue — en attente de votre validation'
-                : held > 0 && partnerAcceptedNotDone ? 'En attente de livraison — fonds sécurisés en escrow'
+                : held > 0 && partnerAcceptedNotDone ? 'En attente de livraison'
                 : held > 0 && partnerDone ? 'Prestation livrée — en attente de votre validation'
-                : held > 0 ? 'Fonds sécurisés en escrow — libérés après validation'
+                : held > 0 ? 'Fonds sécurisés — libérés après validation'
                 : 'Versé au prestataire ✓';
             var canWithdraw = held > 0 && (dispatchNotAccepted || partnerInactive);
             var withdrawReason = canWithdraw
@@ -19922,10 +19922,10 @@ const GENESIS_MISSIONS = [
     { id: 'multi_collab',      audience: 'client',  label: 'Collaborer avec 3 professionnels différents',       description: 'Travaillez avec au moins 3 partenaires différents pour enrichir votre réseau Genesis.',          icon: 'fa-people-group',   target: 3,  qgReward: 75  },
     { id: 'event_participation',audience: 'client',   label: 'Participer à un atelier ou événement Genesis',       description: 'Inscrivez-vous et soyez présent à un événement ou workshop organisé par FA GENESIS.',          icon: 'fa-calendar-check', target: 1,  qgReward: 50  },
     { id: 'ref1',  category: 'communaute', audience: 'client', label: 'Inviter 1 nouveau membre actif',    description: 'Votre filleul doit réaliser sa première prestation pour que le parrainage soit validé.',  icon: 'fa-user-plus',      target: 1,  qgReward: 100  },
-    { id: 'ref5',  category: 'communaute', audience: 'client', label: 'Inviter 5 nouveaux membres actifs',  description: 'Chacun doit avoir réalisé au moins une prestation.',                                    icon: 'fa-users',          target: 5,  qgReward: 300  },
-    { id: 'ref10', category: 'communaute', audience: 'client', label: 'Inviter 10 nouveaux membres actifs', description: 'Chacun doit avoir réalisé au moins une prestation.',                                    icon: 'fa-people-arrows',  target: 10, qgReward: 500  },
-    { id: 'ref25', category: 'communaute', audience: 'client', label: 'Inviter 25 nouveaux membres actifs', description: 'Chacun doit avoir réalisé au moins une prestation.',                                    icon: 'fa-globe',          target: 25, qgReward: 1000 },
-    { id: 'ref50', category: 'communaute', audience: 'client', label: 'Inviter 50 nouveaux membres actifs', description: 'Chacun doit avoir réalisé au moins une prestation.',                                    icon: 'fa-earth-americas', target: 50, qgReward: 2000 },
+    { id: 'ref5',  category: 'communaute', audience: 'client', label: 'Inviter 5 nouveaux membres actifs',  description: '',                                    icon: 'fa-users',          target: 5,  qgReward: 300  },
+    { id: 'ref10', category: 'communaute', audience: 'client', label: 'Inviter 10 nouveaux membres actifs', description: '',                                    icon: 'fa-people-arrows',  target: 10, qgReward: 500  },
+    { id: 'ref25', category: 'communaute', audience: 'client', label: 'Inviter 25 nouveaux membres actifs', description: '',                                    icon: 'fa-globe',          target: 25, qgReward: 1000 },
+    { id: 'ref50', category: 'communaute', audience: 'client', label: 'Inviter 50 nouveaux membres actifs', description: '',                                    icon: 'fa-earth-americas', target: 50, qgReward: 2000 },
     { id: 'alliance_circle',    audience: 'client', label: 'Atteindre le palier Alliance avec un partenaire',    description: 'Collaborez 5 fois avec le même partenaire pour débloquer le Cercle Alliance.',                icon: 'fa-handshake',      target: 5,  qgReward: 100 },
     { id: 'ten_orders',         audience: 'client', label: 'Souscrivez et finalisez 10 prestations sur la plateforme', description: 'Une prestation compte une fois finalisée : livraison validée ou solde payé.',           icon: 'fa-receipt',        target: 10, qgReward: 150 },
     // Missions et points QG prestataire retirés (décision FA GENESIS, 2026-11-11) : jamais affichés

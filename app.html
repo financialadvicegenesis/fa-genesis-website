@@ -2777,15 +2777,15 @@ a.sh-a{display:flex!important;align-items:center;justify-content:center;gap:8px;
      même piège de timing inter-<script> déjà rencontré par le passé sur ce fichier
      (voir mobile-bridge.js et son historique de ReferenceError cross-script-tag). -->
 <script src="app-i18n.js?v=20261018c"></script>
-<script src="app-i18n-en.js?v=20261202b"></script>
-<script src="app-i18n-es.js?v=20261202b"></script>
-<script src="app-i18n-hi.js?v=20261202b"></script>
-<script src="app-i18n-pt.js?v=20261202b"></script>
-<script src="app-i18n-ja.js?v=20261202b"></script>
-<script src="app-i18n-zh.js?v=20261202b"></script>
-<script src="app-i18n-ar.js?v=20261202b"></script>
-<script src="app-i18n-it.js?v=20261202b"></script>
-<script src="app-i18n-de.js?v=20261202b"></script>
+<script src="app-i18n-en.js?v=20261203a"></script>
+<script src="app-i18n-es.js?v=20261203a"></script>
+<script src="app-i18n-hi.js?v=20261203a"></script>
+<script src="app-i18n-pt.js?v=20261203a"></script>
+<script src="app-i18n-ja.js?v=20261203a"></script>
+<script src="app-i18n-zh.js?v=20261203a"></script>
+<script src="app-i18n-ar.js?v=20261203a"></script>
+<script src="app-i18n-it.js?v=20261203a"></script>
+<script src="app-i18n-de.js?v=20261203a"></script>
 <!-- Détecteur de liens externes / coordonnées : MÊME fichier que le serveur (server/link-guard.js),
      pour que l'app refuse exactement ce que le serveur refuse. Facultatif côté app : s'il ne
      charge pas, le serveur bloque quand même (voir les gardes `window.LinkGuard`). -->
@@ -3789,7 +3789,7 @@ function _genesisVersionFooter(){
           <!-- Mes tarifs & prestations (style menu "Uber Eats / Deliveroo") -->
           <div class="ptnr-menu-hero">
             <div class="ptnr-menu-hero-title"><i class="fa-solid fa-bag-shopping"></i> Mes tarifs &amp; prestations</div>
-            <div class="ptnr-menu-hero-sub">Ajoutez vos prestations avec prix et photo. Elles s'affichent en temps réel sur votre fiche publique, comme un menu.</div>
+            <div class="ptnr-menu-hero-sub">Ajoutez vos prestations avec prix et photo.</div>
             <button type="button" onclick="_ptnrNav('profil');_ptnrProfilEditMetiers();" style="margin-top:8px;background:none;border:none;padding:0;color:#FFD700;font-size:11px;font-weight:800;cursor:pointer;font-family:inherit;"><i class="fa-solid fa-layer-group" style="margin-right:5px;"></i>Vous exercez plusieurs métiers ?</button>
           </div>
 
@@ -3883,7 +3883,6 @@ function _genesisVersionFooter(){
           </div>
           <div id="ptnr-pf-count" style="font-size:11px;color:#888;margin:-4px 0 12px;line-height:1.5;">Jusqu'à 5 médias (photos ou vidéos).</div>
           <div style="font-size:10px;color:#555;margin:-8px 0 8px;line-height:1.5;"><i class="fa-solid fa-video" style="margin-right:5px;color:#666;"></i><span>Vidéos : MP4 ou MOV, 95 Mo maximum (environ 1 minute en 1080p). Le Wi-Fi est conseillé pour l’envoi.</span></div>
-          <div style="font-size:10px;color:#555;margin:-8px 0 12px;line-height:1.5;"><i class="fa-solid fa-shield-halved" style="margin-right:5px;color:#666;"></i><span>Vos photos sont vérifiées automatiquement sur les serveurs GENESIS avant publication (aucun service externe).</span></div>
           <input type="file" id="ptnr-pf-file-input" accept="image/*" multiple style="display:none;" onchange="_ptnrPfOnPhotosSelected(this)">
           <input type="file" id="ptnr-pf-video-file-input" accept="video/*" multiple style="display:none;" onchange="_ptnrPfOnPhotosSelected(this)">
           <!-- Grille -->
@@ -9384,7 +9383,7 @@ function _hofRenderClients(d){
   html += '</div>';
   var top = d.top || [];
   if(!top.length){
-    html += '<div class="espace-empty" style="padding:26px 10px;"><i class="fa-solid fa-trophy" style="font-size:26px;color:#2a2a2a;margin-bottom:8px;"></i><div><span>'+(monthly?'Aucune prestation validée ce mois-ci dans votre catégorie.':'Aucune prestation validée pour le moment dans votre catégorie.')+'</span></div><div style="font-size:12px;color:#888;margin-top:4px;"><span>Soyez le premier du classement !</span></div></div>';
+    // Classement vide : rien de plus (le bandeau « Vous n’êtes pas encore classé » dit déjà comment y entrer).
   } else {
     // Podium
     var top3 = top.slice(0,3), order = top3.length>=3?[1,0,2]:(top3.length===2?[0,1]:[0]);
@@ -9420,8 +9419,6 @@ function _hofRenderClients(d){
     }
   }
   // Règles + confidentialité
-  html += '<div class="hof-rules"><i class="fa-solid fa-circle-info"></i> <span>Seules les prestations terminées et payées comptent (les annulations et remboursements sont exclus). À égalité, le premier à atteindre ce nombre passe devant.</span>'
-    +(monthly?' <span>Évolution : comparée à votre place du mois dernier.</span>':' <span>Évolution : comparée à votre place au début du mois.</span>')+'</div>';
   html += '<div class="hof-privacy">'
     +'<div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:800;color:#fff;"><span>Afficher ma photo et mon prénom</span></div>'
     +'<div style="font-size:11px;color:#888;line-height:1.45;margin-top:2px;"><span>Visible uniquement par les clients de votre catégorie. Désactivé : vous apparaissez « Membre GENESIS », sans photo, à la même place.</span></div></div>'
@@ -9698,7 +9695,7 @@ function showGenesisMissions(){
         html += qgBadge;
         html += '</div>';
         html += '<div class="genesis-mission-top"><i class="fa-solid '+m.icon+'"></i><div class="genesis-mission-label">'+m.label+'</div></div>';
-        html += '<div class="genesis-mission-desc">'+m.description+'</div>';
+        if (m.description) html += '<div class="genesis-mission-desc">'+m.description+'</div>';
         html += '<div class="badge-progress-track"><div class="badge-progress-fill" style="width:'+m.percent+'%"></div></div>';
         html += '<div class="genesis-mission-count">'+m.current+' / '+m.target+'</div>';
         if(rewardClaimed && done) html += '<div style="font-size:10px;color:#4caf50;font-weight:700;margin-top:6px;text-align:center;"><i class="fa-solid fa-gift"></i> +'+m.qgReward+' QG crédités</div>';
@@ -14312,17 +14309,8 @@ function showClientLevels(scrollToLevel, _afterNav) {
       var levels = data.levels || [];
       var meta = data.currentLevel || {};
       // ── Intro niveaux
-      var html = '<div style="background:#0a120a;border:1px solid #1a2e1a;border-radius:14px;padding:13px 15px;margin-bottom:18px;">'
-        + '<div style="font-size:12px;color:#7ec87e;font-weight:700;line-height:1.5;margin-bottom:8px;">'
-        + '<i class="fa-solid fa-circle-check" style="color:#22c55e;margin-right:7px;font-size:11px;"></i>'
-        + 'Dès votre inscription : 40 points QG (90 avec un code de parrainage), Jérémie qui répond à vos questions et vous propose des prestataires adaptés à votre demande, votre palmarès, le parrainage et les missions GENESIS.'
-        + '</div>'
-        + '<div style="height:1px;background:#1a2e1a;margin-bottom:8px;"></div>'
-        + '<div style="font-size:11px;color:#888;line-height:1.5;">'
-        + '<i class="fa-solid fa-bolt" style="color:var(--yellow);margin-right:6px;font-size:10px;"></i>'
-        + 'Chaque prestation terminée et chaque avis vous rapportent des points. Chaque niveau débloque de nouveaux avantages et conserve ceux des niveaux précédents.'
-        + '</div>'
-        + '</div>';
+      // Intro retirée (2026-12-03, désencombrement validé par FA GENESIS) : elle répétait la liste ci-dessous.
+      var html = '';
       // ── Comment gagner des QG
       var _qgLvlMap = {bronze:1, argent:2, or:3, elite:4};
       var _qgCurLvl = _qgLvlMap[curBadge] || 0;
@@ -14332,19 +14320,18 @@ function showClientLevels(scrollToLevel, _afterNav) {
         + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:' + (!curBadge ? '10px' : '12px') + ';">'
         + _qgActionRow('fa-briefcase', 'Prestation terminée', '20 QG')
         + _qgActionRow('fa-star', 'Avis déposé', '30 QG')
+        + _qgActionRow('fa-user-plus', 'Parrainage validé', '100 QG')
+        + _qgActionRow('fa-chalkboard-user', 'Atelier / formation', '50 QG')
+        + _qgActionRow('fa-calendar-days', 'Événement Genesis', '75 QG')
         + '</div>'
-        + (!curBadge
+        // « Ces 2 actions suffisent » n'est vrai que si prestation (20) + avis (30) atteignent Créateur.
+        + (!curBadge && qg + 50 >= ((levels[0] && levels[0].pts) || 100)
           ? '<div style="font-size:10px;color:#555;text-align:center;padding:7px 10px;margin-bottom:12px;background:#0d0d0d;border-radius:8px;border:1px solid #1a1a1a;">'
             + '<i class="fa-solid fa-info-circle" style="color:#a89000;margin-right:4px;"></i>'
             + 'Ces 2 actions suffisent pour atteindre <strong style="color:#a89000;">Créateur</strong> !'
             + '</div>'
           : '')
-        + '<div style="font-size:10px;color:#444;font-weight:700;text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px;display:flex;align-items:center;gap:5px;"><i class="fa-solid fa-lock" style="font-size:9px;"></i>Débloqués avec les niveaux</div>'
-        + '<div style="display:flex;flex-direction:column;gap:6px;">'
-        + _qgActionRowGated('fa-user-plus', 'Parrainage validé', '100 QG', _qgCurLvl >= 1, 'Créateur', '#cd7f32')
-        + _qgActionRowGated('fa-chalkboard-user', 'Atelier / formation', '50 QG', _qgCurLvl >= 2, 'Bâtisseur', '#b0b0b0')
-        + _qgActionRowGated('fa-calendar-days', 'Événement Genesis', '75 QG', _qgCurLvl >= 3, 'Visionnaire', '#FFD700')
-        + '</div></div>';
+        + '</div>';
       // ── Niveaux avec avantages
       var levelOrder = [null, 'bronze', 'argent', 'or', 'elite'];
       var curOrder = levelOrder.indexOf(curBadge);
@@ -14388,13 +14375,6 @@ function showClientLevels(scrollToLevel, _afterNav) {
           }
           html += '</div>';
         });
-        // Gate message for locked levels
-        if (!unlocked) {
-          html += '<div style="margin-top:10px;background:rgba(255,215,0,.04);border:1px solid #252500;border-radius:8px;padding:8px 10px;font-size:11px;color:#555;text-align:center;">'
-            + '<i class="fa-solid fa-lock" style="margin-right:5px;color:#333;"></i>'
-            + 'Débloquez le niveau <strong style="color:#444;">' + lvl.label + '</strong> pour accéder à ces avantages'
-            + '</div>';
-        }
         html += '</div></div>';
       });
       el.innerHTML = html;
@@ -14470,7 +14450,7 @@ function showClientWallet(){
       html+='<div style="background:linear-gradient(135deg,#1a1200,#0d1a00);border:1.5px solid #FFD700;border-radius:14px;padding:16px 18px;margin-bottom:20px;">'
         +'<div style="font-size:11px;color:#FFD700;font-weight:800;letter-spacing:1px;margin-bottom:6px;">🔒 GENESIS SAFE™ — FONDS SÉCURISÉS</div>'
         +'<div style="font-size:32px;font-weight:900;color:#FFD700;text-align:center;margin:8px 0 4px;">'+data.total_held.toFixed(2)+' €</div>'
-        +'<div style="font-size:11px;color:#a89000;text-align:center;">actuellement retenus en escrow</div>'
+        +'<div style="font-size:11px;color:#a89000;text-align:center;">jusqu’à la livraison</div>'
         +'</div>';
       if(held.length===0&&released.length===0){
         var _recentTs = parseInt(localStorage.getItem('_fa_recent_payment')||'0');
@@ -14491,7 +14471,7 @@ function showClientWallet(){
       }
       // ── Fonds en escrow (retenus)
       if(held.length>0){
-        html+='<div style="font-size:10px;color:#FFD700;font-weight:800;letter-spacing:1px;margin:0 0 10px;"><i class="fa-solid fa-lock" style="margin-right:4px;"></i>FONDS EN ESCROW</div>';
+        html+='<div style="font-size:10px;color:#FFD700;font-weight:800;letter-spacing:1px;margin:0 0 10px;"><i class="fa-solid fa-lock" style="margin-right:4px;"></i><span style="text-transform:uppercase;">En cours</span></div>';
         html+=held.map(function(o){
           var withdrawBtn='';
           if(o.can_withdraw){
@@ -14873,7 +14853,7 @@ function _loadSupportList(){
       var el=document.getElementById("support-list");if(!el)return;
       var list=(data&&data.tickets)||[];
       if(!list.length){
-        el.innerHTML='<div class="espace-empty">Aucun message. Cliquez sur "Nouveau message" pour contacter le support.</div>';
+        el.innerHTML='<div class="espace-empty">Aucun message.</div>';
         return;
       }
       // Cache tickets for click access
@@ -22634,7 +22614,7 @@ function _ptnrLoadVersements(){
       +'<i class="fa-solid fa-paper-plane" style="margin-right:6px"></i>Retirer mes gains</button>';
     html += canWithdraw
       ? '<div style="text-align:center;font-size:11px;color:#555;margin-top:8px;margin-bottom:14px;">Retraits possibles à partir de 20 €.</div>'
-      : '<div style="text-align:center;font-size:11px;color:#f59e0b;margin-top:8px;margin-bottom:14px;"><i class="fa-solid fa-circle-info" style="margin-right:4px;"></i>Les retraits se font à partir de 20 € — il vous manque '+fmt(20-avail)+' €.</div>';
+      : (avail > 0 ? '<div style="text-align:center;font-size:11px;color:#f59e0b;margin-top:8px;margin-bottom:14px;"><i class="fa-solid fa-circle-info" style="margin-right:4px;"></i>Les retraits se font à partir de 20 € — il vous manque '+fmt(20-avail)+' €.</div>' : '<div style="margin-bottom:14px;"></div>');
 
     // ── Formulaire de retrait (masqué) ──
     html += '<div id="ptnr-wd-form-wrap" style="display:none;background:#111;border:1px solid #1e1e1e;border-radius:14px;padding:16px;margin-bottom:14px;">';
@@ -22925,7 +22905,7 @@ function _ptnrLoadReputation(){
           + '<div style="display:flex;align-items:center;gap:9px;font-size:12px;padding:9px 11px;background:#0a0a0a;border-radius:9px;border:1px solid '+(_repMissRem===0?'#1a3a1a':'#1a1a00')+';">'
           + '<i class="fa-solid fa-briefcase" style="color:'+(_repMissRem===0?'#4caf50':'#FFD700')+';font-size:13px;flex-shrink:0;"></i>'
           + '<div style="flex:1;"><div style="color:#ccc;font-weight:700;">Effectuer des missions</div>'
-          + '<div style="color:#555;font-size:10px;margin-top:1px;">'+(_repMissRem===0?'<span style="color:#4caf50;">'+_tr('Objectif atteint !')+'</span>':_repMissRem+' '+_tr('mission(s) restante(s) avant le badge')+' '+_tr(_repNext.label))+'</div></div>'
+          + '<div style="color:#555;font-size:10px;margin-top:1px;">'+(_repMissRem===0?'<span style="color:#4caf50;">'+_tr('Objectif atteint !')+'</span>':'')+'</div></div>'
           + (_repMissRem===0?'<i class="fa-solid fa-check-circle" style="color:#4caf50;flex-shrink:0;"></i>':'')
           + '</div>'
           + '<div style="display:flex;align-items:center;gap:9px;font-size:12px;padding:9px 11px;background:#0a0a0a;border-radius:9px;border:1px solid '+(_repRatingOk?'#1a3a1a':'#1a1a00')+';">'
@@ -22962,16 +22942,15 @@ function _ptnrLoadReputation(){
     // Jérémie est disponible dès l'inscription : ce n'est pas un avantage du Bronze.
     var _ptnrBadgeDefs = [
       { id: 'bronze', label: 'Bronze', icon: 'fa-fire',     missions: 5,   rating: 4.0,
-        advs: ['Visibilité : bonus de classement permanent dans l\'annuaire','Badge Bronze visible sur le profil public'] },
+        advs: ['Visibilité : bonus de classement permanent dans l\'annuaire'] },
       { id: 'argent', label: 'Argent', icon: 'fa-bolt',     missions: 20,  rating: 4.3,
-        advs: ['Visibilité : bonus de classement ×2 en permanence + 2 boosts de 48 h par mois','Badge Argent visible sur le profil public','Jérémie IA Plus — analyse les avis de vos clients et vous dit quoi améliorer dans vos prestations'] },
+        advs: ['Visibilité : bonus de classement ×2 en permanence + 2 boosts de 48 h par mois','Jérémie IA Plus — analyse les avis de vos clients et vous dit quoi améliorer dans vos prestations'] },
       { id: 'or',     label: 'Or',     icon: 'fa-crown',    missions: 50,  rating: 4.5,
-        advs: ['Visibilité : bonus de classement ×4 en permanence + 4 boosts de 48 h par mois','Inscription prioritaire aux événements GENESIS : une place garantie, même complet','Badge Or visible sur le profil public','Jérémie IA Pro — étudie vos devis, vos revenus et vos prix, et vous donne une stratégie pour décrocher plus de missions'] },
+        advs: ['Visibilité : bonus de classement ×4 en permanence + 4 boosts de 48 h par mois','Inscription prioritaire aux événements GENESIS : une place garantie, même complet','Jérémie IA Pro — étudie vos devis, vos revenus et vos prix, et vous donne une stratégie pour décrocher plus de missions'] },
       { id: 'elite',  label: 'Élite',  icon: 'fa-infinity', missions: 100, rating: 5.0,
-        advs: ['Visibilité : bonus de classement ×6 en permanence + 8 boosts de 48 h par mois','Badge Élite Premium visible sur le profil public','Jérémie IA Expert — suit vos revenus mois par mois, prévoit votre activité et bâtit votre plan de développement sur plusieurs mois'] }
+        advs: ['Visibilité : bonus de classement ×6 en permanence + 8 boosts de 48 h par mois','Jérémie IA Expert — suit vos revenus mois par mois, prévoit votre activité et bâtit votre plan de développement sur plusieurs mois'] }
     ];
     html += '<div style="font-size:10px;color:#FFD700;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;text-align:center;"><i class="fa-solid fa-trophy" style="margin-right:4px;"></i>Badges professionnels</div>';
-    html += '<div style="font-size:11px;color:#888;line-height:1.5;margin-bottom:10px;text-align:center;">Jérémie IA vous accompagne dès l\'inscription. Chaque badge le rend plus puissant et conserve les avantages des badges précédents.</div>';
     // ── Boost de visibilité mensuel (2026-11-15) : plus de section à part — les quotas sont écrits
     // sur les cartes Argent / Or / Élite ; le bouton d'activation vit dans la carte du badge actuel.
     var _bst = data.boostStatus || { quota: 0, used: 0, remaining: 0, active: false, active_until: null };
@@ -23030,12 +23009,6 @@ function _ptnrLoadReputation(){
         }
         html += '</div>';
       });
-      if (!unlocked) {
-        html += '<div style="margin-top:10px;background:rgba(255,215,0,.04);border:1px solid #252500;border-radius:8px;padding:8px 10px;font-size:11px;color:#555;text-align:center;">'
-          + '<i class="fa-solid fa-lock" style="margin-right:5px;color:#333;"></i>'
-          + 'Débloquez le badge <strong style="color:#444;">'+bDef.label+'</strong> pour accéder à ces avantages'
-          + '</div>';
-      }
       if (_bstCtrlHtml && !_bstPlaced && bDef.id === data.badge) { html += _bstCtrlHtml; _bstPlaced = true; }
       html += '</div></div>';
     });
@@ -23066,7 +23039,7 @@ function _ptnrLoadReputation(){
         +'</div>'
         +(owned ? '<i class="fa-solid fa-circle-check" style="font-size:16px;color:'+def.color+';"></i>' : '<span style="font-size:16px;color:#252525;">&#128274;</span>')
         +'</div>';
-      html += '<div style="font-size:11px;color:'+(owned?'#bbb':'#444')+';line-height:1.5;margin-bottom:'+(owned?'0':'6px')+';text-align:center;">'+def.desc+'</div>';
+      if (owned) html += '<div style="font-size:11px;color:#bbb;line-height:1.5;text-align:center;">'+def.desc+'</div>';
       if (def.perk) html += '<div style="font-size:11px;font-weight:800;color:'+(owned?def.color:'#666')+';text-align:center;margin:'+(owned?'6px 0 0':'0 0 6px')+';">'+def.perk+'</div>';
       if (!owned) {
         html += '<div style="margin-top:6px;background:rgba(255,215,0,.04);border:1px solid #252500;border-radius:8px;padding:8px 10px;font-size:10px;color:#555;text-align:center;">'
@@ -23363,8 +23336,7 @@ function _ptnrLoadPromotions(){
     var _rank = function(pr){ var past = pr.status==='ended' || new Date(pr.end_date) < new Date(); return past ? 2 : (pr.status==='suspended' ? 1 : 0); };
     promos = promos.slice().sort(function(a, b){ return (_rank(a) - _rank(b)) || (new Date(b.created_at||0) - new Date(a.created_at||0)); });
     var html = '<div style="background:rgba(255,215,0,.05);border:1px solid rgba(255,215,0,.2);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:12px;color:#ccc;line-height:1.55;">'
-      +'<div><i class="fa-solid fa-circle-info" style="color:#FFD700;margin-right:6px;"></i><span>Une promotion en % ou en € s’applique automatiquement au paiement de vos prestations à prix fixe (pas aux devis). C’est vous qui la financez : la commission GENESIS de 5 % est calculée sur le prix remisé.</span></div>'
-      +'<div style="margin-top:6px;"><span>Les autres offres (déplacement offert, consultation gratuite…) sont affichées aux clients : c’est à vous de les honorer.</span></div>'
+      +'<div><i class="fa-solid fa-circle-info" style="color:#FFD700;margin-right:6px;"></i><span>Les remises s’appliquent automatiquement au paiement des prestations à prix fixe, à vos frais ; les autres offres sont à honorer par vous.</span></div>'
       +'</div>'
       +'<button onclick="_ptnrOpenPromoForm()" style="width:100%;background:linear-gradient(135deg,#FFD700,#e6c200);color:#1a1200;border:none;border-radius:14px;padding:14px;font-size:13px;font-weight:900;cursor:pointer;margin-bottom:16px;display:flex;align-items:center;justify-content:center;gap:8px;"><i class="fa-solid fa-plus"></i> Créer une promotion</button>';
     if(!promos.length){
@@ -24060,7 +24032,7 @@ function _ptnrLoadSupportList(){
     var el = document.getElementById('ptnr-support-list'); if(!el) return;
     var list = (data && data.tickets) || [];
     if(!list.length){
-      el.innerHTML = '<div class="espace-empty">Aucun message. Cliquez sur "Nouveau message" pour contacter le support.</div>';
+      el.innerHTML = '<div class="espace-empty">Aucun message.</div>';
       return;
     }
     list.forEach(function(t){ _ptnrSupportTicketCache[t.id] = t; });
@@ -24805,7 +24777,7 @@ function _ptnrLoadInvoicesInto(wrapId){
       wrap.innerHTML = '<div style="background:#161616;border:1px solid #252525;border-radius:12px;padding:24px 16px;text-align:center;">'
         + '<i class="fa-solid fa-file-invoice" style="font-size:28px;color:#252525;margin-bottom:10px;display:block;"></i>'
         + '<div style="font-size:12px;color:#555;">Aucune facture pour le moment.</div>'
-        + '<div style="font-size:11px;color:#444;margin-top:4px;">Une facture est générée automatiquement à chaque mission validée, si votre SIRET est renseigné (voir Coordonnées de versement).</div></div>';
+        + ((_ptnrSession && _ptnrSession.siret) ? '' : '<div style="font-size:11px;color:#444;margin-top:4px;">Une facture est générée automatiquement à chaque mission validée, si votre SIRET est renseigné (voir Coordonnées de versement).</div>') + '</div>';
       return;
     }
     wrap.innerHTML = invoices.map(function(inv){
@@ -26164,7 +26136,7 @@ function _prvRender(){
   if(!_prv.data){ sh.innerHTML=h+'<div class="prv-empty"><div class="cw-err on">'+_escHtml(_prv.err)+'</div></div>'; return; }
   var d=_prv.data, list=d.reviews||[], sum=d.summary||{average:0,count:0}, dist=d.distribution||{};
   if(!list.length){
-    sh.innerHTML=h+'<div class="prv-empty"><i class="fa-solid fa-star"></i><div>Aucun avis pour le moment.</div><div style="margin-top:6px;font-size:12px;color:#666;">Vos clients peuvent laisser un avis une fois leur prestation terminée. Vous serez prévenu à chaque nouvel avis.</div></div>';
+    sh.innerHTML=h+'<div class="prv-empty"><i class="fa-solid fa-star"></i><div>Aucun avis pour le moment.</div><div style="margin-top:6px;font-size:12px;color:#666;">Vos clients peuvent laisser un avis une fois leur prestation terminée.</div></div>';
     return;
   }
   var avg=(Math.round(sum.average*10)/10).toFixed(1).replace('.',',');
