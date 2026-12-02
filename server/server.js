@@ -17631,20 +17631,25 @@ function checkPartnerVerificationReminders(nowMs) {
         partners.forEach(function(p) {
             var t = _verifReminderTarget(p);
             if (!t) return;
-            var r = p.verif_reminders && p.verif_reminders.cycle === t.cycle ? p.verif_reminders : { cycle: t.cycle, count: 0, last_at: null };
+            // Nouveau cycle : le compteur de rappels repart, mais les e-mails déjà envoyés (dont un envoi
+            // manuel par l'admin, fait parfois avant tout rappel) sont gardés pour le garde-fou de 24 h.
+            var prevR = p.verif_reminders || {};
+            var r = prevR.cycle === t.cycle ? prevR : { cycle: t.cycle, count: 0, last_at: null, emails: prevR.emails || 0, manual_emails: prevR.manual_emails || 0, last_email_at: prevR.last_email_at || null };
             var gaps = t.gaps || VERIF_REMINDER_GAPS_MS;
             if (r.count >= gaps.length) return;
             var from = r.count === 0 ? t.base : Date.parse(r.last_at || '');
             if (isNaN(from) || now < from + gaps[r.count]) return;
             var hour = Math.floor(CW.localNow(now, CW.tzFor(p)).min / 60);
             if (hour < 10 || hour >= 20) return;
-            var nr = { cycle: t.cycle, count: r.count + 1, last_at: new Date(now).toISOString(), emails: r.emails || 0 };
+            var nr = { cycle: t.cycle, count: (r.count || 0) + 1, last_at: new Date(now).toISOString(), emails: r.emails || 0 };
+            if (r.manual_emails) nr.manual_emails = r.manual_emails;
             if (r.last_email_at) nr.last_email_at = r.last_email_at;
             // E-mail « Finalisez votre inscription » (texte validé le 2026-12-02) avec le 1er et le 3e
             // rappel : les push / notifications in-app sont invisibles pour qui a quitté l'app sans
             // activer les notifications. Seulement pour une inscription jamais terminée (compte en
             // attente, aucun dossier envoyé) — pas pour un refus ni un compte déjà actif.
-            var email = t.status === 'none' && p.accountStatus === 'pending' && (nr.count === 1 || nr.count === 3);
+            var email = t.status === 'none' && p.accountStatus === 'pending' && (nr.count === 1 || nr.count === 3)
+                && !(Date.parse(r.last_email_at || '') > now - 24 * 3600000);   // pas deux e-mails en 24 h (envoi manuel compris)
             if (email) { nr.emails++; nr.last_email_at = nr.last_at; }
             sent.push({ p: p, t: t, r: nr, email: email, push: verificationReminderPush(p, t) });
         });
@@ -17934,9 +17939,49 @@ app.get('/api/admin/partners/:partnerId/verification', async function(req, res) 
             reviewed_by: v.reviewed_by || null,
             requested_at: p.verification_requested_at || null,
             reminders: p.verif_reminders ? { count: p.verif_reminders.count || 0, last_at: p.verif_reminders.last_at || null, max: VERIF_REMINDER_GAPS_MS.length,
-                emails: p.verif_reminders.emails || 0, last_email_at: p.verif_reminders.last_email_at || null } : null
+                emails: p.verif_reminders.emails || 0, manual_emails: p.verif_reminders.manual_emails || 0, last_email_at: p.verif_reminders.last_email_at || null } : null
         });
     } catch (e) {
+        res.status(500).json({ error: 'Erreur serveur' });
+    }
+});
+
+// POST /api/admin/partners/:id/verification/finish-signup-email — l'admin envoie tout de suite
+// l'e-mail « Finalisez votre inscription sur GENESIS » (2026-12-02). Mêmes conditions que l'envoi
+// automatique (compte en attente, dossier jamais envoyé) ; au plus un e-mail par 24 h et par
+// prestataire, envoi automatique compris (pas de doublon le même jour).
+var FINISH_SIGNUP_EMAIL_MIN_GAP_MS = 24 * 3600000;
+app.post('/api/admin/partners/:partnerId/verification/finish-signup-email', async function(req, res) {
+    try {
+        var p = getPartnerById(req.params.partnerId);
+        if (!p) return res.status(404).json({ error: 'Prestataire introuvable' });
+        var v = p.verification || {};
+        if (p.accountStatus !== 'pending' || (v.status || 'none') !== 'none') {
+            return res.status(409).json({ error: 'Cet e-mail ne concerne qu’une inscription non terminée (compte en attente, aucun dossier envoyé).' });
+        }
+        var rem = p.verif_reminders || {};
+        var last = Date.parse(rem.last_email_at || '');
+        if (!isNaN(last) && Date.now() - last < FINISH_SIGNUP_EMAIL_MIN_GAP_MS) {
+            return res.status(429).json({ error: 'Un e-mail de relance est déjà parti le ' + new Date(last).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }) + '. Réessayez dans 24 h.' });
+        }
+        var siretPending = !!(v.siret_pending && !v.legal_profile);
+        var out = await emailService.sendPartnerFinishSignupEmail(p, { contractSigned: !!p.contract_signed, siretPending: siretPending });
+        if (!out || out.success === false) return res.status(502).json({ error: 'Envoi impossible : ' + ((out && (out.error || out.reason)) || 'service e-mail indisponible') });
+        var nowIso = new Date().toISOString();
+        var all = loadPartners();
+        var cur = all.find(function(x) { return x.id === p.id; });
+        if (cur) {
+            var r = cur.verif_reminders || {};
+            r.emails = (r.emails || 0) + 1;
+            r.manual_emails = (r.manual_emails || 0) + 1;
+            r.last_email_at = nowIso;
+            cur.verif_reminders = r;
+            savePartners(all);
+        }
+        console.log('[VERIF] E-mail « Finalisez votre inscription » envoyé à la main à ' + p.id + ' par ' + ((req.admin && req.admin.email) || 'admin'));
+        res.json({ success: true, sent_at: nowIso, contract_signed: !!p.contract_signed, siret_pending: siretPending });
+    } catch (e) {
+        console.error('[VERIF] e-mail relance manuel:', e);
         res.status(500).json({ error: 'Erreur serveur' });
     }
 });

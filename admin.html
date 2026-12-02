@@ -5260,6 +5260,37 @@
             return '<div style="margin-bottom:8px;"><div style="color:#999;font-size:11px;font-weight:700;text-transform:uppercase;">' + label + '</div><div style="color:#f0f0f0;font-weight:700;font-size:13px;">' + value + '</div></div>';
         }
 
+        // Relance manuelle « Finalisez votre inscription sur GENESIS » (2026-12-02) : inscription non
+        // terminée seulement (compte en attente, aucun dossier envoyé). Au plus un e-mail par 24 h.
+        function _finishSignupEmailBlock(sid, d, v) {
+            if (d.account_status !== 'pending' || (v.status || 'none') !== 'none') return '';
+            var last = d.reminders && d.reminders.last_email_at ? new Date(d.reminders.last_email_at) : null;
+            var recent = last && (Date.now() - last.getTime() < 24 * 3600000);
+            return '<div style="margin-top:10px;padding-top:10px;border-top:1px solid #2a2a2a;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">'
+                + '<button type="button" id="fse-btn-' + sid + '" onclick="sendFinishSignupEmailNow(\'' + sid + '\')"' + (recent ? ' disabled' : '')
+                + ' style="background:' + (recent ? '#333' : '#FFD700') + ';color:' + (recent ? '#888' : '#0a0a0a') + ';border:none;border-radius:6px;padding:8px 14px;font-weight:900;font-size:12px;cursor:' + (recent ? 'default' : 'pointer') + ';">'
+                + '<i class="fas fa-envelope" style="margin-right:6px;"></i>Envoyer l’e-mail de relance maintenant</button>'
+                + '<span id="fse-msg-' + sid + '" style="font-size:11.5px;color:#999;">' + (last ? 'Dernier e-mail « Finalisez votre inscription » le ' + last.toLocaleString('fr-FR') + (recent ? ' — prochain envoi possible 24 h après.' : '.') : 'Aucun e-mail de relance envoyé pour l’instant.') + '</span>'
+                + '</div>';
+        }
+        async function sendFinishSignupEmailNow(partnerId) {
+            var btn = document.getElementById('fse-btn-' + partnerId), msg = document.getElementById('fse-msg-' + partnerId);
+            if (!confirm('Envoyer maintenant l’e-mail « Finalisez votre inscription sur GENESIS » à ce prestataire ?')) return;
+            if (btn) { btn.disabled = true; btn.textContent = 'Envoi…'; }
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/' + encodeURIComponent(partnerId) + '/verification/finish-signup-email', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (localStorage.getItem('fa_genesis_admin_token') || '') }, body: '{}'
+                });
+                var d = await r.json();
+                if (!r.ok || !d.success) throw new Error(d.error || ('Erreur ' + r.status));
+                if (msg) { msg.style.color = '#51cf66'; msg.textContent = 'E-mail envoyé.'; }
+                setTimeout(function() { loadPartnerVerification(partnerId); }, 900);
+            } catch (e) {
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-envelope" style="margin-right:6px;"></i>Envoyer l’e-mail de relance maintenant'; }
+                if (msg) { msg.style.color = '#ff6b6b'; msg.textContent = e.message; }
+            }
+        }
+
         function renderPartnerVerification(partnerId, d) {
             var v = d.verification || {};
             var sid = String(partnerId).replace(/'/g, '');
@@ -5274,6 +5305,7 @@
                 (v.grandfathered ? '<div style="color:#cbd5e1;font-size:12px;">Prestataire historique (approuvé avant la vérification) : vérification facultative, jamais masqué.</div>' : '') +
                 (v.deadline ? '<div style="color:' + (v.hidden ? '#ff6b6b' : '#fbbf24') + ';font-size:12px;">Date limite : ' + new Date(v.deadline).toLocaleDateString('fr-FR') + (v.hidden ? ' — dépassée, profil masqué des clients' : '') + '</div>' : '') +
                 '<div style="color:' + (d.contract_signed ? '#51cf66' : '#ff6b6b') + ';font-size:12px;font-weight:700;margin-top:4px;">' + (d.contract_signed ? 'Contrat de partenariat signé' : 'Contrat de partenariat NON signé') + '</div>' +
+                _finishSignupEmailBlock(sid, d, v) +
                 '</div>';
 
             if (v.siret_pending) return h + '<p style="color:#fbbf24;font-size:12px;">Inscrit sans SIRET (en cours d’obtention' + (v.siret_pending_at ? ', depuis le ' + new Date(v.siret_pending_at).toLocaleDateString('fr-FR') : '') + ') : son profil reste invisible des clients jusqu’à l’ajout du SIRET et la validation du dossier. Rappels automatiques à J+3, J+7, J+14 et J+21.</p>';
