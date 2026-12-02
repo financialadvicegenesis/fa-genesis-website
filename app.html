@@ -2777,15 +2777,15 @@ a.sh-a{display:flex!important;align-items:center;justify-content:center;gap:8px;
      même piège de timing inter-<script> déjà rencontré par le passé sur ce fichier
      (voir mobile-bridge.js et son historique de ReferenceError cross-script-tag). -->
 <script src="app-i18n.js?v=20261018c"></script>
-<script src="app-i18n-en.js?v=20261201a"></script>
-<script src="app-i18n-es.js?v=20261201a"></script>
-<script src="app-i18n-hi.js?v=20261201a"></script>
-<script src="app-i18n-pt.js?v=20261201a"></script>
-<script src="app-i18n-ja.js?v=20261201a"></script>
-<script src="app-i18n-zh.js?v=20261201a"></script>
-<script src="app-i18n-ar.js?v=20261201a"></script>
-<script src="app-i18n-it.js?v=20261201a"></script>
-<script src="app-i18n-de.js?v=20261201a"></script>
+<script src="app-i18n-en.js?v=20261202a"></script>
+<script src="app-i18n-es.js?v=20261202a"></script>
+<script src="app-i18n-hi.js?v=20261202a"></script>
+<script src="app-i18n-pt.js?v=20261202a"></script>
+<script src="app-i18n-ja.js?v=20261202a"></script>
+<script src="app-i18n-zh.js?v=20261202a"></script>
+<script src="app-i18n-ar.js?v=20261202a"></script>
+<script src="app-i18n-it.js?v=20261202a"></script>
+<script src="app-i18n-de.js?v=20261202a"></script>
 <!-- Détecteur de liens externes / coordonnées : MÊME fichier que le serveur (server/link-guard.js),
      pour que l'app refuse exactement ce que le serveur refuse. Facultatif côté app : s'il ne
      charge pas, le serveur bloque quand même (voir les gardes `window.LinkGuard`). -->
@@ -17229,7 +17229,7 @@ function _pvDocInfo(kind, v){
     if(v && v.legal_profile === 'foreign') return { label: 'Document d’immatriculation', icon: 'fa-file-lines', hint: 'Document officiel d’immatriculation de votre pays (ICE, RCCM, NIF…).' };
     return { label: 'Preuve d’immatriculation', icon: 'fa-file-lines', hint: 'Au choix : avis de situation SIRENE (gratuit et immédiat, recommandé), extrait RNE ou attestation URSSAF.' };
   }
-  return { label: 'Preuve d’activité', icon: 'fa-briefcase', hint: 'Anciens travaux, page professionnelle (Instagram, Behance, site…) ou références clients : envoyez une capture ou un document, ou décrivez-les ci-dessous.' };
+  return { label: 'Preuve d’activité', icon: 'fa-briefcase', hint: 'Anciens travaux, page professionnelle (Instagram, Behance, site…) ou références clients : envoyez une capture ou un document, ou décrivez-les ci-dessous avec au moins un lien.' };
 }
 
 function _pvStatusCard(v){
@@ -17353,15 +17353,19 @@ function _pvDocRow(kind, v, locked){
   h += '<div class="pv-doc-actions">'+btn+'<span class="pv-doc-progress" id="pv-prog-'+kind+'"></span></div>';
   if(kind === 'activity'){
     if(locked){ if(v.activity_proof) h += '<div class="pv-doc-hint" style="margin-top:8px;color:#ccc;" data-i18n-skip>'+_escHtml(v.activity_proof)+'</div>'; }
-    else h += '<textarea id="pv-activity-proof" class="ptnr-input" rows="3" maxlength="1000" placeholder="Ou décrivez votre activité : liens vers vos travaux, page professionnelle, références clients…" oninput="_pvActivityDraft=this.value;_pvRefreshSubmitState()" style="margin:10px 0 0;resize:vertical;"></textarea>';
+    else h += '<textarea id="pv-activity-proof" class="ptnr-input" rows="3" maxlength="1000" placeholder="Ou décrivez votre activité avec au moins un lien : vos travaux, votre page professionnelle, vos références clients…" oninput="_pvActivityDraft=this.value;_pvRefreshSubmitState()" style="margin:10px 0 0;resize:vertical;"></textarea>';
   }
   return h + '</div>';
 }
+// Même règle que PartnerVerif.activityTextOk (serveur) : un texte seul doit contenir au moins un lien.
+var _PV_LINK_RE = /(https?:\/\/|www\.)[^\s]{3,}|(^|[\s(\[,;:])[a-z0-9][a-z0-9-]{1,62}(\.[a-z0-9-]{1,63})*\.[a-z]{2,24}(\/[^\s]*)?(?=$|[\s),.;:!?\]])/i;
+function _pvActivityText(v){ return String(_pvActivityDraft != null ? _pvActivityDraft : (v.activity_proof || '')).trim(); }
+function _pvActivityTextOk(t){ return t.length >= 10 && _PV_LINK_RE.test(t); }
 function _pvMissing(v){
   var docs = v.docs || {};
   return (v.required || []).filter(function(k){
     var has = !!(docs[k] && !docs[k].deleted);
-    if(k === 'activity') return !has && String(_pvActivityDraft != null ? _pvActivityDraft : (v.activity_proof || '')).trim().length < 10;
+    if(k === 'activity') return !has && !_pvActivityTextOk(_pvActivityText(v));
     return !has;
   });
 }
@@ -17574,6 +17578,10 @@ function _ptnrVerifSubmit(){
   var v = _ptnrVerif; if(!v) return;
   var err = document.getElementById('pv-submit-err'), btn = document.getElementById('pv-submit-btn');
   var miss = _pvMissing(v);
+  if(miss.length === 1 && miss[0] === 'activity' && _pvActivityText(v)){
+    if(err){ err.textContent = 'Ajoutez au moins un lien vers vos travaux ou votre page professionnelle, ou envoyez une capture ou un document.'; err.className = 'ptnr-login-err on'; }
+    return;
+  }
   if(miss.length){
     if(err){ err.innerHTML = '<span>Il manque :</span> ' + miss.map(function(k){ return '<span>' + _pvDocInfo(k, v).label + '</span>'; }).join(', '); err.className = 'ptnr-login-err on'; }
     return;

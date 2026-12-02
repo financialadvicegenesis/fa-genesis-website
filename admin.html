@@ -5362,7 +5362,7 @@
                     '<div style="margin-top:14px;color:#ccc;font-size:12px;font-weight:700;">Ou demander une correction :</div>' +
                     '<textarea id="pvRejectReason" rows="2" placeholder="Ce que le prestataire doit corriger (envoyé tel quel)" style="width:100%;background:#111;color:#f0f0f0;border:1px solid #444;padding:8px;font-size:13px;margin:6px 0;"></textarea>' +
                     '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px;">' + (v.required || []).map(function(k) {
-                        return '<label style="color:#ccc;font-size:12px;display:flex;gap:5px;align-items:center;"><input type="checkbox" class="pv-redo" value="' + k + '"> Refaire : ' + VERIF_DOC_LABELS_ADMIN[k] + '</label>';
+                        return '<label style="color:#ccc;font-size:12px;display:flex;gap:5px;align-items:center;"><input type="checkbox" class="pv-redo" value="' + k + '"> Refaire : ' + VERIF_DOC_LABELS_ADMIN[k] + (k === 'activity' ? ' (fichier et texte)' : '') + '</label>';
                     }).join('') + '</div>' +
                     '<button onclick="rejectPartnerVerification(\'' + sid + '\')" style="background:#ff6b6b;color:#0a0a0a;border:none;padding:9px 16px;font-size:12px;font-weight:900;cursor:pointer;"><i class="fas fa-rotate-left mr-1"></i>DEMANDER UNE CORRECTION</button>' +
                     '</div>';

@@ -85,6 +85,18 @@ function requiredFor(v, p) {
 // du visage) : la preuve n'apporte rien de plus. Toujours exigée si le nom n'est pas publié
 // (« non diffusible »), ne correspond pas, ou pour une société (le nom de l'entreprise ne prouve
 // pas que la personne en est le représentant : Kbis exigé).
+// Preuve d'activité écrite (2026-12-02, décision FA GENESIS) : un texte n'est accepté que s'il contient
+// au moins UN lien vérifiable (site, page professionnelle, portfolio…). Avant, 10 caractères suffisaient
+// (« Import and export » passait). Même règle dans l'app (_pvActivityTextOk).
+var PROOF_LINK_RE = /(https?:\/\/|www\.)[^\s]{3,}|(^|[\s(\[,;:])[a-z0-9][a-z0-9-]{1,62}(\.[a-z0-9-]{1,63})*\.[a-z]{2,24}(\/[^\s]*)?(?=$|[\s),.;:!?\]])/i;
+function hasProofLink(text) {
+    return PROOF_LINK_RE.test(String(text || ''));
+}
+function activityTextOk(text) {
+    var t = String(text || '').trim();
+    return t.length >= 10 && hasProofLink(t);
+}
+
 function registrationWaived(v, p) {
     v = v || {};
     if (v.legal_profile !== 'micro' || !v.siret) return false;
@@ -291,6 +303,8 @@ module.exports = {
     maxBytesFor: maxBytesFor,
     requiredFor: requiredFor,
     registrationWaived: registrationWaived,
+    hasProofLink: hasProofLink,
+    activityTextOk: activityTextOk,
     nameStrongMatch: nameStrongMatch,
     DEADLINE_DAYS: DEADLINE_DAYS,
     usesSiret: usesSiret,
