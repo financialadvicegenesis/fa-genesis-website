@@ -17880,12 +17880,29 @@ app.post('/api/partner/verification/submit', authenticatePartner, function(req, 
 });
 
 // ── Admin : examen des dossiers ──────────────────────────────────────────────
-app.get('/api/admin/partners/:partnerId/verification', function(req, res) {
+app.get('/api/admin/partners/:partnerId/verification', async function(req, res) {
     try {
         var partners = loadPartners();
         var p = partners.find(function(x) { return x.id === req.params.partnerId; });
         if (!p) return res.status(404).json({ error: 'Prestataire introuvable' });
         var v = p.verification || {};
+        // SIRET « Vérification indisponible » (annuaire officiel muet à l'inscription : délai, quota) :
+        // il n'était revérifié que si le prestataire réenregistrait son statut — jamais s'il abandonne.
+        // Nouvelle tentative à l'ouverture du dossier par l'admin (au plus une fois toutes les 2 min).
+        var sc = v.siret_check;
+        if (v.siret && (!sc || sc.status === 'unavailable') && (!sc || !sc.checked_at || Date.now() - new Date(sc.checked_at).getTime() > 120000)) {
+            try {
+                var fresh = await PartnerVerif.checkSiret(v.siret);
+                var all = loadPartners();   // relecture : pas d'écrasement d'une modification faite pendant l'appel
+                var cur = all.find(function(x) { return x.id === p.id; });
+                if (cur && cur.verification && cur.verification.siret === v.siret) {
+                    cur.verification.siret_check = fresh;
+                    savePartners(all);
+                    p = cur; v = cur.verification; partners = all;
+                    console.log('[VERIF] SIRET revérifié à l’ouverture du dossier ' + p.id + ' : ' + fresh.status);
+                }
+            } catch (e) { /* on garde l'ancien résultat */ }
+        }
         var dup = v.siret ? partners.filter(function(o) {
             return o.id !== p.id && ((o.verification && o.verification.siret === v.siret) || o.siret === v.siret);
         }).map(function(o) { return { id: o.id, name: ((o.prenom || '') + ' ' + (o.nom || '')).trim(), email: o.email }; }) : [];
