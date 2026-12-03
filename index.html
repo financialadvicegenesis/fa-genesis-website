@@ -369,9 +369,9 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 .footer-links a{font-size:13px;color:var(--t2);transition:color .2s;font-weight:400;}
 .footer-links a:hover{color:var(--white);}
 .footer-bottom{border-top:1px solid rgba(255,255,255,.05);padding-top:28px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;}
-.footer-copy{font-size:12px;color:var(--t3);}
+.footer-copy{font-size:12px;color:#8c8c8c;}
 .footer-legal{display:flex;gap:20px;}
-.footer-legal a{font-size:12px;color:var(--t3);transition:color .2s;}
+.footer-legal a{font-size:12px;color:#8c8c8c;transition:color .2s;}
 .footer-legal a:hover{color:var(--t2);}
 
 /* ── RESPONSIVE ──────────────────────────────────────────── */
@@ -484,10 +484,15 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 @keyframes glassBob{0%,100%{transform:translateY(0) rotate(-4deg);}50%{transform:translateY(-10px) rotate(3deg);}}
 @media(max-width:768px){.glass-float{width:66px;height:66px;}.glass-tr{right:calc(50% - 158px);}.glass-tl{left:calc(50% - 158px);}.espace-phone-wrap .glass-float{right:calc(50% - 150px);}}
 .dl-bg{position:absolute;inset:-3% 0;pointer-events:none;opacity:.55;
-  background:url('assets/images/immersif/decor-nuit-1920.webp') center 78%/cover no-repeat;
+  background:url('assets/images/immersif/decor-ville-1920.webp?v=20261203b') center 82%/cover no-repeat;
+  background-image:-webkit-image-set(url('assets/images/immersif/decor-ville-1920.webp?v=20261203b') 1x,url('assets/images/immersif/decor-ville-3840.webp?v=20261203b') 2x);
+  background-image:image-set(url('assets/images/immersif/decor-ville-1920.webp?v=20261203b') 1x,url('assets/images/immersif/decor-ville-3840.webp?v=20261203b') 2x);
   -webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 28%,#000 78%,transparent 100%);
   mask-image:linear-gradient(to bottom,transparent 0%,#000 28%,#000 78%,transparent 100%);}
-@media(max-width:768px){.dl-bg{background-image:url('assets/images/immersif/decor-nuit-960.webp');background-position:center bottom;}}
+@media(min-width:1921px){.dl-bg{background-image:url('assets/images/immersif/decor-ville-3840.webp?v=20261203b');}}
+@media(max-width:768px){.dl-bg{background-position:center bottom;background-image:url('assets/images/immersif/decor-ville-960.webp?v=20261203b');
+  background-image:-webkit-image-set(url('assets/images/immersif/decor-ville-960.webp?v=20261203b') 1x,url('assets/images/immersif/decor-ville-1920.webp?v=20261203b') 2x);
+  background-image:image-set(url('assets/images/immersif/decor-ville-960.webp?v=20261203b') 1x,url('assets/images/immersif/decor-ville-1920.webp?v=20261203b') 2x);}}
 #telecharger .dl-inner{text-shadow:0 2px 14px rgba(0,0,0,.85);}          /* texte lisible sur les lumières du décor */
 #telecharger .dl-pwa{color:var(--t2);}
 #telecharger .dl-btn{background:rgba(17,17,17,.88);}
@@ -517,7 +522,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
    téléchargés à chaque visite. Changer de langue recharge la page (AppI18n.setAppLanguage). */
 (function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261203b"><\/script>');})();</script>
 <script>if (typeof AppI18n !== 'undefined') AppI18n.initAppLanguage();</script>
-<script src="site-lang-picker.js?v=20261014" defer></script>
+<script src="site-lang-picker.js?v=20261203a" defer></script>
 </head>
 <body>
 
@@ -525,7 +530,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 <nav id="navbar">
   <div class="wrap nav-inner">
     <a href="/" class="nav-logo">
-      <img src="assets/images/logo-genesis.png?v=2" alt="FA GENESIS" class="nav-logo-img">
+      <img src="assets/images/logo-genesis.png?v=2" alt="" class="nav-logo-img">
       FA GENESIS
     </a>
     <div class="nav-links">
@@ -539,14 +544,14 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
       <button class="btn-ghost" onclick="openLogin('client')">Se connecter</button>
       <a href="inscription.html" class="btn-primary" style="display:inline-flex;align-items:center;gap:6px;" onclick="openInscriptionOverlay();return false;">Inscription</a>
     </div>
-    <button class="nav-hamburger" onclick="document.getElementById('mobile-menu').classList.add('open')">
+    <button class="nav-hamburger" aria-label="Menu" onclick="document.getElementById('mobile-menu').classList.add('open')">
       <i class="fa-solid fa-bars"></i>
     </button>
   </div>
 </nav>
 
 <div class="nav-mobile" id="mobile-menu">
-  <button class="nav-mobile-close" onclick="document.getElementById('mobile-menu').classList.remove('open')">
+  <button class="nav-mobile-close" aria-label="Fermer" onclick="document.getElementById('mobile-menu').classList.remove('open')">
     <i class="fa-solid fa-xmark"></i>
   </button>
   <a href="#espaces" onclick="document.getElementById('mobile-menu').classList.remove('open')">Espaces</a>
@@ -596,8 +601,8 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
          (images de l'animation dessinées dans le canvas, chargées après l'affichage de la page). -->
     <div class="hero-jeremie zoom-hero" id="heroJeremie">
       <div class="hero-jer-halo" aria-hidden="true"></div>
-      <img class="hero-jer-img" src="assets/images/immersif/jeremie-3d-720.webp" srcset="assets/images/immersif/jeremie-3d-480.webp 480w, assets/images/immersif/jeremie-3d-720.webp 720w" sizes="(max-width:1024px) 78vw, 480px" width="720" height="960" alt="Jérémie, l’assistant IA de GENESIS" decoding="async">
-      <canvas class="hero-jer-canvas" width="540" height="720" aria-hidden="true"></canvas>
+      <img class="hero-jer-img" src="assets/images/immersif/jeremie-3d-1080.webp?v=20261203b" srcset="assets/images/immersif/jeremie-3d-720.webp?v=20261203b 720w, assets/images/immersif/jeremie-3d-1080.webp?v=20261203b 1080w, assets/images/immersif/jeremie-3d-1440.webp?v=20261203b 1440w, assets/images/immersif/jeremie-3d-2160.webp?v=20261203b 2160w, assets/images/immersif/jeremie-3d-3072.webp?v=20261203b 3072w" sizes="(max-width:1024px) 78vw, 480px" width="3072" height="4096" alt="Jérémie, l’assistant IA de GENESIS" decoding="async">
+      <canvas class="hero-jer-canvas" width="900" height="1200" aria-hidden="true"></canvas>
     </div>
     </div>
   </div>
@@ -1030,9 +1035,9 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
         <div class="footer-brand-name"><img src="assets/images/logo-genesis.png?v=2" alt="FA GENESIS" class="footer-brand-img">FA GENESIS</div>
         <p class="footer-brand-desc">La plateforme qui connecte clients et prestataires de services en France et à l'international.</p>
         <div class="footer-social">
-          <a href="https://www.linkedin.com/in/financial-advice-genesis-772b653aa/" target="_blank" rel="noopener"><i class="fa-brands fa-linkedin-in"></i></a>
-          <a href="https://www.instagram.com/fagenesis_/?hl=en" target="_blank" rel="noopener"><i class="fa-brands fa-instagram"></i></a>
-          <a href="https://www.tiktok.com/@financial.advice.genesis" target="_blank" rel="noopener"><i class="fa-brands fa-tiktok"></i></a>
+          <a href="https://www.linkedin.com/in/financial-advice-genesis-772b653aa/" target="_blank" rel="noopener" aria-label="LinkedIn"><i class="fa-brands fa-linkedin-in" aria-hidden="true"></i></a>
+          <a href="https://www.instagram.com/fagenesis_/?hl=en" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa-brands fa-instagram" aria-hidden="true"></i></a>
+          <a href="https://www.tiktok.com/@financial.advice.genesis" target="_blank" rel="noopener" aria-label="TikTok"><i class="fa-brands fa-tiktok" aria-hidden="true"></i></a>
         </div>
       </div>
       <div>
@@ -1216,7 +1221,7 @@ document.querySelectorAll('.reveal').forEach(function(el){ _observer.observe(el)
           var im = new Image(); im.decoding = 'async';
           im.onload = function(){ if(failed) return; frames[i] = im; ok++; if(ok === N){ draw(0); box.classList.add('anim'); target = .5; kick(); setTimeout(function(){ target = 0; kick(); }, 1100); } };
           im.onerror = function(){ failed = true; };
-          im.src = 'assets/images/immersif/jeremie-frames/j' + (i < 10 ? '0' : '') + i + '.webp';
+          im.src = 'assets/images/immersif/jeremie-frames/j' + (i < 10 ? '0' : '') + i + '.webp?v=20261203b';
         })(i);
       }
     };

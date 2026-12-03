@@ -36,6 +36,21 @@
     return LANGS[0];
   }
 
+  // Windows (et quelques Android) n'affichent pas les drapeaux emoji : 🇫🇷 devient « FR », d'où « FR FR »
+  // dans le bouton. Test : un drapeau rendu en couleur dans un petit canvas ; sinon, drapeaux masqués.
+  function flagsSupported() {
+    try {
+      var c = document.createElement('canvas'); c.width = c.height = 24;
+      var x = c.getContext('2d'); if (!x) return true;
+      x.textBaseline = 'top'; x.font = '20px sans-serif'; x.fillText('\uD83C\uDDEB\uD83C\uDDF7', 0, 0);
+      var d = x.getImageData(0, 0, 24, 24).data;
+      for (var i = 0; i < d.length; i += 4) {
+        if (d[i + 3] > 0 && (Math.abs(d[i] - d[i + 1]) > 30 || Math.abs(d[i + 1] - d[i + 2]) > 30)) return true;
+      }
+      return false;
+    } catch (e) { return true; }
+  }
+
   function buildPicker() {
     // Evite un doublon si le script est inclus deux fois par erreur sur une page.
     if (document.getElementById('fg-site-lang-picker')) return;
@@ -47,6 +62,7 @@
       }
     } catch (e) {}
     var currentInfo = langByCode(currentLang);
+    var showFlags = flagsSupported();
 
     var style = document.createElement('style');
     style.textContent = [
@@ -67,8 +83,11 @@
     var btn = document.createElement('button');
     btn.id = 'fg-slp-btn';
     btn.type = 'button';
-    btn.setAttribute('aria-label', 'Changer de langue');
-    btn.innerHTML = '<span id="fg-slp-flag">' + currentInfo.flag + '</span><span id="fg-slp-code">' + currentInfo.code.toUpperCase() + '</span>';
+    btn.title = 'Changer de langue';
+    // Nom accessible = texte visible (« FR ») + action : plus de décalage entre ce qui est lu et affiché.
+    btn.innerHTML = (showFlags ? '<span id="fg-slp-flag" aria-hidden="true">' + currentInfo.flag + '</span>' : '')
+      + '<span id="fg-slp-code">' + currentInfo.code.toUpperCase() + '</span>'
+      + '<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;">Changer de langue</span>';
 
     var dropdown = document.createElement('div');
     dropdown.id = 'fg-slp-dropdown';
@@ -76,7 +95,7 @@
       var opt = document.createElement('div');
       opt.className = 'fg-slp-option' + (LANGS[i].code === currentLang ? ' active' : '');
       opt.setAttribute('data-lang', LANGS[i].code);
-      opt.innerHTML = LANGS[i].flag + ' <span style="margin-left:4px;">' + LANGS[i].label + '</span>';
+      opt.innerHTML = (showFlags ? LANGS[i].flag + ' ' : '') + '<span style="margin-left:4px;">' + LANGS[i].label + '</span>';
       opt.addEventListener('click', function () {
         var lang = this.getAttribute('data-lang');
         try {
