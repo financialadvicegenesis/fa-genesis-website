@@ -145,12 +145,6 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 .footer-bottom{border-top:1px solid var(--gold-border);padding-top:28px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;}
 .footer-copy{font-size:12px;color:var(--t3);}
 
-/* ── Inscription Overlay ── */
-#insc-overlay{position:fixed;inset:0;z-index:9998;background:#050505;visibility:hidden;opacity:0;transition:opacity .32s,visibility .32s;}
-#insc-overlay.open{visibility:visible;opacity:1;}
-#insc-ov-close{position:fixed;top:18px;right:24px;z-index:9999;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:var(--white);border-radius:50%;width:36px;height:36px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;transition:background .2s,border-color .2s,color .2s;}
-#insc-ov-close:hover{background:rgba(255,215,0,.15);border-color:rgba(255,215,0,.35);color:var(--gold);}
-#insc-frame{width:100%;height:100%;border:none;display:block;}
 
 @media(max-width:768px){
   .nav-links,.nav-ctas{display:none;}
@@ -383,10 +377,6 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 </footer>
 
 <!-- INSCRIPTION OVERLAY -->
-<div id="insc-overlay">
-  <button id="insc-ov-close" onclick="closeInscriptionOverlay()" aria-label="Fermer"><i class="fa-solid fa-xmark"></i></button>
-  <iframe id="insc-frame" src="" title="Inscription FA GENESIS"></iframe>
-</div>
 
 <script src="config.js"></script>
 <script>
@@ -397,22 +387,7 @@ window.addEventListener('scroll', function(){
   document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 40);
 },{passive:true});
 
-/* ── Inscription Overlay ── */
-function openInscriptionOverlay(){
-  var ov = document.getElementById('insc-overlay');
-  if(!ov) return;
-  var fr = document.getElementById('insc-frame');
-  if(fr && !fr.src) fr.src = 'inscription.html';
-  document.body.style.overflow = 'hidden';
-  ov.classList.add('open');
-}
-function closeInscriptionOverlay(){
-  var ov = document.getElementById('insc-overlay');
-  if(!ov) return;
-  ov.classList.remove('open');
-  document.body.style.overflow = '';
-}
-document.addEventListener('keydown', function(e){ if(e.key==='Escape') closeInscriptionOverlay(); });
+document.addEventListener('keydown', function(e){ if(e.key==='Escape' && window.closeInscriptionOverlay) closeInscriptionOverlay(); });
 
 /* ── Conditional devis type ── */
 var objetSelect = document.getElementById('contactObjet');
@@ -527,5 +502,6 @@ document.getElementById('contactForm').addEventListener('submit', async function
     if('requestIdleCallback' in window){requestIdleCallback(loadChatbot,{timeout:4000});}else{setTimeout(loadChatbot,3000);}
     window.addEventListener('scroll',loadChatbot,{once:true,passive:true});window.addEventListener('touchstart',loadChatbot,{once:true,passive:true});
 </script>
+<script src="signup-chooser.js?v=20261203a" defer></script>
 </body>
 </html>
