@@ -447,6 +447,24 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 @media (prefers-reduced-motion:reduce){
   .js .reveal{opacity:1;transform:none;transition:none;}   /* contenu visible directement */
 }
+
+/* ── MICRO-INTERACTIONS 3D (2026-12-03) ─────────────────────
+   Sol en perspective du hero (.hero-floor), parallaxe à la souris (--hmx/--hmy posées sur #hero),
+   inclinaison 3D + reflet des éléments .tilt-3d. Souris uniquement (pointer:fine), jamais au toucher,
+   rien avec « réduire les animations ». Désactiver : retirer .hero-floor du HTML, ou la classe tilt-3d.
+   Propriétés individuelles translate / rotate : elles s'ajoutent aux transform existants (zoom, .reveal). */
+.hero-floor{position:absolute;left:-30%;right:-30%;bottom:-6%;height:56%;pointer-events:none;
+  background-image:linear-gradient(rgba(255,215,0,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,215,0,.12) 1px,transparent 1px);
+  background-size:72px 72px;transform-origin:50% 100%;transform:perspective(620px) rotateX(66deg);
+  -webkit-mask-image:linear-gradient(to top,#000 8%,transparent 88%);mask-image:linear-gradient(to top,#000 8%,transparent 88%);
+  translate:calc(var(--hmx,0) * -26px) 0;rotate:z calc(var(--hmx,0) * -2.2deg);}
+@media(max-width:768px){.hero-floor{height:42%;opacity:.7;}}
+.hero-phones{translate:calc(var(--hmx,0) * 14px) calc(var(--hmy,0) * 10px);}
+.hero-glow{translate:calc(var(--hmx,0) * -34px) calc(var(--hmy,0) * -22px);}
+.espaces-grid,.feat-showcase-row{perspective:1400px;}
+.tilt-3d{position:relative;}
+.tilt-glare{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;opacity:var(--go,0);
+  background:radial-gradient(420px circle at var(--gx,50%) var(--gy,50%),rgba(255,215,0,.13),rgba(255,255,255,.04) 35%,transparent 62%);}
 </style>
 <script src="app-i18n.js?v=20261018c"></script>
 <script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient
@@ -497,6 +515,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 <!-- ── HERO ───────────────────────────────────────────────── -->
 <section id="hero">
   <div class="hero-grid"></div>
+  <div class="hero-floor" aria-hidden="true"></div>
   <div class="hero-glow"></div>
   <div class="hero-glow-2"></div>
   <div class="hero-inner">
@@ -573,7 +592,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
     </div>
     <div class="espaces-grid">
       <!-- Client -->
-      <div class="espace-card reveal zoom-espaces">
+      <div class="espace-card reveal zoom-espaces tilt-3d">
         <div class="espace-card-top">
           <div class="espace-card-tag tag-client"><i class="fa-solid fa-user" style="font-size:10px;"></i>&nbsp;Espace Client</div>
           <h3 class="espace-card-title">Trouvez le bon expert.<br>Sans compromis.</h3>
@@ -592,7 +611,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
         </div>
       </div>
       <!-- Partner -->
-      <div class="espace-card reveal reveal-delay-2 zoom-espaces zoom-espaces-2">
+      <div class="espace-card reveal reveal-delay-2 zoom-espaces zoom-espaces-2 tilt-3d">
         <div class="espace-card-top">
           <div class="espace-card-tag tag-partner"><i class="fa-solid fa-briefcase" style="font-size:10px;"></i>&nbsp;Espace Prestataire</div>
           <h3 class="espace-card-title">Développez votre<br>activité. Sans friction.</h3>
@@ -675,7 +694,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 
       <!-- ── 1. Accueil client ─────────────────────────────── -->
       <div class="feat-showcase-row reveal">
-        <div class="feat-showcase-img zoom-feat">
+        <div class="feat-showcase-img zoom-feat tilt-3d tilt-noglare">
           <img class="app-shot" src="assets/images/app-screens/accueil-client.webp?v=20261201" width="640" height="1373" alt="Accueil de l’application GENESIS côté client : niveau GENESIS, raccourcis et prestataires à la une" loading="lazy" decoding="async">
         </div>
         <div class="feat-showcase-text">
@@ -692,7 +711,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 
       <!-- ── 2. Explorer ───────────────────────────────────── -->
       <div class="feat-showcase-row feat-showcase-row-rev reveal">
-        <div class="feat-showcase-img zoom-feat">
+        <div class="feat-showcase-img zoom-feat tilt-3d tilt-noglare">
           <img class="app-shot" src="assets/images/app-screens/explorer.webp?v=20261201" width="640" height="1373" alt="Explorer de l’application GENESIS : carte des prestataires autour de Montpellier" loading="lazy" decoding="async">
         </div>
         <div class="feat-showcase-text">
@@ -709,7 +728,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 
       <!-- ── 3. Jérémie IA ─────────────────────────────────── -->
       <div class="feat-showcase-row reveal">
-        <div class="feat-showcase-img zoom-feat">
+        <div class="feat-showcase-img zoom-feat tilt-3d tilt-noglare">
           <img class="app-shot" src="assets/images/app-screens/jeremie.webp?v=20261201" width="640" height="1373" alt="Jérémie IA, le conseiller GENESIS, propose des photographes dans la conversation" loading="lazy" decoding="async">
         </div>
         <div class="feat-showcase-text">
@@ -1117,6 +1136,55 @@ document.querySelectorAll('.reveal').forEach(function(el){ _observer.observe(el)
     window.addEventListener('resize', req, { passive: true });
     update();
   }catch(e){ document.documentElement.classList.remove('zfx-fallback'); }
+})();
+
+/* ── Micro-interactions 3D : souris uniquement, jamais au toucher ni avec « réduire les animations ».
+   Valeurs lissées par requestAnimationFrame (pas de transition CSS : elle écraserait celles de .reveal). ── */
+(function(){
+  try{
+    if(!window.matchMedia || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // Hero : parallaxe et sol en perspective
+    var hero = document.getElementById('hero');
+    if(hero){
+      var hx = 0, hy = 0, tx = 0, ty = 0, hRun = false;
+      var hStep = function(){
+        hx += (tx - hx) * .08; hy += (ty - hy) * .08;
+        hero.style.setProperty('--hmx', hx.toFixed(4)); hero.style.setProperty('--hmy', hy.toFixed(4));
+        if(Math.abs(tx - hx) > .001 || Math.abs(ty - hy) > .001) requestAnimationFrame(hStep); else hRun = false;
+      };
+      var hKick = function(){ if(!hRun){ hRun = true; requestAnimationFrame(hStep); } };
+      hero.addEventListener('pointermove', function(e){
+        var r = hero.getBoundingClientRect();
+        tx = ((e.clientX - r.left) / r.width - .5) * 2; ty = ((e.clientY - r.top) / r.height - .5) * 2; hKick();
+      }, { passive: true });
+      hero.addEventListener('pointerleave', function(){ tx = 0; ty = 0; hKick(); }, { passive: true });
+    }
+    // Inclinaison 3D (cartes Espaces : 5°, visuels Fonctionnalités : 8°) + reflet
+    document.querySelectorAll('.tilt-3d').forEach(function(el){
+      var max = el.classList.contains('feat-showcase-img') ? 8 : 5;
+      var glare = null;
+      if(!el.classList.contains('tilt-noglare')){ glare = document.createElement('div'); glare.className = 'tilt-glare'; el.appendChild(glare); }
+      var cx = 0, cy = 0, gx = 0, gy = 0, cg = 0, tgo = 0, run = false;
+      var step = function(){
+        cx += (gx - cx) * .14; cy += (gy - cy) * .14; cg += (tgo - cg) * .14;
+        var ang = Math.min(1, Math.sqrt(cx * cx + cy * cy)) * max;
+        el.style.rotate = ang > .02 ? ((-cy).toFixed(4) + ' ' + cx.toFixed(4) + ' 0 ' + ang.toFixed(3) + 'deg') : '';
+        if(glare){ el.style.setProperty('--go', cg.toFixed(3)); }
+        if(Math.abs(gx - cx) > .002 || Math.abs(gy - cy) > .002 || Math.abs(tgo - cg) > .005) requestAnimationFrame(step);
+        else { run = false; if(!gx && !gy){ el.style.rotate = ''; el.style.willChange = ''; } }
+      };
+      var kick = function(){ if(!run){ run = true; el.style.willChange = 'rotate'; requestAnimationFrame(step); } };
+      el.addEventListener('pointermove', function(e){
+        var r = el.getBoundingClientRect();
+        var px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+        gx = Math.max(-1, Math.min(1, (px - .5) * 2)); gy = Math.max(-1, Math.min(1, (py - .5) * 2)); tgo = 1;
+        if(glare){ el.style.setProperty('--gx', (px * 100).toFixed(1) + '%'); el.style.setProperty('--gy', (py * 100).toFixed(1) + '%'); }
+        kick();
+      }, { passive: true });
+      el.addEventListener('pointerleave', function(){ gx = 0; gy = 0; tgo = 0; kick(); }, { passive: true });
+    });
+  }catch(e){}
 })();
 
 /* ── How it works tabs ── */
