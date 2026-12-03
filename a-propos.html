@@ -29,6 +29,7 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Space+Grotesk:wght@300;400;500;700&display=swap"></noscript>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
+<script>document.documentElement.classList.add('js');</script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 :root{
@@ -127,20 +128,62 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 @media(max-width:600px){.footer-grid{grid-template-columns:1fr;}}
 .footer-brand-name{font-family:var(--font-d);font-size:14px;font-weight:900;color:var(--gold);margin-bottom:12px;display:flex;align-items:center;gap:8px;}
 .footer-brand-img{height:30px;width:auto;object-fit:contain;}
-.footer-brand-desc{font-size:13px;color:var(--t3);line-height:1.6;margin-bottom:20px;}
+.footer-brand-desc{font-size:13px;color:rgba(255,255,255,.6);line-height:1.6;margin-bottom:20px;}
 .footer-social{display:flex;gap:12px;}
 .footer-social a{width:34px;height:34px;border-radius:8px;border:1px solid var(--gold-border);display:flex;align-items:center;justify-content:center;color:var(--t2);font-size:13px;transition:border-color .2s,color .2s;}
 .footer-social a:hover{border-color:var(--gold);color:var(--gold);}
-.footer-col-title{font-family:var(--font-d);font-size:10px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--t3);margin-bottom:20px;}
+.footer-col-title{font-family:var(--font-d);font-size:10px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,.6);margin-bottom:20px;}
 .footer-col a{display:block;font-size:13px;color:var(--t2);margin-bottom:12px;transition:color .2s;}
 .footer-col a:hover{color:var(--white);}
 .footer-bottom{border-top:1px solid var(--gold-border);padding-top:28px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;}
-.footer-copy{font-size:12px;color:var(--t3);}
+.footer-copy{font-size:12px;color:rgba(255,255,255,.6);}
 
 @media(max-width:768px){
   .nav-links,.nav-ctas{display:none;}
   .nav-hamburger{display:block;}
   .section{padding:64px 0;}
+}
+/* ── 3D (2026-12-03) : anneaux du logo, sol en perspective, piliers en escalier, cartes inclinables.
+   Souris uniquement pour les mouvements ; rien avec « réduire les animations ». ── */
+.ap-hero{perspective:1100px;}
+.ap-rings{position:absolute;left:50%;top:50%;width:min(860px,130vw);aspect-ratio:1;pointer-events:none;z-index:0;opacity:.75;
+  transform:translate(-50%,-50%) rotateX(calc(64deg - var(--hmy,0) * 8deg)) rotateY(calc(var(--hmx,0) * 12deg));transform-style:preserve-3d;}
+.ap-rings .ring{position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(255,215,0,.42);
+  box-shadow:0 0 28px rgba(255,215,0,.12),inset 0 0 28px rgba(255,215,0,.06);transform-style:preserve-3d;animation:apSpin 22s linear infinite;}
+.ap-rings .r2{inset:9%;border-color:rgba(255,140,0,.38);animation-duration:30s;animation-direction:reverse;}
+.ap-rings .r3{inset:20%;border-color:rgba(255,215,0,.28);animation-duration:16s;}
+.ap-rings .ring i{position:absolute;top:-5px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#FFD700;box-shadow:0 0 14px 4px rgba(255,215,0,.55);}
+@keyframes apSpin{to{transform:rotateZ(360deg);}}
+.ap-hero .hero-floor{position:absolute;left:-30%;right:-30%;bottom:-8%;height:50%;pointer-events:none;
+  background-image:linear-gradient(rgba(255,215,0,.11) 1px,transparent 1px),linear-gradient(90deg,rgba(255,215,0,.11) 1px,transparent 1px);
+  background-size:72px 72px;transform-origin:50% 100%;transform:perspective(620px) rotateX(66deg);
+  -webkit-mask-image:linear-gradient(to top,#000 8%,transparent 88%);mask-image:linear-gradient(to top,#000 8%,transparent 88%);
+  translate:calc(var(--hmx,0) * -26px) 0;}
+.pres-grid,.valeurs-grid{perspective:1400px;}
+.pilier-row{box-shadow:-14px 18px 40px rgba(0,0,0,.45);transition:transform .8s cubic-bezier(.2,.7,.2,1),opacity .8s ease;}
+.pilier-row:nth-child(2){--sx:22px;transition-delay:.12s;}
+.pilier-row:nth-child(3){--sx:44px;transition-delay:.24s;}
+.js .step3d{opacity:0;transform:perspective(900px) translateY(36px) rotateX(18deg);}
+.js .step3d.in{opacity:1;transform:perspective(900px) rotateY(-7deg) translateX(var(--sx,0));}
+@media(max-width:900px){.piliers{padding-right:18px;}.pilier-row:nth-child(2){--sx:8px;}.pilier-row:nth-child(3){--sx:16px;}
+  .js .step3d.in{transform:perspective(900px) rotateY(-3deg) translateX(var(--sx,0));}}
+.pilier-badge-t{background:linear-gradient(135deg,var(--gold),#e6c200);color:#0a0800;}
+.pilier-badge-s{background:linear-gradient(135deg,var(--orange),#ff6a00);color:#fff;}
+.pilier-badge-d{background:linear-gradient(135deg,#a0a0a0,#d0d0d0);color:#0a0800;}
+.tilt-3d{position:relative;}
+.tilt-glare{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;opacity:var(--go,0);
+  background:radial-gradient(420px circle at var(--gx,50%) var(--gy,50%),rgba(255,215,0,.13),rgba(255,255,255,.04) 35%,transparent 62%);}
+.val-glass{width:124px;height:124px;filter:drop-shadow(0 16px 24px rgba(0,0,0,.55));animation:glassBob 6s ease-in-out infinite;}
+.val-card:nth-child(2) .val-glass{animation-delay:-2s;}.val-card:nth-child(3) .val-glass{animation-delay:-4s;}
+@keyframes glassBob{0%,100%{transform:translateY(0) rotate(-4deg);}50%{transform:translateY(-10px) rotate(3deg);}}
+.cta-stores{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:22px;}
+.cta-store{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--gold-border);background:rgba(17,17,17,.9);color:var(--white);padding:9px 16px;border-radius:10px;font-size:13px;font-weight:700;transition:border-color .2s;}
+.cta-store:hover{border-color:rgba(255,215,0,.4);}
+.cta-store i{font-size:18px;}
+.cta-store small{display:block;font-size:10px;font-weight:500;color:var(--t2);}
+@media (prefers-reduced-motion:reduce){
+  .ap-rings .ring,.val-glass{animation:none;}
+  .js .step3d{opacity:1;transform:none;transition:none;}
 }
 /* ── Inscription Overlay ── */
 #insc-overlay{position:fixed;inset:0;z-index:9998;background:#050505;visibility:hidden;opacity:0;transition:opacity .32s,visibility .32s;}
@@ -162,7 +205,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 <nav id="navbar">
   <div class="wrap nav-inner">
     <a href="/" class="nav-logo">
-      <img src="assets/images/logo-genesis.png?v=2" alt="FA GENESIS" class="nav-logo-img">
+      <img src="assets/images/logo-genesis.png?v=2" alt="" class="nav-logo-img">
       FA GENESIS
     </a>
     <div class="nav-links">
@@ -176,14 +219,14 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
       <a href="index.html?login=1" class="btn-ghost">Se connecter</a>
       <a href="inscription.html" class="btn-primary" onclick="openInscriptionOverlay();return false;">Inscription</a>
     </div>
-    <button class="nav-hamburger" onclick="document.getElementById('mobile-menu').classList.add('open')">
+    <button class="nav-hamburger" aria-label="Menu" onclick="document.getElementById('mobile-menu').classList.add('open')">
       <i class="fa-solid fa-bars"></i>
     </button>
   </div>
 </nav>
 
 <div class="nav-mobile" id="mobile-menu">
-  <button class="nav-mobile-close" onclick="document.getElementById('mobile-menu').classList.remove('open')"><i class="fa-solid fa-xmark"></i></button>
+  <button class="nav-mobile-close" aria-label="Fermer" onclick="document.getElementById('mobile-menu').classList.remove('open')"><i class="fa-solid fa-xmark"></i></button>
   <a href="index.html#espaces" onclick="document.getElementById('mobile-menu').classList.remove('open')">Espaces</a>
   <a href="index.html#fonctionnalites" onclick="document.getElementById('mobile-menu').classList.remove('open')">Fonctionnalités</a>
   <a href="index.html#actualites" onclick="document.getElementById('mobile-menu').classList.remove('open')">Actualités</a>
@@ -192,12 +235,14 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 </div>
 
 <!-- HERO -->
-<section class="ap-hero">
+<section class="ap-hero" id="apHero">
+  <div class="ap-rings" aria-hidden="true"><span class="ring r1"><i></i></span><span class="ring r2"><i></i></span><span class="ring r3"><i></i></span></div>
+  <div class="hero-floor" aria-hidden="true"></div>
   <div class="wrap ap-hero-content">
     <span class="ap-hero-eyebrow">Notre histoire</span>
     <h1>L'écosystème<br><span class="grad-text">FA GENESIS</span></h1>
     <div class="ap-hero-line"></div>
-    <p class="ap-hero-sub">FA Genesis est le pôle d'incubation stratégique dédié à la transformation des idées en projets structurés, crédibles et visibles — au sein du groupe FA Industries.</p>
+    <p class="ap-hero-sub">FA GENESIS (groupe FA Industries) a créé GENESIS : la plateforme qui met en relation entreprises, particuliers et étudiants avec des prestataires de services (photo, vidéo, web, conseil, événementiel…). Paiement sécurisé par GENESIS SAFE™, Jérémie IA pour trouver le bon expert, et un espace dédié à chaque prestataire pour développer son activité.</p>
   </div>
 </section>
 
@@ -209,17 +254,18 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
       <h2 style="font-family:var(--font-d);font-size:clamp(28px,3.5vw,48px);font-weight:900;line-height:1.1;margin-top:12px;">Mot du <span class="grad-text">Président</span></h2>
     </div>
     <div class="pres-grid">
-      <div class="pres-img-wrap">
+      <div class="pres-img-wrap tilt-3d" style="border-radius:20px;">
         <div class="pres-img-glow"></div>
-        <img src="assets/images/president-fa-genesis.jpg"
-             onerror="this.onerror=null;this.src='assets/images/president-fa-genesis.png'"
+        <img src="assets/images/immersif/president-900.webp"
+             srcset="assets/images/immersif/president-600.webp 600w, assets/images/immersif/president-900.webp 900w"
+             sizes="(max-width:900px) 90vw, 300px" width="900" height="1200" loading="lazy" decoding="async"
              alt="Tiffen NDJAMBOU — Président FA Genesis"
              class="pres-img">
       </div>
       <div>
         <div style="position:relative;margin-bottom:32px;">
           <div class="pres-quote-mark">"</div>
-          <blockquote class="pres-quote">Nous sommes le catalyseur qui donne un cadre, une méthode et un réseau à ceux qui osent bâtir leur avenir.</blockquote>
+          <blockquote class="pres-quote">Nous construisons la plateforme où chaque projet trouve le bon talent, et où chaque talent trouve ses clients, en toute confiance.</blockquote>
         </div>
         <div class="pres-sig">
           <div class="pres-sig-line"></div>
@@ -228,18 +274,18 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
             <div class="pres-sig-title">Président, FA Genesis · Groupe FA Industries</div>
           </div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:12px;">
-          <div class="pilier-row">
-            <div class="pilier-badge pilier-badge-b">B</div>
-            <div><div class="pilier-label">BUILD</div><div class="pilier-desc">Structurer l'idée, la vision et le positionnement.</div></div>
+        <div class="piliers" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="pilier-row step3d">
+            <div class="pilier-badge pilier-badge-t">T</div>
+            <div><div class="pilier-label">TROUVER</div><div class="pilier-desc">Jérémie IA et l’annuaire vous mènent au bon prestataire.</div></div>
           </div>
-          <div class="pilier-row">
-            <div class="pilier-badge pilier-badge-l">L</div>
-            <div><div class="pilier-label">LAUNCH</div><div class="pilier-desc">Créer une image pro et une visibilité cohérente.</div></div>
+          <div class="pilier-row step3d">
+            <div class="pilier-badge pilier-badge-s">S</div>
+            <div><div class="pilier-label">SÉCURISER</div><div class="pilier-desc">GENESIS SAFE™ garde le paiement jusqu’à la livraison.</div></div>
           </div>
-          <div class="pilier-row">
-            <div class="pilier-badge pilier-badge-i">I</div>
-            <div><div class="pilier-label">IMPACT</div><div class="pilier-desc">Générer des résultats concrets et durables.</div></div>
+          <div class="pilier-row step3d">
+            <div class="pilier-badge pilier-badge-d">D</div>
+            <div><div class="pilier-label">DÉVELOPPER</div><div class="pilier-desc">Les prestataires gagnent en visibilité.</div></div>
           </div>
         </div>
       </div>
@@ -255,31 +301,31 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
       <h2 style="font-family:var(--font-d);font-size:clamp(28px,3.5vw,48px);font-weight:900;line-height:1.1;margin-top:12px;"><span class="grad-text">Notre vision</span></h2>
     </div>
     <div class="valeurs-grid">
-      <div class="val-card">
-        <div class="val-icon-top" style="background:linear-gradient(135deg,rgba(255,215,0,.1),rgba(255,72,0,.06));">
-          <i class="fa-solid fa-lightbulb" style="font-size:52px;color:var(--gold);"></i>
+      <div class="val-card tilt-3d">
+        <div class="val-icon-top" style="background:linear-gradient(135deg,rgba(255,215,0,.08),rgba(255,72,0,.05));">
+          <img class="val-glass" src="assets/images/immersif/glass-shield.webp" width="256" height="256" alt="" loading="lazy" decoding="async">
         </div>
         <div class="val-body">
-          <div class="val-name">Innovation</div>
-          <p class="val-desc">Nous croyons en l'innovation comme moteur de transformation. Chaque projet est une opportunité de repousser les limites et de créer quelque chose d'unique.</p>
+          <div class="val-name">Confiance</div>
+          <p class="val-desc">Paiement retenu jusqu’à la livraison, un contrat pour chaque prestation, l’identité des prestataires vérifiée.</p>
         </div>
       </div>
-      <div class="val-card">
-        <div class="val-icon-top" style="background:linear-gradient(135deg,rgba(255,72,0,.08),rgba(255,215,0,.06));">
-          <i class="fa-solid fa-fingerprint" style="font-size:52px;color:var(--orange);"></i>
+      <div class="val-card tilt-3d">
+        <div class="val-icon-top" style="background:linear-gradient(135deg,rgba(255,215,0,.08),rgba(255,72,0,.05));">
+          <img class="val-glass" src="assets/images/immersif/glass-handshake.webp" width="256" height="256" alt="" loading="lazy" decoding="async">
         </div>
         <div class="val-body">
-          <div class="val-name">Authenticité</div>
-          <p class="val-desc">Votre identité unique est au cœur de notre approche, pour un positionnement sincère et différenciant sur votre marché.</p>
+          <div class="val-name">Accessibilité</div>
+          <p class="val-desc">Entreprises, particuliers, étudiants : chacun trouve une offre adaptée à son statut, avec un prix clair ou un devis.</p>
         </div>
       </div>
-      <div class="val-card">
-        <div class="val-icon-top" style="background:linear-gradient(135deg,rgba(160,160,255,.06),rgba(255,215,0,.06));">
-          <i class="fa-solid fa-rocket" style="font-size:52px;color:#a0a0ff;"></i>
+      <div class="val-card tilt-3d">
+        <div class="val-icon-top" style="background:linear-gradient(135deg,rgba(255,215,0,.08),rgba(255,72,0,.05));">
+          <img class="val-glass" src="assets/images/immersif/glass-rocket.webp" width="256" height="256" alt="" loading="lazy" decoding="async">
         </div>
         <div class="val-body">
           <div class="val-name">Ambition</div>
-          <p class="val-desc">Nous accompagnons les visionnaires qui osent voir grand. Ensemble, les ambitions les plus audacieuses deviennent réalité.</p>
+          <p class="val-desc">Nous aidons les prestataires à se développer : visibilité, badges, outils de gestion et Jérémie IA.</p>
         </div>
       </div>
     </div>
@@ -292,10 +338,14 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
     <div class="cta-wrap">
       <span class="sec-label" style="display:block;text-align:center;margin-bottom:20px;">Rejoindre l'aventure</span>
       <h2 class="cta-title">Prêt à faire partie<br>de <span class="grad-text">l'écosystème</span> ?</h2>
-      <p class="cta-sub">Transformez votre vision en réalité avec le réseau, les outils et l'accompagnement FA GENESIS.</p>
+      <p class="cta-sub">Trouvez votre prestataire ou proposez vos services : l’inscription est gratuite.</p>
       <div class="cta-btns">
-        <a href="index.html#telecharger" class="btn-dl"><i class="fa-brands fa-google-play"></i>Télécharger l'app</a>
-        <a href="index.html" class="btn-outline"><i class="fa-solid fa-arrow-left"></i>Retour à l'accueil</a>
+        <a href="register.html" class="btn-dl"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>Je cherche un prestataire</a>
+        <a href="partner-register.html" class="btn-outline"><i class="fa-solid fa-briefcase" aria-hidden="true"></i>Je propose mes services</a>
+      </div>
+      <div class="cta-stores">
+        <a class="cta-store" href="https://play.google.com/store/apps/details?id=com.fagenesis.genesis" target="_blank" rel="noopener"><i class="fa-brands fa-google-play" aria-hidden="true"></i><span><small>Disponible sur</small>Google Play</span></a>
+        <a class="cta-store" href="https://apps.apple.com/fr/app/fa-genesis/id6817684357" target="_blank" rel="noopener"><i class="fa-brands fa-apple" aria-hidden="true"></i><span><small>Disponible sur</small>App Store</span></a>
       </div>
     </div>
   </div>
@@ -307,14 +357,14 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
     <div class="footer-grid">
       <div>
         <div class="footer-brand-name">
-          <img src="assets/images/logo-genesis.png?v=2" alt="FA GENESIS" class="footer-brand-img">
+          <img src="assets/images/logo-genesis.png?v=2" alt="" class="footer-brand-img">
           FA GENESIS
         </div>
         <p class="footer-brand-desc">La plateforme qui connecte clients et prestataires de services en France et à l'international.</p>
         <div class="footer-social">
-          <a href="https://www.linkedin.com/in/financial-advice-genesis-772b653aa/" target="_blank" rel="noopener"><i class="fa-brands fa-linkedin-in"></i></a>
-          <a href="https://www.instagram.com/fagenesis_/?hl=en" target="_blank" rel="noopener"><i class="fa-brands fa-instagram"></i></a>
-          <a href="https://www.tiktok.com/@fa.genesis" target="_blank" rel="noopener"><i class="fa-brands fa-tiktok"></i></a>
+          <a href="https://www.linkedin.com/in/financial-advice-genesis-772b653aa/" target="_blank" rel="noopener" aria-label="LinkedIn"><i class="fa-brands fa-linkedin-in" aria-hidden="true"></i></a>
+          <a href="https://www.instagram.com/fagenesis_/?hl=en" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa-brands fa-instagram" aria-hidden="true"></i></a>
+          <a href="https://www.tiktok.com/@fa.genesis" target="_blank" rel="noopener" aria-label="TikTok"><i class="fa-brands fa-tiktok" aria-hidden="true"></i></a>
         </div>
       </div>
       <div class="footer-col">
@@ -365,6 +415,49 @@ function closeInscriptionOverlay(){
   document.body.style.overflow = '';
 }
 document.addEventListener('keydown', function(e){ if(e.key==='Escape') closeInscriptionOverlay(); });
+
+/* ── 3D (2026-12-03) ── */
+(function(){
+  try{
+    var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Piliers : s'élèvent en escalier à l'apparition (tous appareils)
+    var steps = document.querySelectorAll('.step3d');
+    if(reduced || !('IntersectionObserver' in window)){ steps.forEach(function(el){ el.classList.add('in'); }); }
+    else {
+      var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }); }, { threshold: .25 });
+      steps.forEach(function(el){ io.observe(el); });
+    }
+    if(reduced || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    // Hero : anneaux et sol suivent la souris
+    var hero = document.getElementById('apHero');
+    if(hero){
+      var hx = 0, hy = 0, tx = 0, ty = 0, hr = false;
+      var hs = function(){ hx += (tx - hx) * .08; hy += (ty - hy) * .08; hero.style.setProperty('--hmx', hx.toFixed(4)); hero.style.setProperty('--hmy', hy.toFixed(4));
+        if(Math.abs(tx - hx) > .001 || Math.abs(ty - hy) > .001) requestAnimationFrame(hs); else hr = false; };
+      var hk = function(){ if(!hr){ hr = true; requestAnimationFrame(hs); } };
+      hero.addEventListener('pointermove', function(e){ var r = hero.getBoundingClientRect(); tx = ((e.clientX - r.left) / r.width - .5) * 2; ty = ((e.clientY - r.top) / r.height - .5) * 2; hk(); }, { passive: true });
+      hero.addEventListener('pointerleave', function(){ tx = 0; ty = 0; hk(); }, { passive: true });
+    }
+    // Cartes et photo : inclinaison 3D + reflet
+    document.querySelectorAll('.tilt-3d').forEach(function(el){
+      var max = 6, glare = document.createElement('div'); glare.className = 'tilt-glare'; el.appendChild(glare);
+      var cx = 0, cy = 0, gx = 0, gy = 0, cg = 0, tg = 0, run = false;
+      var st = function(){
+        cx += (gx - cx) * .14; cy += (gy - cy) * .14; cg += (tg - cg) * .14;
+        var a = Math.min(1, Math.sqrt(cx * cx + cy * cy)) * max;
+        el.style.rotate = a > .02 ? ((-cy).toFixed(4) + ' ' + cx.toFixed(4) + ' 0 ' + a.toFixed(3) + 'deg') : '';
+        el.style.setProperty('--go', cg.toFixed(3));
+        if(Math.abs(gx - cx) > .002 || Math.abs(gy - cy) > .002 || Math.abs(tg - cg) > .005) requestAnimationFrame(st);
+        else { run = false; if(!gx && !gy){ el.style.rotate = ''; el.style.willChange = ''; } }
+      };
+      var k = function(){ if(!run){ run = true; el.style.willChange = 'rotate'; requestAnimationFrame(st); } };
+      el.addEventListener('pointermove', function(e){ var r = el.getBoundingClientRect(), px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+        gx = Math.max(-1, Math.min(1, (px - .5) * 2)); gy = Math.max(-1, Math.min(1, (py - .5) * 2)); tg = 1;
+        el.style.setProperty('--gx', (px * 100).toFixed(1) + '%'); el.style.setProperty('--gy', (py * 100).toFixed(1) + '%'); k(); }, { passive: true });
+      el.addEventListener('pointerleave', function(){ gx = 0; gy = 0; tg = 0; k(); }, { passive: true });
+    });
+  }catch(e){}
+})();
 </script>
 
 <div id="insc-overlay">
