@@ -114,15 +114,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="FA GENESIS">
     <script src="app-i18n.js?v=20261018c"></script>
-    <script src="app-i18n-en.js?v=20261019c"></script>
-    <script src="app-i18n-es.js?v=20261019c"></script>
-    <script src="app-i18n-pt.js?v=20261019c"></script>
-    <script src="app-i18n-ar.js?v=20261019c"></script>
-    <script src="app-i18n-de.js?v=20261019c"></script>
-    <script src="app-i18n-zh.js?v=20261019c"></script>
-    <script src="app-i18n-it.js?v=20261019c"></script>
-    <script src="app-i18n-ja.js?v=20261019c"></script>
-    <script src="app-i18n-hi.js?v=20261019c"></script>
+    <script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient
+       téléchargés à chaque visite. Changer de langue recharge la page (AppI18n.setAppLanguage). */
+    (function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261203b"><\/script>');})();</script>
     <script>if (typeof AppI18n !== 'undefined') AppI18n.initAppLanguage();</script>
 </head>
 <body>

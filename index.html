@@ -15,7 +15,7 @@
 <meta property="og:site_name" content="FA GENESIS">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="FA GENESIS — Marketplace de services : trouvez le bon prestataire">
-<meta property="og:description" content="Trouvez le bon prestataire en quelques secondes, ou développez votre activité avec GENESIS — la marketplace qui sécurise chaque transaction. 190+ pays, paiement GENESIS SAFE™.">
+<meta property="og:description" content="Trouvez le bon prestataire en quelques secondes, ou développez votre activité avec GENESIS — la marketplace qui sécurise chaque transaction avec GENESIS SAFE™.">
 <meta property="og:image" content="https://fagenesis.com/assets/images/logo-og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -23,7 +23,7 @@
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="FA GENESIS — Marketplace de services">
-<meta name="twitter:description" content="Trouvez le bon prestataire ou développez votre activité avec GENESIS. Paiement sécurisé, 190+ pays.">
+<meta name="twitter:description" content="Trouvez le bon prestataire ou développez votre activité avec GENESIS. Paiement sécurisé GENESIS SAFE™, application Android et iOS.">
 <meta name="twitter:image" content="https://fagenesis.com/assets/images/logo-og.png">
 <!-- Structured Data -->
 <script type="application/ld+json">
@@ -87,7 +87,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Space+Grotesk:wght@300;400;500;700&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
 <script>document.documentElement.classList.add('js');</script>
 <style>
 /* ── RESET & TOKENS ──────────────────────────────────────── */
@@ -120,6 +121,11 @@ img{max-width:100%;display:block;}
 .sec-label{font-family:var(--font-d);font-size:10px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--gold);margin-bottom:16px;display:block;}
 .js .reveal{opacity:0;transform:translateY(32px);transition:opacity .7s cubic-bezier(.4,0,.2,1),transform .7s cubic-bezier(.4,0,.2,1);}
 .js .reveal.visible{opacity:1;transform:none;}
+/* Hero : visible immédiatement, glisse en place (transform seulement : le titre compte pour le LCP). */
+@keyframes heroIn{from{transform:translateY(18px);}to{transform:none;}}
+.hero-in{animation:heroIn .8s cubic-bezier(.2,.7,.2,1) both;}
+.hero-in-1{animation-delay:.06s;}.hero-in-2{animation-delay:.12s;}.hero-in-3{animation-delay:.18s;}.hero-in-4{animation-delay:.24s;}
+@media (prefers-reduced-motion:reduce){.hero-in{animation:none;}}
 .reveal-delay-1{transition-delay:.1s;}
 .reveal-delay-2{transition-delay:.2s;}
 .reveal-delay-3{transition-delay:.3s;}
@@ -443,17 +449,11 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 }
 </style>
 <script src="app-i18n.js?v=20261018c"></script>
-<script src="app-i18n-en.js?v=20261019c"></script>
-<script src="app-i18n-es.js?v=20261019c"></script>
-<script src="app-i18n-pt.js?v=20261019c"></script>
-<script src="app-i18n-ar.js?v=20261019c"></script>
-<script src="app-i18n-de.js?v=20261019c"></script>
-<script src="app-i18n-zh.js?v=20261019c"></script>
-<script src="app-i18n-it.js?v=20261019c"></script>
-<script src="app-i18n-ja.js?v=20261019c"></script>
-<script src="app-i18n-hi.js?v=20261019c"></script>
+<script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient
+   téléchargés à chaque visite. Changer de langue recharge la page (AppI18n.setAppLanguage). */
+(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261203b"><\/script>');})();</script>
 <script>if (typeof AppI18n !== 'undefined') AppI18n.initAppLanguage();</script>
-<script src="site-lang-picker.js?v=20261014"></script>
+<script src="site-lang-picker.js?v=20261014" defer></script>
 </head>
 <body>
 
@@ -501,17 +501,17 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
   <div class="hero-glow-2"></div>
   <div class="hero-inner">
     <div class="hero-text">
-      <div class="hero-tag reveal">
+      <div class="hero-tag hero-in">
         <div class="hero-tag-dot"></div>
         Plateforme de mise en relation
       </div>
-      <h1 class="hero-title reveal reveal-delay-1">
+      <h1 class="hero-title hero-in hero-in-1">
         La plateforme qui<br>connecte <span class="grad-text">ambition</span><br>et expertise
       </h1>
-      <p class="hero-sub reveal reveal-delay-2">
+      <p class="hero-sub hero-in hero-in-2">
         Trouvez le bon prestataire en quelques secondes, ou développez votre activité avec GENESIS — la marketplace qui sécurise chaque transaction.
       </p>
-      <div class="hero-ctas reveal reveal-delay-3">
+      <div class="hero-ctas hero-in hero-in-3">
         <button class="cta-client" onclick="openLogin('client')">
           <i class="fa-solid fa-user"></i>
           Je suis client
@@ -521,10 +521,10 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
           Je suis prestataire
         </button>
       </div>
-      <div class="hero-trust reveal reveal-delay-4">
+      <div class="hero-trust hero-in hero-in-4">
         <div class="hero-trust-item"><i class="fa-solid fa-shield-halved"></i> Paiement sécurisé GENESIS SAFE™</div>
-        <div class="hero-trust-item"><i class="fa-solid fa-globe"></i> 190+ pays</div>
-        <div class="hero-trust-item"><i class="fa-solid fa-star"></i> 4.9★</div>
+        <div class="hero-trust-item"><i class="fa-solid fa-user-plus"></i> Inscription gratuite</div>
+        <div class="hero-trust-item"><i class="fa-solid fa-mobile-screen"></i> Android et iOS</div>
       </div>
     </div>
     <div class="hero-phones zoom-hero">
@@ -545,21 +545,21 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 <!-- ── TICKER ─────────────────────────────────────────────── -->
 <div class="ticker-wrap">
   <div class="ticker-track">
-    <span class="ticker-item">2 000+ prestataires actifs <span class="ticker-sep">·</span></span>
-    <span class="ticker-item">15 000+ clients satisfaits <span class="ticker-sep">·</span></span>
-    <span class="ticker-item">190+ pays couverts <span class="ticker-sep">·</span></span>
-    <span class="ticker-item">4.9 ★ de satisfaction <span class="ticker-sep">·</span></span>
-    <span class="ticker-item">GENESIS SAFE™ — 100% sécurisé <span class="ticker-sep">·</span></span>
-    <span class="ticker-item">Paiements en 150+ devises <span class="ticker-sep">·</span></span>
-    <span class="ticker-item">Disponible sur Android <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">Inscription gratuite <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">5 % de commission, sans abonnement <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">Vérification d’identité des prestataires <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">Jérémie IA, votre conseiller 24 h/24 <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">Paiement sécurisé GENESIS SAFE™ <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">10 langues <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">Disponible sur Android et iOS <span class="ticker-sep">·</span></span>
     <!-- duplicate for seamless loop -->
-    <span class="ticker-item">2 000+ prestataires actifs <span class="ticker-sep">·</span></span>
-    <span class="ticker-item">15 000+ clients satisfaits <span class="ticker-sep">·</span></span>
-    <span class="ticker-item">190+ pays couverts <span class="ticker-sep">·</span></span>
-    <span class="ticker-item">4.9 ★ de satisfaction <span class="ticker-sep">·</span></span>
-    <span class="ticker-item">GENESIS SAFE™ — 100% sécurisé <span class="ticker-sep">·</span></span>
-    <span class="ticker-item">Paiements en 150+ devises <span class="ticker-sep">·</span></span>
-    <span class="ticker-item">Disponible sur Android <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">Inscription gratuite <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">5 % de commission, sans abonnement <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">Vérification d’identité des prestataires <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">Jérémie IA, votre conseiller 24 h/24 <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">Paiement sécurisé GENESIS SAFE™ <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">10 langues <span class="ticker-sep">·</span></span>
+    <span class="ticker-item">Disponible sur Android et iOS <span class="ticker-sep">·</span></span>
   </div>
 </div>
 
@@ -600,7 +600,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
           <div class="espace-features">
             <div class="espace-feat espace-feat-p"><i class="fa-solid fa-bolt"></i>Recevoir et gérer des missions depuis votre tableau de bord</div>
             <div class="espace-feat espace-feat-p"><i class="fa-solid fa-file-contract"></i>Envoyer des devis et contrats en un clic</div>
-            <div class="espace-feat espace-feat-p"><i class="fa-solid fa-wallet"></i>Portefeuille GENESIS — versements Stripe ou Wise</div>
+            <div class="espace-feat espace-feat-p"><i class="fa-solid fa-wallet"></i>Portefeuille GENESIS — retrait par virement, PayPal ou Mobile Money</div>
             <div class="espace-feat espace-feat-p"><i class="fa-solid fa-trophy"></i>Progresser : Bronze → Argent → Or → Élite</div>
             <div class="espace-feat espace-feat-p"><i class="fa-solid fa-robot"></i>Jérémie IA — votre conseiller personnel GENESIS</div>
           </div>
@@ -656,7 +656,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
       <div class="how-step reveal reveal-delay-2">
         <div class="how-step-num how-step-num-p">03</div>
         <div class="how-step-title">Soyez payé partout dans le monde</div>
-        <p class="how-step-desc">Connectez Stripe Connect (Europe, Amérique, Asie) ou Wise (70+ pays). Les versements sont automatiques à la validation de chaque mission.</p>
+        <p class="how-step-desc">Vos gains arrivent sur votre portefeuille GENESIS à la validation de chaque mission. Retirez-les par virement, PayPal ou Mobile Money selon votre pays.</p>
       </div>
     </div>
   </div>
@@ -683,7 +683,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
           <div class="feat-card-title" style="font-size:clamp(18px,2.5vw,28px);margin-bottom:16px;">Tableau de bord<br><span class="grad-text">GENESIS</span></div>
           <p class="feat-card-desc" style="font-size:15px;line-height:1.7;">Accédez à vos missions, livrables, paiements et messagerie depuis un espace unifié. Tout est pensé pour aller à l'essentiel rapidement.</p>
           <div style="display:flex;flex-direction:column;gap:10px;margin-top:24px;">
-            <div class="feat-bullet"><i class="fa-solid fa-shield-halved" style="color:var(--gold);"></i>GENESIS SAFE™ — acompte 30% + solde 70% à la livraison</div>
+            <div class="feat-bullet"><i class="fa-solid fa-shield-halved" style="color:var(--gold);"></i>GENESIS SAFE™ — paiement en une fois, avec acompte ou en plusieurs fois</div>
             <div class="feat-bullet"><i class="fa-solid fa-comment-dots" style="color:var(--gold);"></i>Messagerie intégrée avec votre prestataire</div>
             <div class="feat-bullet"><i class="fa-solid fa-file-invoice" style="color:var(--gold);"></i>Livrables et documents accessibles à tout moment</div>
           </div>
@@ -922,7 +922,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
     <h2 class="dl-title reveal">
       Commencez avec<br><span class="grad-text">GENESIS</span> aujourd'hui
     </h2>
-    <p class="dl-sub reveal reveal-delay-1">Application Android, PWA et accès desktop. GENESIS est disponible partout, à tout moment.</p>
+    <p class="dl-sub reveal reveal-delay-1">Application Android et iOS, version web et accès ordinateur. GENESIS est disponible partout, à tout moment.</p>
     <div class="dl-btns reveal reveal-delay-2">
       <a class="dl-btn" href="https://play.google.com/store/apps/details?id=com.fagenesis.genesis" target="_blank" rel="noopener">
         <i class="dl-btn-icon fa-brands fa-google-play"></i>
