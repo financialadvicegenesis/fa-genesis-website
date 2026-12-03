@@ -244,6 +244,12 @@ a{text-decoration:none;color:inherit;}
 .btn-primary:hover:not(:disabled){opacity:.88;transform:translateY(-1px);}
 .btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none;}
 .btn-primary-gold{background:linear-gradient(135deg,var(--gold),#e6c200);color:#0a0800;}
+/* Appareil déjà connecté à un compte prestataire (2026-12-03) : message à la place du formulaire. */
+#connectedBanner{display:none;margin:24px;padding:22px;border:1.5px solid rgba(255,215,0,.28);border-radius:14px;background:rgba(255,215,0,.05);text-align:center;}
+#connectedBanner p{font-size:15px;color:var(--t1,#fff);line-height:1.6;margin:0 0 18px;}
+#connectedBanner .cb-btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;}
+body.ptnr-connected #connectedBanner{display:block;}
+body.ptnr-connected .reg-card > *:not(#connectedBanner),body.ptnr-connected #wizardProgress,body.ptnr-connected .reg-footer{display:none !important;}
 .btn-secondary{
   display:inline-flex;align-items:center;gap:6px;
   background:none;border:1.5px solid rgba(255,255,255,.18);border-radius:10px;
@@ -317,6 +323,13 @@ a{text-decoration:none;color:inherit;}
 <!-- ── MAIN ── -->
 <main class="reg-main">
   <div class="reg-card">
+    <div id="connectedBanner" role="status">
+      <p><i class="fa-solid fa-circle-check" style="color:var(--gold);margin-right:6px;" aria-hidden="true"></i>Vous êtes déjà connecté à un compte prestataire sur cet appareil.</p>
+      <div class="cb-btns">
+        <a href="app.html" class="btn-primary btn-primary-gold">Ouvrir mon espace</a>
+        <button type="button" class="btn-secondary" onclick="ptnrCreateAnotherAccount()">Créer un autre compte</button>
+      </div>
+    </div>
 
     <div id="errorMessage" class="reg-banner reg-banner-err" style="margin:20px 24px 0;"></div>
     <div id="infoMessage" class="reg-banner reg-banner-info" style="margin:20px 24px 0;">
@@ -648,8 +661,25 @@ a{text-decoration:none;color:inherit;}
 <script src="heard-from.js?v=20261201"></script>
 <script src="partner-auth.js"></script>
 <script>
+    // Avant (jusqu'au 2026-12-03) : redirection SILENCIEUSE vers app.html dès qu'une session prestataire
+    // était enregistrée sur l'appareil (même expirée) — un prestataire qui cliquait « Je propose mes
+    // services » atterrissait dans l'app sans comprendre. Désormais : message + choix.
     if (typeof isPartnerAuthenticated === 'function' && isPartnerAuthenticated()) {
-        window.location.href = 'app.html';
+        document.body.classList.add('ptnr-connected');
+    }
+    // « Créer un autre compte » : déconnecte l'appareil (site et app partagent ces clés), puis affiche le formulaire.
+    function ptnrCreateAnotherAccount() {
+        try {
+            var tok = localStorage.getItem('fa_genesis_partner_token');
+            if (tok && typeof PARTNER_API_BASE_URL !== 'undefined') {
+                fetch(PARTNER_API_BASE_URL + '/api/partner/auth/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + tok } }).catch(function () {});
+            }
+        } catch (e) {}
+        ['fa_genesis_partner_session', 'fa_genesis_partner_token', 'fa_genesis_partner_data', 'fa_genesis_partner_profile', 'fa_genesis_partner_profile_data'].forEach(function (k) {
+            try { localStorage.removeItem(k); } catch (e) {}
+        });
+        document.body.classList.remove('ptnr-connected');
+        window.scrollTo(0, 0);
     }
 
     var WIZARD_STEP_COUNT = 7;
