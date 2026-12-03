@@ -377,7 +377,6 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 /* ── RESPONSIVE ──────────────────────────────────────────── */
 @media(max-width:1024px){
   .hero-inner{grid-template-columns:1fr;text-align:center;}
-  .hero-phones{display:none;}
   .hero-sub{max-width:none;margin-left:auto;margin-right:auto;}
   .hero-trust{justify-content:center;}
   .espaces-grid{grid-template-columns:1fr;}
@@ -459,12 +458,40 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
   -webkit-mask-image:linear-gradient(to top,#000 8%,transparent 88%);mask-image:linear-gradient(to top,#000 8%,transparent 88%);
   translate:calc(var(--hmx,0) * -26px) 0;rotate:z calc(var(--hmx,0) * -2.2deg);}
 @media(max-width:768px){.hero-floor{height:42%;opacity:.7;}}
-.hero-phones{translate:calc(var(--hmx,0) * 14px) calc(var(--hmy,0) * 10px);}
+.hero-phones,.hero-jeremie{translate:calc(var(--hmx,0) * 14px) calc(var(--hmy,0) * 10px);}
 .hero-glow{translate:calc(var(--hmx,0) * -34px) calc(var(--hmy,0) * -22px);}
 .espaces-grid,.feat-showcase-row{perspective:1400px;}
 .tilt-3d{position:relative;}
 .tilt-glare{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;opacity:var(--go,0);
   background:radial-gradient(420px circle at var(--gx,50%) var(--gy,50%),rgba(255,215,0,.13),rgba(255,255,255,.04) 35%,transparent 62%);}
+
+/* ── JÉRÉMIE 3D DU HERO, ICÔNES EN VERRE, DÉCOR (2026-12-03) ─────────────────
+   Visuels générés pour GENESIS (assets/images/immersif/). Fond noir de l'image fondu dans la page par un
+   masque elliptique. Désactiver : retirer #heroJeremie (hero), .glass-float (icônes), .dl-bg (décor). */
+.hero-jeremie{position:relative;justify-self:center;width:min(480px,100%);aspect-ratio:3/4;}
+.hero-jer-img,.hero-jer-canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+  -webkit-mask-image:radial-gradient(ellipse 54% 52% at 50% 46%,#000 64%,transparent 100%);
+  mask-image:radial-gradient(ellipse 54% 52% at 50% 46%,#000 64%,transparent 100%);}
+.hero-jer-canvas{opacity:0;transition:opacity .45s ease;}
+.hero-jeremie.anim .hero-jer-canvas{opacity:1;}
+.hero-jer-halo{position:absolute;inset:10% 8%;background:radial-gradient(ellipse at 50% 55%,rgba(255,215,0,.15),transparent 64%);pointer-events:none;}
+@media(max-width:1024px){.hero-jeremie{width:min(340px,78vw);margin:4px auto 0;}}
+.espace-phone-wrap{position:relative;}
+.glass-float{position:absolute;width:96px;height:96px;z-index:4;pointer-events:none;filter:drop-shadow(0 14px 22px rgba(0,0,0,.55));animation:glassBob 6s ease-in-out infinite;}
+.glass-tr{top:5%;right:calc(50% - 178px);}
+.glass-tl{top:9%;left:calc(50% - 178px);animation-delay:-3s;}
+.espace-phone-wrap .glass-float{top:10%;right:calc(50% - 168px);}
+@keyframes glassBob{0%,100%{transform:translateY(0) rotate(-4deg);}50%{transform:translateY(-10px) rotate(3deg);}}
+@media(max-width:768px){.glass-float{width:66px;height:66px;}.glass-tr{right:calc(50% - 158px);}.glass-tl{left:calc(50% - 158px);}.espace-phone-wrap .glass-float{right:calc(50% - 150px);}}
+.dl-bg{position:absolute;inset:-3% 0;pointer-events:none;opacity:.55;
+  background:url('assets/images/immersif/decor-nuit-1920.webp') center 78%/cover no-repeat;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 28%,#000 78%,transparent 100%);
+  mask-image:linear-gradient(to bottom,transparent 0%,#000 28%,#000 78%,transparent 100%);}
+@media(max-width:768px){.dl-bg{background-image:url('assets/images/immersif/decor-nuit-960.webp');background-position:center bottom;}}
+#telecharger .dl-inner{text-shadow:0 2px 14px rgba(0,0,0,.85);}          /* texte lisible sur les lumières du décor */
+#telecharger .dl-pwa{color:var(--t2);}
+#telecharger .dl-btn{background:rgba(17,17,17,.88);}
+@media (prefers-reduced-motion:reduce){.glass-float{animation:none;}}
 </style>
 <script src="app-i18n.js?v=20261018c"></script>
 <script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient
@@ -546,17 +573,13 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
         <div class="hero-trust-item"><i class="fa-solid fa-mobile-screen"></i> Android et iOS</div>
       </div>
     </div>
-    <div class="hero-phones zoom-hero">
-
-      <!-- Phone 1 — Client Accueil (onglets réels : Accueil·Explorer·Prestataires·Panier·Profil) -->
-      <div class="phone-wrap"><img class="hero-shot" src="assets/images/app-screens/accueil-client.webp?v=20261201" width="640" height="1373" alt="Accueil client de l’application GENESIS" decoding="async"></div>
-
-      <!-- Phone 2 — Partner Accueil (onglets réels : Accueil·Missions·Messages·Portefeuille·Profil) -->
-      <div class="phone-wrap"><img class="hero-shot" src="assets/images/app-screens/accueil-prestataire.webp?v=20261201" width="640" height="1267" alt="Accueil prestataire de l’application GENESIS" decoding="async"></div>
-
-      <!-- Phone 3 — Partner Portefeuille (Portefeuille actif) -->
-      <div class="phone-wrap"><img class="hero-shot" src="assets/images/app-screens/explorer.webp?v=20261201" width="640" height="1373" alt="Explorer de l’application GENESIS : carte des prestataires" decoding="async"></div>
-
+    <!-- Jérémie en 3D (2026-12-03) : image fixe partout ; sur ordinateur, son regard suit la souris
+         (images de l'animation dessinées dans le canvas, chargées après l'affichage de la page). -->
+    <div class="hero-jeremie zoom-hero" id="heroJeremie">
+      <div class="hero-jer-halo" aria-hidden="true"></div>
+      <img class="hero-jer-img" src="assets/images/immersif/jeremie-3d-720.webp" srcset="assets/images/immersif/jeremie-3d-480.webp 480w, assets/images/immersif/jeremie-3d-720.webp 720w" sizes="(max-width:1024px) 78vw, 480px" width="720" height="960" alt="Jérémie, l’assistant IA de GENESIS" decoding="async">
+      <canvas class="hero-jer-canvas" width="540" height="720" aria-hidden="true"></canvas>
+    </div>
     </div>
   </div>
 </section>
@@ -626,6 +649,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
           <button class="espace-cta-btn espace-cta-partner" onclick="openLogin('partner')"><i class="fa-solid fa-arrow-right"></i>Accéder à l'espace prestataire</button>
         </div>
         <div class="espace-phone-wrap">
+          <img class="glass-float glass-tr" src="assets/images/immersif/glass-wallet.webp" width="256" height="256" alt="" aria-hidden="true" loading="lazy" decoding="async">
           <img class="app-shot" src="assets/images/app-screens/accueil-prestataire.webp?v=20261201" width="640" height="1267" alt="Accueil de l’application GENESIS côté prestataire : badge, revenus générés et prestations" loading="lazy" decoding="async">
         </div>
       </div>
@@ -695,6 +719,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
       <!-- ── 1. Accueil client ─────────────────────────────── -->
       <div class="feat-showcase-row reveal">
         <div class="feat-showcase-img zoom-feat tilt-3d tilt-noglare">
+          <img class="glass-float glass-tr" src="assets/images/immersif/glass-shield.webp" width="256" height="256" alt="" aria-hidden="true" loading="lazy" decoding="async">
           <img class="app-shot" src="assets/images/app-screens/accueil-client.webp?v=20261201" width="640" height="1373" alt="Accueil de l’application GENESIS côté client : niveau GENESIS, raccourcis et prestataires à la une" loading="lazy" decoding="async">
         </div>
         <div class="feat-showcase-text">
@@ -729,6 +754,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
       <!-- ── 3. Jérémie IA ─────────────────────────────────── -->
       <div class="feat-showcase-row reveal">
         <div class="feat-showcase-img zoom-feat tilt-3d tilt-noglare">
+          <img class="glass-float glass-tl" src="assets/images/immersif/glass-chat.webp" width="256" height="256" alt="" aria-hidden="true" loading="lazy" decoding="async">
           <img class="app-shot" src="assets/images/app-screens/jeremie.webp?v=20261201" width="640" height="1373" alt="Jérémie IA, le conseiller GENESIS, propose des photographes dans la conversation" loading="lazy" decoding="async">
         </div>
         <div class="feat-showcase-text">
@@ -935,7 +961,8 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 
 <!-- ── DOWNLOAD ───────────────────────────────────────────── -->
 <section id="telecharger">
-  <div class="dl-glow zoom-dl"></div>
+  <div class="dl-bg zoom-dl" aria-hidden="true"></div>
+  <div class="dl-glow"></div>
   <div class="dl-inner wrap">
     <span class="sec-label" style="display:block;text-align:center;" >Disponible maintenant</span>
     <h2 class="dl-title reveal">
@@ -948,6 +975,13 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
         <div class="dl-btn-text">
           <span class="dl-btn-label">Disponible sur</span>
           <span class="dl-btn-name">Google Play</span>
+        </div>
+      </a>
+      <a class="dl-btn" href="https://apps.apple.com/fr/app/fa-genesis/id6817684357" target="_blank" rel="noopener">
+        <i class="dl-btn-icon fa-brands fa-apple"></i>
+        <div class="dl-btn-text">
+          <span class="dl-btn-label">Disponible sur</span>
+          <span class="dl-btn-name">App Store</span>
         </div>
       </a>
       <a class="dl-btn" href="app.html" target="_blank">
@@ -1136,6 +1170,45 @@ document.querySelectorAll('.reveal').forEach(function(el){ _observer.observe(el)
     window.addEventListener('resize', req, { passive: true });
     update();
   }catch(e){ document.documentElement.classList.remove('zfx-fallback'); }
+})();
+
+/* ── Jérémie 3D : son regard suit la souris (ordinateur, souris, sans « réduire les animations »).
+   26 images de l'animation (assets/images/immersif/jeremie-frames/) chargées APRÈS l'affichage de la page,
+   puis dessinées dans le canvas ; en cas d'échec, l'image fixe reste. Souris à droite (près de lui) : il
+   vous regarde ; vers le titre : il tourne la tête pour la suivre. ── */
+(function(){
+  try{
+    var box = document.getElementById('heroJeremie'); if(!box || !window.matchMedia) return;
+    if(!matchMedia('(hover: hover) and (pointer: fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if(window.innerWidth <= 1024) return;
+    var hero = document.getElementById('hero'), cv = box.querySelector('canvas'), ctx = cv && cv.getContext('2d');
+    if(!hero || !ctx) return;
+    var N = 26, frames = [], ok = 0, failed = false, cur = -1, pos = 0, target = 0, running = false;
+    var draw = function(i){ if(i === cur || !frames[i]) return; ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(frames[i], 0, 0, cv.width, cv.height); cur = i; };
+    var step = function(){
+      pos += (target - pos) * .12;
+      draw(Math.max(0, Math.min(N - 1, Math.round(pos * (N - 1)))));
+      if(Math.abs(target - pos) > .003) requestAnimationFrame(step); else running = false;
+    };
+    var kick = function(){ if(ok === N && !running){ running = true; requestAnimationFrame(step); } };
+    var start = function(){
+      for(var i = 0; i < N; i++){
+        (function(i){
+          var im = new Image(); im.decoding = 'async';
+          im.onload = function(){ if(failed) return; frames[i] = im; ok++; if(ok === N){ draw(0); box.classList.add('anim'); target = .5; kick(); setTimeout(function(){ target = 0; kick(); }, 1100); } };
+          im.onerror = function(){ failed = true; };
+          im.src = 'assets/images/immersif/jeremie-frames/j' + (i < 10 ? '0' : '') + i + '.webp';
+        })(i);
+      }
+    };
+    hero.addEventListener('pointermove', function(e){
+      var r = box.getBoundingClientRect(), h = hero.getBoundingClientRect(), jc = r.left + r.width / 2;
+      target = e.clientX < jc ? Math.min(1, (jc - e.clientX) / Math.max(1, jc - h.left)) : 0; kick();
+    }, { passive: true });
+    hero.addEventListener('pointerleave', function(){ target = 0; kick(); }, { passive: true });
+    var later = function(){ (window.requestIdleCallback || function(cb){ setTimeout(cb, 600); })(start); };
+    if(document.readyState === 'complete') later(); else window.addEventListener('load', later);
+  }catch(e){}
 })();
 
 /* ── Micro-interactions 3D : souris uniquement, jamais au toucher ni avec « réduire les animations ».
