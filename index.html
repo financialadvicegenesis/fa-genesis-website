@@ -492,6 +492,25 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 #telecharger .dl-pwa{color:var(--t2);}
 #telecharger .dl-btn{background:rgba(17,17,17,.88);}
 @media (prefers-reduced-motion:reduce){.glass-float{animation:none;}}
+
+/* ── TÉLÉPHONE 3D DE « FONCTIONNALITÉS » (2026-12-03) ─────────────────
+   Ordinateur (≥ 1025 px), sans « réduire les animations », WebGL disponible : un seul téléphone 3D
+   (Three.js r128, chargé à l'approche de la section) reste fixe à gauche ; il fait un tour sur lui-même
+   et change d'écran à chaque texte. Sinon, et tant que la 3D n'est pas prête : les images d'origine.
+   Désactiver : supprimer le script « Téléphone 3D » (ou la classe phone3d-on n'est jamais posée). */
+@media(min-width:1025px){
+  .feat-showcase.phone3d-on{display:grid;grid-template-columns:1fr 1fr;column-gap:64px;row-gap:0;}
+  .feat-showcase.phone3d-on .phone3d-stage{display:block;grid-column:1;grid-row:1 / span 3;position:sticky;top:calc(var(--nav-h) + 3vh);
+    height:calc(100vh - var(--nav-h) - 6vh);align-self:start;}
+  .feat-showcase.phone3d-on .feat-showcase-row{grid-column:2;display:flex;align-items:center;min-height:82vh;}
+  .feat-showcase.phone3d-on .feat-showcase-img{display:none;}
+}
+.phone3d-stage{display:none;position:relative;}
+.phone3d-stage canvas{width:100%;height:100%;display:block;}
+.phone3d-stage .glass-float{opacity:0;transition:opacity .45s ease;}
+.phone3d-stage[data-s="0"] .g0,.phone3d-stage[data-s="2"] .g2{opacity:1;}
+.phone3d-stage .g0{top:12%;right:5%;left:auto;}
+.phone3d-stage .g2{top:14%;left:5%;right:auto;}
 </style>
 <script src="app-i18n.js?v=20261018c"></script>
 <script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient
@@ -1208,6 +1227,114 @@ document.querySelectorAll('.reveal').forEach(function(el){ _observer.observe(el)
     hero.addEventListener('pointerleave', function(){ target = 0; kick(); }, { passive: true });
     var later = function(){ (window.requestIdleCallback || function(cb){ setTimeout(cb, 600); })(start); };
     if(document.readyState === 'complete') later(); else window.addEventListener('load', later);
+  }catch(e){}
+})();
+
+/* ── Téléphone 3D (Fonctionnalités) : ordinateur ≥ 1025 px, sans « réduire les animations », WebGL.
+   Three.js r128 chargé seulement à l'approche de la section ; la mise en page 3D (classe phone3d-on)
+   n'est posée qu'une fois la première image rendue : en cas d'échec, les images d'origine restent. ── */
+(function(){
+  try{
+    var wrap = document.querySelector('.feat-showcase');
+    if(!wrap || !window.matchMedia || !window.IntersectionObserver) return;
+    if(window.innerWidth < 1025 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var probe = document.createElement('canvas');
+    if(!(probe.getContext('webgl') || probe.getContext('experimental-webgl'))) return;
+    var rows = [].slice.call(wrap.querySelectorAll('.feat-showcase-row'));
+    if(rows.length !== 3) return;
+    var SCREENS = ['assets/images/app-screens/accueil-client.webp?v=20261201', 'assets/images/app-screens/explorer.webp?v=20261201', 'assets/images/app-screens/jeremie.webp?v=20261201'];
+    var started = false;
+    var io = new IntersectionObserver(function(es){
+      if(started || !es.some(function(e){ return e.isIntersecting; })) return;
+      started = true; io.disconnect();
+      var sc = document.createElement('script');
+      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+      sc.onload = function(){ try{ build(); }catch(err){} };
+      document.head.appendChild(sc);
+    }, { rootMargin: '900px 0px' });
+    io.observe(wrap);
+
+    function build(){
+      var T = window.THREE; if(!T) return;
+      var stage = document.createElement('div'); stage.className = 'phone3d-stage'; stage.setAttribute('aria-hidden', 'true'); stage.setAttribute('data-s', '0');
+      var cv = document.createElement('canvas'); stage.appendChild(cv);
+      [['glass-shield', 'g0'], ['glass-chat', 'g2']].forEach(function(g){
+        var im = document.createElement('img'); im.className = 'glass-float ' + g[1]; im.alt = ''; im.width = 256; im.height = 256;
+        im.src = 'assets/images/immersif/' + g[0] + '.webp'; stage.appendChild(im);
+      });
+      wrap.insertBefore(stage, wrap.firstChild);
+      var renderer = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      renderer.outputEncoding = T.sRGBEncoding;
+      var scene = new T.Scene(), camera = new T.PerspectiveCamera(30, 1, .1, 50);
+      camera.position.set(0, 0, 5.1);
+      scene.add(new T.AmbientLight(0xffffff, .28));
+      var key = new T.DirectionalLight(0xffffff, .9); key.position.set(-3, 3, 5); scene.add(key);
+      var rim = new T.PointLight(0xffb52e, 1.3, 14); rim.position.set(3.2, 1.2, .6); scene.add(rim);
+      var fill = new T.PointLight(0xffffff, .35, 12); fill.position.set(-2.5, -2, 3); scene.add(fill);
+      // Boîtier : mêmes proportions que les captures (cadre opaque 624 × 1360 px, coins ~95 px)
+      var H = 2.0, W = H * 624 / 1360, R = H * 95 / 1360, D = .085;
+      var sh = new T.Shape(), w2 = W / 2 - .012, h2 = H / 2 - .012, r = R - .012;
+      sh.moveTo(-w2 + r, -h2); sh.lineTo(w2 - r, -h2); sh.quadraticCurveTo(w2, -h2, w2, -h2 + r);
+      sh.lineTo(w2, h2 - r); sh.quadraticCurveTo(w2, h2, w2 - r, h2); sh.lineTo(-w2 + r, h2);
+      sh.quadraticCurveTo(-w2, h2, -w2, h2 - r); sh.lineTo(-w2, -h2 + r); sh.quadraticCurveTo(-w2, -h2, -w2 + r, -h2);
+      var geo = new T.ExtrudeGeometry(sh, { depth: D, bevelEnabled: true, bevelThickness: .012, bevelSize: .012, bevelSegments: 4, curveSegments: 18 });
+      geo.translate(0, 0, -D / 2);
+      var body = new T.Mesh(geo, [
+        new T.MeshStandardMaterial({ color: 0x0a0a0a, metalness: .35, roughness: .55 }),   // faces
+        new T.MeshStandardMaterial({ color: 0xc9a227, metalness: .85, roughness: .28 })    // tranche dorée
+      ]);
+      var phone = new T.Group(); phone.add(body);
+      var loader = new T.TextureLoader(), texs = [], ready = 0;
+      var front = new T.Mesh(new T.PlaneGeometry(H * 640 / 1360, H * 1373 / 1360), new T.MeshBasicMaterial({ transparent: true, alphaTest: .5 }));
+      front.position.z = D / 2 + .014; phone.add(front);
+      var back = new T.Mesh(new T.PlaneGeometry(.46, .46), new T.MeshBasicMaterial({ transparent: true, opacity: .9 }));
+      back.position.z = -D / 2 - .014; back.rotation.y = Math.PI; phone.add(back);
+      loader.load('assets/images/logo-genesis.png?v=2', function(t){ t.encoding = T.sRGBEncoding; back.material.map = t; back.material.needsUpdate = true; dirty = true; });
+      scene.add(phone);
+      SCREENS.forEach(function(u, i){
+        loader.load(u, function(t){
+          t.encoding = T.sRGBEncoding; t.anisotropy = 4; texs[i] = t; ready++;
+          if(ready === SCREENS.length){ front.material.map = texs[0]; front.material.needsUpdate = true; resize(); render(); wrap.classList.add('phone3d-on'); resize(); dirty = true; loop(); }
+        }, undefined, function(){ /* écran introuvable : on garde les images d'origine */ });
+      });
+      // Défilement → p (0, 1, 2 = les trois textes) ; entre deux textes, un tour complet (écran changé dos au visiteur)
+      var p = 0, mx = 0, my = 0, cmx = 0, cmy = 0, dirty = true, shown = 0, visible = true;
+      function progress(){
+        var c = window.innerHeight / 2, cs = rows.map(function(rw){ var b = rw.getBoundingClientRect(); return b.top + b.height / 2; });
+        if(c <= cs[0]) return 0; if(c >= cs[2]) return 2;
+        var k = c < cs[1] ? 0 : 1; return k + (c - cs[k]) / Math.max(1, cs[k + 1] - cs[k]);
+      }
+      function ease(x){ return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
+      function pose(){
+        var k = Math.min(1, Math.floor(p)), t = p - k; if(p >= 2){ k = 1; t = 1; }
+        var spin = t < .3 ? 0 : (t > .7 ? 1 : ease((t - .3) / .4));
+        var idx = spin < .5 ? k : k + 1;
+        if(p >= 2) idx = 2;
+        if(idx !== shown && texs[idx]){ front.material.map = texs[idx]; front.material.needsUpdate = true; shown = idx; stage.setAttribute('data-s', String(idx)); }
+        phone.rotation.y = -.32 + spin * Math.PI * 2 + cmx * .22;
+        phone.rotation.x = .06 + cmy * -.12;
+        phone.position.y = Math.sin(Date.now() / 1400) * .03;
+      }
+      function render(){ pose(); renderer.render(scene, camera); }
+      function resize(){
+        var w = stage.clientWidth, h = stage.clientHeight; if(!w || !h) return;
+        renderer.setSize(w, h, false); camera.aspect = w / h;
+        camera.position.z = 5.1 * Math.min(1.3, (w / h) < .62 ? .62 / (w / h) : 1);
+        camera.updateProjectionMatrix(); dirty = true;
+      }
+      function loop(){
+        if(!visible) return;
+        cmx += (mx - cmx) * .08; cmy += (my - cmy) * .08;
+        var np = progress(); if(Math.abs(np - p) > .0005){ p = np; dirty = true; }
+        render(); dirty = false;   // rendu continu tant que la section est visible (léger flottement), arrêté sinon
+        requestAnimationFrame(loop);
+      }
+      new IntersectionObserver(function(es){ var v = es[0].isIntersecting; if(v && !visible){ visible = true; loop(); } visible = v; }).observe(wrap);
+      window.addEventListener('resize', resize, { passive: true });
+      wrap.addEventListener('pointermove', function(e){ if(e.pointerType !== 'mouse') return; mx = (e.clientX / window.innerWidth - .5) * 2; my = (e.clientY / window.innerHeight - .5) * 2; }, { passive: true });
+      wrap.addEventListener('pointerleave', function(){ mx = 0; my = 0; }, { passive: true });
+    }
   }catch(e){}
 })();
 
