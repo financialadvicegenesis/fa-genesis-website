@@ -321,8 +321,6 @@ nav.scrolled{background:rgba(5,5,5,.92);backdrop-filter:blur(20px);border-color:
 .dl-btn-text{text-align:left;}
 .dl-btn-label{font-size:10px;color:var(--t2);display:block;margin-bottom:1px;font-weight:500;}
 .dl-btn-name{font-size:14px;font-weight:800;color:var(--white);}
-.dl-pwa{font-size:12px;color:var(--t3);}
-.dl-pwa a{color:var(--t2);text-decoration:underline;text-underline-offset:3px;}
 
 /* ── LOGIN MODAL ─────────────────────────────────────────── */
 #login-modal{display:none;position:fixed;inset:0;z-index:2000;align-items:center;justify-content:center;}
@@ -490,7 +488,6 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
   background-image:-webkit-image-set(url('assets/images/immersif/decor-ville-960.webp?v=20261203b') 1x,url('assets/images/immersif/decor-ville-1920.webp?v=20261203b') 2x);
   background-image:image-set(url('assets/images/immersif/decor-ville-960.webp?v=20261203b') 1x,url('assets/images/immersif/decor-ville-1920.webp?v=20261203b') 2x);}}
 #telecharger .dl-inner{text-shadow:0 2px 14px rgba(0,0,0,.85);}          /* texte lisible sur les lumières du décor */
-#telecharger .dl-pwa{color:var(--t2);}
 #telecharger .dl-btn{background:rgba(17,17,17,.88);}
 @media (prefers-reduced-motion:reduce){.glass-float{animation:none;}}
 
@@ -1019,13 +1016,6 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
           <span class="dl-btn-name">App Store</span>
         </div>
       </a>
-      <a class="dl-btn" href="app.html" target="_blank">
-        <i class="dl-btn-icon fa-solid fa-mobile-screen"></i>
-        <div class="dl-btn-text">
-          <span class="dl-btn-label">Version web</span>
-          <span class="dl-btn-name">PWA / Application</span>
-        </div>
-      </a>
       <button class="dl-btn" onclick="openLogin('client')">
         <i class="dl-btn-icon fa-solid fa-desktop"></i>
         <div class="dl-btn-text">
@@ -1034,7 +1024,6 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
         </div>
       </button>
     </div>
-    <p class="dl-pwa reveal reveal-delay-3">Ou <a href="app.html">ouvrez l'application directement dans votre navigateur</a> — aucun téléchargement requis.</p>
   </div>
 </section>
 
