@@ -499,7 +499,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
    Désactiver : supprimer le script « Téléphone 3D » (ou la classe phone3d-on n'est jamais posée). */
 @media(min-width:1025px){
   .feat-showcase.phone3d-on{display:grid;grid-template-columns:1fr 1fr;column-gap:64px;row-gap:0;}
-  .feat-showcase.phone3d-on .phone3d-stage{display:block;grid-column:1;grid-row:1 / span 3;position:sticky;top:calc(var(--nav-h) + 3vh);
+  .feat-showcase.phone3d-on .phone3d-stage{display:block;grid-column:1;grid-row:1 / span 4;position:sticky;top:calc(var(--nav-h) + 3vh);
     height:calc(100vh - var(--nav-h) - 6vh);align-self:start;}
   .feat-showcase.phone3d-on .feat-showcase-row{grid-column:2;display:flex;align-items:center;min-height:82vh;}
   .feat-showcase.phone3d-on .feat-showcase-img{display:none;}
@@ -507,14 +507,14 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
 .phone3d-stage{display:none;position:relative;}
 .phone3d-stage canvas{width:100%;height:100%;display:block;}
 .phone3d-stage .glass-float{opacity:0;transition:opacity .45s ease;}
-.phone3d-stage[data-s="0"] .g0,.phone3d-stage[data-s="2"] .g2{opacity:1;}
-.phone3d-stage .g0{top:12%;right:5%;left:auto;}
-.phone3d-stage .g2{top:14%;left:5%;right:auto;}
+.phone3d-stage[data-s="2"] .g2,.phone3d-stage[data-s="3"] .g3{opacity:1;}
+.phone3d-stage .g2{top:12%;right:5%;left:auto;}
+.phone3d-stage .g3{top:14%;left:5%;right:auto;}
 </style>
 <script src="app-i18n.js?v=20261018c"></script>
 <script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient
    téléchargés à chaque visite. Changer de langue recharge la page (AppI18n.setAppLanguage). */
-(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261203b"><\/script>');})();</script>
+(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261204a"><\/script>');})();</script>
 <script>if (typeof AppI18n !== 'undefined') AppI18n.initAppLanguage();</script>
 <script src="site-lang-picker.js?v=20261203a" defer></script>
 </head>
@@ -733,7 +733,6 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
       <!-- ── 1. Accueil client ─────────────────────────────── -->
       <div class="feat-showcase-row reveal">
         <div class="feat-showcase-img zoom-feat tilt-3d tilt-noglare">
-          <img class="glass-float glass-tr" src="assets/images/immersif/glass-shield.webp" width="256" height="256" alt="" aria-hidden="true" loading="lazy" decoding="async">
           <img class="app-shot" src="assets/images/app-screens/accueil-client.webp?v=20261201" width="640" height="1373" alt="Accueil de l’application GENESIS côté client : niveau GENESIS, raccourcis et prestataires à la une" loading="lazy" decoding="async">
         </div>
         <div class="feat-showcase-text">
@@ -741,7 +740,7 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
           <div class="feat-card-title" style="font-size:clamp(18px,2.5vw,28px);margin-bottom:16px;">Tableau de bord<br><span class="grad-text">GENESIS</span></div>
           <p class="feat-card-desc" style="font-size:15px;line-height:1.7;">Accédez à vos missions, livrables, paiements et messagerie depuis un espace unifié. Tout est pensé pour aller à l'essentiel rapidement.</p>
           <div style="display:flex;flex-direction:column;gap:10px;margin-top:24px;">
-            <div class="feat-bullet"><i class="fa-solid fa-shield-halved" style="color:var(--gold);"></i>GENESIS SAFE™ — paiement en une fois, avec acompte ou en plusieurs fois</div>
+            <div class="feat-bullet"><i class="fa-solid fa-list-check" style="color:var(--gold);"></i>Suivi de vos prestations en temps réel</div>
             <div class="feat-bullet"><i class="fa-solid fa-comment-dots" style="color:var(--gold);"></i>Messagerie intégrée avec votre prestataire</div>
             <div class="feat-bullet"><i class="fa-solid fa-file-invoice" style="color:var(--gold);"></i>Livrables et documents accessibles à tout moment</div>
           </div>
@@ -765,8 +764,26 @@ footer{background:var(--s1);border-top:1px solid var(--gold-border);padding:64px
         </div>
       </div>
 
-      <!-- ── 3. Jérémie IA ─────────────────────────────────── -->
+      <!-- ── 3. GENESIS SAFE™ (2026-12-04) : vraie capture du portefeuille, prestataire flouté ── -->
       <div class="feat-showcase-row reveal">
+        <div class="feat-showcase-img zoom-feat tilt-3d tilt-noglare">
+          <img class="glass-float glass-tr" src="assets/images/immersif/glass-shield.webp" width="256" height="256" alt="" aria-hidden="true" loading="lazy" decoding="async">
+          <img class="app-shot" src="assets/images/app-screens/genesis-safe.webp?v=20261204" width="640" height="1373" alt="Portefeuille GENESIS SAFE™ de l’application : fonds sécurisés jusqu’à la livraison et paiement versé au prestataire" loading="lazy" decoding="async">
+        </div>
+        <div class="feat-showcase-text">
+          <span class="feat-badge" style="display:inline-block;margin-bottom:16px;">Paiement sécurisé</span>
+          <div class="feat-card-title" style="font-size:clamp(18px,2.5vw,28px);margin-bottom:16px;"><span class="grad-text">GENESIS SAFE™</span><br>Votre paiement protégé</div>
+          <p class="feat-card-desc" style="font-size:15px;line-height:1.7;">Vous payez sur GENESIS, jamais directement au prestataire. En paiement en une fois, l’argent reste sécurisé jusqu’à la livraison.</p>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-top:24px;">
+            <div class="feat-bullet"><i class="fa-solid fa-coins" style="color:var(--gold);"></i>Paiement en une fois, avec acompte ou en plusieurs fois</div>
+            <div class="feat-bullet"><i class="fa-solid fa-credit-card" style="color:var(--gold);"></i>Carte bancaire ou PayPal</div>
+            <div class="feat-bullet"><i class="fa-solid fa-scale-balanced" style="color:var(--gold);"></i>Un litige ? Les versements à venir sont suspendus jusqu’à sa résolution</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── 4. Jérémie IA ─────────────────────────────────── -->
+      <div class="feat-showcase-row feat-showcase-row-rev reveal">
         <div class="feat-showcase-img zoom-feat tilt-3d tilt-noglare">
           <img class="glass-float glass-tl" src="assets/images/immersif/glass-chat.webp" width="256" height="256" alt="" aria-hidden="true" loading="lazy" decoding="async">
           <img class="app-shot" src="assets/images/app-screens/jeremie.webp?v=20261201" width="640" height="1373" alt="Jérémie IA, le conseiller GENESIS, propose des photographes dans la conversation" loading="lazy" decoding="async">
@@ -1236,8 +1253,8 @@ document.querySelectorAll('.reveal').forEach(function(el){ _observer.observe(el)
     var probe = document.createElement('canvas');
     if(!(probe.getContext('webgl') || probe.getContext('experimental-webgl'))) return;
     var rows = [].slice.call(wrap.querySelectorAll('.feat-showcase-row'));
-    if(rows.length !== 3) return;
-    var SCREENS = ['assets/images/app-screens/accueil-client.webp?v=20261201', 'assets/images/app-screens/explorer.webp?v=20261201', 'assets/images/app-screens/jeremie.webp?v=20261201'];
+    var SCREENS = ['assets/images/app-screens/accueil-client.webp?v=20261201', 'assets/images/app-screens/explorer.webp?v=20261201', 'assets/images/app-screens/genesis-safe.webp?v=20261204', 'assets/images/app-screens/jeremie.webp?v=20261201'];
+    if(rows.length !== SCREENS.length) return;   // une rangée = un écran du téléphone
     var started = false;
     var io = new IntersectionObserver(function(es){
       if(started || !es.some(function(e){ return e.isIntersecting; })) return;
@@ -1253,7 +1270,7 @@ document.querySelectorAll('.reveal').forEach(function(el){ _observer.observe(el)
       var T = window.THREE; if(!T) return;
       var stage = document.createElement('div'); stage.className = 'phone3d-stage'; stage.setAttribute('aria-hidden', 'true'); stage.setAttribute('data-s', '0');
       var cv = document.createElement('canvas'); stage.appendChild(cv);
-      [['glass-shield', 'g0'], ['glass-chat', 'g2']].forEach(function(g){
+      [['glass-shield', 'g2'], ['glass-chat', 'g3']].forEach(function(g){
         var im = document.createElement('img'); im.className = 'glass-float ' + g[1]; im.alt = ''; im.width = 256; im.height = 256;
         im.src = 'assets/images/immersif/' + g[0] + '.webp'; stage.appendChild(im);
       });
@@ -1293,19 +1310,21 @@ document.querySelectorAll('.reveal').forEach(function(el){ _observer.observe(el)
           if(ready === SCREENS.length){ front.material.map = texs[0]; front.material.needsUpdate = true; resize(); render(); wrap.classList.add('phone3d-on'); resize(); dirty = true; loop(); }
         }, undefined, function(){ /* écran introuvable : on garde les images d'origine */ });
       });
-      // Défilement → p (0, 1, 2 = les trois textes) ; entre deux textes, un tour complet (écran changé dos au visiteur)
+      // Défilement → p (0 … LAST = les textes) ; entre deux textes, un tour complet (écran changé dos au visiteur)
+      var LAST = rows.length - 1;
       var p = 0, mx = 0, my = 0, cmx = 0, cmy = 0, dirty = true, shown = 0, visible = true;
       function progress(){
         var c = window.innerHeight / 2, cs = rows.map(function(rw){ var b = rw.getBoundingClientRect(); return b.top + b.height / 2; });
-        if(c <= cs[0]) return 0; if(c >= cs[2]) return 2;
-        var k = c < cs[1] ? 0 : 1; return k + (c - cs[k]) / Math.max(1, cs[k + 1] - cs[k]);
+        if(c <= cs[0]) return 0; if(c >= cs[LAST]) return LAST;
+        var k = 0; while(k < LAST - 1 && c >= cs[k + 1]) k++;
+        return k + (c - cs[k]) / Math.max(1, cs[k + 1] - cs[k]);
       }
       function ease(x){ return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
       function pose(){
-        var k = Math.min(1, Math.floor(p)), t = p - k; if(p >= 2){ k = 1; t = 1; }
+        var k = Math.min(LAST - 1, Math.floor(p)), t = p - k; if(p >= LAST){ k = LAST - 1; t = 1; }
         var spin = t < .3 ? 0 : (t > .7 ? 1 : ease((t - .3) / .4));
         var idx = spin < .5 ? k : k + 1;
-        if(p >= 2) idx = 2;
+        if(p >= LAST) idx = LAST;
         if(idx !== shown && texs[idx]){ front.material.map = texs[idx]; front.material.needsUpdate = true; shown = idx; stage.setAttribute('data-s', String(idx)); }
         phone.rotation.y = -.32 + spin * Math.PI * 2 + cmx * .22;
         phone.rotation.x = .06 + cmy * -.12;
