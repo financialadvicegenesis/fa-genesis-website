@@ -358,6 +358,20 @@
             text-align: center;
         }
         .sheet-item:active { opacity: .75; }
+        .sheet-group-label { grid-column: 1 / -1; font-size: 10px; font-weight: 900; letter-spacing: 1.2px; text-transform: uppercase; color: #8a8a8a; margin: 6px 2px -2px; }
+        .admin-sheet-inner { max-height: 86vh; overflow-y: auto; }
+        /* Titres de section : un seul style pour tout l'admin (2026-12-05) */
+        #adminPanel .admin-content-wrap > [id$="Section"] > h2,
+        #adminPanel .admin-content-wrap > [id$="Section"] > div:first-child > h2,
+        #actualitesSection > div:first-child > h2 {
+            font-family: 'Unbounded', cursive !important; font-style: normal !important; font-weight: 900 !important;
+            font-size: clamp(22px, 3vw, 32px) !important; line-height: 1.15 !important; text-transform: uppercase;
+            letter-spacing: .3px; color: #f2f2f2 !important; text-wrap: balance; margin-top: 0 !important;
+        }
+        .admin-content-wrap > [id$="Section"] > h2 { margin-bottom: 20px !important; }
+        .admin-content-wrap > [id$="Section"] > div:first-child:has(> h2) { margin-bottom: 20px !important; }
+        .admin-content-wrap > [id$="Section"] > div:first-child > h2 { margin-bottom: 0 !important; }
+        #adminPanel .admin-content-wrap > [id$="Section"] h2 > i:first-child, #actualitesSection > div:first-child > h2 > i:first-child { color: var(--genesis-yellow, #FFD700) !important; margin-right: 14px !important; font-size: .85em; }
         .sheet-item i { font-size: 20px; color: var(--c-gold); }
         .sheet-item span { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--c-text); }
         .sheet-logout {
@@ -991,26 +1005,58 @@
                 <div class="sheet-item" onclick="showSectionMobile('croissance');closeAdminSheet()">
                     <i class="fas fa-seedling"></i><span>Croissance</span>
                 </div>
+                <div class="sheet-item" onclick="showSectionMobile('invites');closeAdminSheet()">
+                    <i class="fas fa-user-clock"></i><span>Visiteurs sans compte</span>
+                </div>
+                <div class="sheet-group-label">Clients</div>
+                <div class="sheet-item" onclick="showSectionMobile('etudiants');closeAdminSheet()">
+                    <i class="fas fa-id-card"></i><span>Certificats étudiants</span>
+                </div>
+                <div class="sheet-item" onclick="showSectionMobile('niveaux');closeAdminSheet()">
+                    <i class="fas fa-layer-group"></i><span>Niveaux</span>
+                </div>
+                <div class="sheet-group-label">Prestataires</div>
                 <div class="sheet-item" onclick="showSectionMobile('partenaires');closeAdminSheet()">
                     <i class="fas fa-handshake"></i><span>Prestataires</span>
-                </div>
-                <div class="sheet-item" onclick="showSectionMobile('particuliers');closeAdminSheet()">
-                    <i class="fas fa-user"></i><span>Particuliers</span>
-                </div>
-                <div class="sheet-item" onclick="showSectionMobile('entreprises');closeAdminSheet()">
-                    <i class="fas fa-building"></i><span>Entreprises</span>
-                </div>
-                <div class="sheet-item" onclick="showSectionMobile('invites');closeAdminSheet()">
-                    <i class="fas fa-user-clock"></i><span>Invités</span>
-                </div>
-                <div class="sheet-item" onclick="showSectionMobile('offerspush');closeAdminSheet()">
-                    <i class="fas fa-bell"></i><span>Notif. d'offres</span>
                 </div>
                 <div class="sheet-item" onclick="showSectionMobile('prospects');closeAdminSheet()">
                     <i class="fas fa-crosshairs"></i><span>Prospects</span>
                 </div>
+                <div class="sheet-group-label">Paiements</div>
+                <div class="sheet-item" onclick="showSectionMobile('payouts');closeAdminSheet()">
+                    <i class="fas fa-money-bill-transfer"></i><span>Versements</span>
+                </div>
+                <div class="sheet-item" onclick="showSectionMobile('litiges');closeAdminSheet()">
+                    <i class="fas fa-scale-balanced"></i><span>Litiges</span>
+                </div>
+                <div class="sheet-item" onclick="showSectionMobile('marketplace');closeAdminSheet()">
+                    <i class="fa-brands fa-stripe"></i><span>Marketplace</span>
+                </div>
+                <div class="sheet-group-label">Communication</div>
                 <div class="sheet-item" onclick="showSectionMobile('actualites');closeAdminSheet()">
                     <i class="fas fa-newspaper"></i><span>Actualités</span>
+                </div>
+                <div class="sheet-item" onclick="showSectionMobile('evenements');closeAdminSheet()">
+                    <i class="fas fa-calendar-alt"></i><span>Événements</span>
+                </div>
+                <div class="sheet-item" onclick="showSectionMobile('campagnes');closeAdminSheet()">
+                    <i class="fas fa-bullhorn"></i><span>Campagnes</span>
+                </div>
+                <div class="sheet-item" onclick="showSectionMobile('nouvfonct');closeAdminSheet()">
+                    <i class="fas fa-rocket"></i><span>Annonces dans l’app</span>
+                </div>
+                <div class="sheet-item" onclick="showSectionMobile('offerspush');closeAdminSheet()">
+                    <i class="fas fa-bell"></i><span>Notif. d’offres</span>
+                </div>
+                <div class="sheet-group-label">Assistance</div>
+                <div class="sheet-item" onclick="showSectionMobile('support');closeAdminSheet()">
+                    <i class="fas fa-headset"></i><span>Support</span>
+                </div>
+                <div class="sheet-item" onclick="showSectionMobile('moderation');closeAdminSheet()">
+                    <i class="fas fa-user-shield"></i><span>Modération</span>
+                </div>
+                <div class="sheet-item" onclick="showSectionMobile('clienterrors');closeAdminSheet()">
+                    <i class="fas fa-bug"></i><span>Erreurs app</span>
                 </div>
             </div>
             <button class="sheet-logout" onclick="handleLogout()">
@@ -1067,71 +1113,36 @@
                 <button class="sidebar-btn" data-section="croissance" onclick="showSection('croissance')">
                     <i class="fas fa-seedling"></i><span>Croissance</span>
                 </button>
+                <button class="sidebar-btn" data-section="invites" onclick="showSection('invites')">
+                    <i class="fas fa-user-clock"></i><span>Visiteurs sans compte</span>
+                </button>
                 <div class="sidebar-divider"></div>
                 <div class="sidebar-group-label"><i class="fas fa-users"></i>Clients</div>
                 <button class="sidebar-btn" data-section="clients" onclick="showSection('clients')">
-                    <i class="fas fa-users"></i><span>Tous</span>
+                    <i class="fas fa-users"></i><span>Clients</span>
                     <span id="cntClientsAll" class="sidebar-count" style="display:none;"></span>
                 </button>
-                <button class="sidebar-btn sidebar-sub" data-section="clients-etudiants" onclick="showSection('clients-etudiants')">
-                    <i class="fas fa-graduation-cap"></i><span>Étudiants</span>
-                    <span id="cntEtudiants" class="sidebar-count" style="display:none;"></span>
-                </button>
-                <button class="sidebar-btn sidebar-sub" data-section="particuliers" onclick="showSection('particuliers')">
-                    <i class="fas fa-user"></i><span>Particuliers</span>
-                    <span id="cntParticuliers" class="sidebar-count" style="display:none;"></span>
-                </button>
-                <button class="sidebar-btn sidebar-sub" data-section="entreprises" onclick="showSection('entreprises')">
-                    <i class="fas fa-building"></i><span>Entreprises</span>
-                    <span id="cntEntreprises" class="sidebar-count" style="display:none;"></span>
-                </button>
-                <button class="sidebar-btn sidebar-sub" data-section="etudiants" onclick="showSection('etudiants')">
+                <button class="sidebar-btn" data-section="etudiants" onclick="showSection('etudiants')">
                     <i class="fas fa-id-card"></i><span>Certificats étudiants</span>
                     <span id="pendingStudentsBadge" class="sidebar-badge" style="display:none;"></span>
-                </button>
-                <button class="sidebar-btn sidebar-sub" data-section="invites" onclick="showSection('invites')">
-                    <i class="fas fa-user-clock"></i><span>Invités (sans compte)</span>
-                </button>
-                <button class="sidebar-btn" data-section="messages" onclick="showSection('messages')">
-                    <i class="fas fa-envelope"></i><span>Messages</span>
-                    <span id="unreadBadge" class="sidebar-badge" style="display:none;"></span>
-                </button>
-                <button class="sidebar-btn" data-section="commandes" onclick="showSection('commandes')">
-                    <i class="fas fa-receipt"></i><span>Commandes</span>
-                </button>
-                <div class="sidebar-divider"></div>
-                <div class="sidebar-group-label"><i class="fas fa-handshake"></i>Prestataires</div>
-                <button class="sidebar-btn" data-section="partenaires" onclick="showSection('partenaires')">
-                    <i class="fas fa-handshake"></i><span>Tous</span>
-                    <span id="pendingPartnersBadge" class="sidebar-badge" style="display:none;"></span>
-                    <span id="cntPartnersAll" class="sidebar-count" style="display:none;"></span>
-                </button>
-                <button class="sidebar-btn sidebar-sub" data-section="ptn-particuliers" onclick="showSection('ptn-particuliers')">
-                    <i class="fas fa-user-tie"></i><span>Particuliers</span>
-                    <span id="cntPtnParticuliers" class="sidebar-count" style="display:none;"></span>
-                </button>
-                <button class="sidebar-btn sidebar-sub" data-section="ptn-entreprises" onclick="showSection('ptn-entreprises')">
-                    <i class="fas fa-building"></i><span>Entreprises</span>
-                    <span id="cntPtnEntreprises" class="sidebar-count" style="display:none;"></span>
-                </button>
-                <button class="sidebar-btn" data-section="evenements" onclick="showSection('evenements')">
-                    <i class="fas fa-calendar-alt"></i><span>Événements</span>
-                </button>
-                <button class="sidebar-btn" data-section="campagnes" onclick="showSection('campagnes')">
-                    <i class="fas fa-bullhorn"></i><span>Campagnes</span>
-                </button>
-                <button class="sidebar-btn" data-section="offerspush" onclick="showSection('offerspush')">
-                    <i class="fas fa-bell"></i><span>Notif. d'offres</span>
-                </button>
-                <button class="sidebar-btn" data-section="nouvfonct" onclick="showSection('nouvfonct')">
-                    <i class="fas fa-rocket"></i><span>Nouvelles Fonct.</span>
                 </button>
                 <button class="sidebar-btn" data-section="niveaux" onclick="showSection('niveaux')">
                     <i class="fas fa-layer-group"></i><span>Niveaux</span>
                 </button>
                 <div class="sidebar-divider"></div>
-                <button class="sidebar-btn" data-section="marketplace" onclick="showSection('marketplace')">
-                    <i class="fa-brands fa-stripe"></i><span>Marketplace</span>
+                <div class="sidebar-group-label"><i class="fas fa-handshake"></i>Prestataires</div>
+                <button class="sidebar-btn" data-section="partenaires" onclick="showSection('partenaires')">
+                    <i class="fas fa-handshake"></i><span>Prestataires</span>
+                    <span id="pendingPartnersBadge" class="sidebar-badge" style="display:none;"></span>
+                    <span id="cntPartnersAll" class="sidebar-count" style="display:none;"></span>
+                </button>
+                <button class="sidebar-btn" data-section="prospects" onclick="showSection('prospects')">
+                    <i class="fas fa-crosshairs"></i><span>Prospects</span>
+                </button>
+                <div class="sidebar-divider"></div>
+                <div class="sidebar-group-label"><i class="fas fa-receipt"></i>Commandes & paiements</div>
+                <button class="sidebar-btn" data-section="commandes" onclick="showSection('commandes')">
+                    <i class="fas fa-receipt"></i><span>Commandes</span>
                 </button>
                 <button class="sidebar-btn" data-section="payouts" onclick="showSection('payouts')">
                     <i class="fas fa-money-bill-transfer"></i><span>Versements</span>
@@ -1141,23 +1152,42 @@
                     <i class="fas fa-scale-balanced"></i><span>Litiges</span>
                     <span id="pendingDisputesBadge" class="sidebar-badge" style="display:none;"></span>
                 </button>
+                <button class="sidebar-btn" data-section="marketplace" onclick="showSection('marketplace')">
+                    <i class="fa-brands fa-stripe"></i><span>Marketplace</span>
+                </button>
+                <div class="sidebar-divider"></div>
+                <div class="sidebar-group-label"><i class="fas fa-bullhorn"></i>Communication</div>
+                <button class="sidebar-btn" data-section="actualites" onclick="showSection('actualites')">
+                    <i class="fas fa-newspaper"></i><span>Actualités</span>
+                </button>
+                <button class="sidebar-btn" data-section="evenements" onclick="showSection('evenements')">
+                    <i class="fas fa-calendar-alt"></i><span>Événements</span>
+                </button>
+                <button class="sidebar-btn" data-section="campagnes" onclick="showSection('campagnes')">
+                    <i class="fas fa-bullhorn"></i><span>Campagnes</span>
+                </button>
+                <button class="sidebar-btn" data-section="nouvfonct" onclick="showSection('nouvfonct')">
+                    <i class="fas fa-rocket"></i><span>Annonces dans l’app</span>
+                </button>
+                <button class="sidebar-btn" data-section="offerspush" onclick="showSection('offerspush')">
+                    <i class="fas fa-bell"></i><span>Notif. d’offres</span>
+                </button>
+                <div class="sidebar-divider"></div>
+                <div class="sidebar-group-label"><i class="fas fa-headset"></i>Assistance</div>
+                <button class="sidebar-btn" data-section="messages" onclick="showSection('messages')">
+                    <i class="fas fa-envelope"></i><span>Messages du site</span>
+                    <span id="unreadBadge" class="sidebar-badge" style="display:none;"></span>
+                </button>
+                <button class="sidebar-btn" data-section="support" onclick="showSection('support')">
+                    <i class="fas fa-headset"></i><span>Support</span>
+                    <span id="supportBadge" class="sidebar-badge" style="display:none;"></span>
+                </button>
                 <button class="sidebar-btn" data-section="moderation" onclick="showSection('moderation')">
                     <i class="fas fa-user-shield"></i><span>Modération</span>
                     <span id="moderationBadge" class="sidebar-badge" style="display:none;"></span>
                 </button>
                 <button class="sidebar-btn" data-section="clienterrors" onclick="showSection('clienterrors')">
                     <i class="fas fa-bug"></i><span>Erreurs app</span>
-                </button>
-                <button class="sidebar-btn" data-section="support" onclick="showSection('support')">
-                    <i class="fas fa-headset"></i><span>Support</span>
-                    <span id="supportBadge" class="sidebar-badge" style="display:none;"></span>
-                </button>
-                <div class="sidebar-divider"></div>
-                <button class="sidebar-btn" data-section="prospects" onclick="showSection('prospects')">
-                    <i class="fas fa-crosshairs"></i><span>Prospects</span>
-                </button>
-                <button class="sidebar-btn" data-section="actualites" onclick="showSection('actualites')">
-                    <i class="fas fa-newspaper"></i><span>Actualités</span>
                 </button>
             </nav>
         </aside>
@@ -1206,11 +1236,11 @@
                     </h3>
                     <div id="recentPartners"></div>
                 </div>
-<!-- Chat Clients -->
+<!-- Conversations dans l'app (messagerie FA GENESIS + tickets support ouverts) -->
                 <div class="admin-card neo-shadow" id="adminInboxCard">
                     <div class="flex justify-between items-center mb-6 flex-wrap gap-4">
                         <h3 class="text-2xl font-black italic uppercase">
-                            <i class="fas fa-comments mr-2" style="color:var(--genesis-yellow);"></i>Chat Clients
+                            <i class="fas fa-comments mr-2" style="color:var(--genesis-yellow);"></i>Conversations dans l’app
                             <span id="adminInboxBadge" style="display:none;background:#f44336;color:#fff;font-size:12px;font-weight:900;padding:2px 8px;border:2px solid black;margin-left:8px;vertical-align:middle;"></span>
                         </h3>
                         <button onclick="loadAdminInbox()" style="background:var(--genesis-yellow);border:3px solid black;padding:6px 14px;font-weight:900;font-size:12px;cursor:pointer;text-transform:uppercase;">
@@ -1226,7 +1256,7 @@
                     <!-- Vide -->
                     <div id="adminInboxEmpty" style="display:none;text-align:center;padding:2rem;color:#888;">
                         <i class="fas fa-inbox" style="font-size:2rem;margin-bottom:8px;display:block;"></i>
-                        <p style="font-weight:900;text-transform:uppercase;">Aucun message client pour l'instant</p>
+                        <p style="font-weight:900;text-transform:uppercase;">Aucune conversation pour l’instant</p>
                     </div>
 
                     <!-- Liste des conversations par client -->
@@ -1238,7 +1268,7 @@
             <div id="etudiantsSection" class="container mx-auto max-w-7xl" style="display: none;">
                 <div class="flex justify-between items-center mb-8 flex-wrap gap-4">
                     <h2 class="text-5xl font-black italic uppercase text-[var(--genesis-yellow)]">
-                        <i class="fas fa-graduation-cap mr-4"></i>ÉTUDIANTS
+                        <i class="fas fa-id-card mr-4"></i>CERTIFICATS ÉTUDIANTS
                     </h2>
                     <button onclick="loadStudentsList()" style="background:var(--genesis-yellow);border:3px solid black;padding:8px 18px;font-weight:900;font-size:12px;cursor:pointer;text-transform:uppercase;">
                         <i class="fas fa-sync-alt mr-1"></i>Actualiser
@@ -1267,7 +1297,7 @@
             <div id="messagesSection" class="container mx-auto max-w-7xl" style="display: none;">
                 <div class="flex justify-between items-center mb-12 flex-wrap gap-4">
                     <h2 class="text-5xl font-black italic uppercase text-[var(--genesis-yellow)]">
-                        <i class="fas fa-envelope mr-4"></i>MESSAGES
+                        <i class="fas fa-envelope mr-4"></i>MESSAGES DU SITE
                     </h2>
                     <div id="messagesStats" class="text-right"></div>
                 </div>
@@ -1309,8 +1339,8 @@
                 <h2 class="text-5xl font-black italic uppercase mb-8 text-[var(--genesis-yellow)]">
                     <i class="fas fa-receipt mr-4"></i>COMMANDES
                 </h2>
-                <!-- Onglets -->
-                <div style="display:flex;gap:0;border-bottom:4px solid black;margin-bottom:24px;">
+                <!-- Onglets : « Projets GENESIS » masqué (2026-12-05) — plus aucun projet créé depuis la fin de l'incubation -->
+                <div style="display:none;">
                     <button id="cmdTabOrders" onclick="switchCmdTab('orders')" style="padding:10px 24px;font-weight:900;font-size:13px;text-transform:uppercase;border:4px solid black;border-bottom:none;background:var(--genesis-yellow);color:black;cursor:pointer;margin-right:4px;">
                         <i class="fas fa-receipt mr-2"></i>Commandes
                     </button>
@@ -1409,7 +1439,7 @@
                                 <select id="partnerType" required>
                                     <option value="">Sélectionner...</option>
                                     <option value="photographer">Photographe</option>
-                                    <option value="videographer">Vidéographe</option>
+                                    <option value="videographer">Vidéaste</option>
                                     <option value="marketer">Marketeur</option>
                                     <option value="media">Média</option>
                                     <option value="community_manager">Community Manager</option>
@@ -1678,11 +1708,11 @@
                 <div id="campagnesList"></div>
             </div>
 
-            <!-- SECTION NOUVELLES FONCTIONNALITÉS -->
+            <!-- SECTION ANNONCES DANS L'APP (nouvelles fonctionnalités) -->
             <div id="nouvfonctSection" class="container mx-auto max-w-4xl" style="display:none;">
                 <div class="flex justify-between items-center mb-8 flex-wrap gap-4">
                     <h2 class="text-4xl font-black italic uppercase text-[var(--genesis-yellow)]">
-                        <i class="fas fa-rocket mr-4"></i>NOUVELLES FONCTIONNALITÉS
+                        <i class="fas fa-rocket mr-4"></i>ANNONCES DANS L’APP
                     </h2>
                 </div>
                 <div class="admin-card neo-shadow mb-6">
@@ -1714,15 +1744,12 @@
             <div id="niveauxSection" class="container mx-auto max-w-5xl" style="display:none;">
                 <div class="flex justify-between items-center mb-8 flex-wrap gap-4">
                     <h2 class="text-4xl font-black italic uppercase text-[var(--genesis-yellow)]">
-                        <i class="fas fa-layer-group mr-4"></i>NIVEAUX DES UTILISATEURS
+                        <i class="fas fa-layer-group mr-4"></i>NIVEAUX DES CLIENTS
                     </h2>
                     <button onclick="loadUsersByLevel()" class="neo-btn-yellow px-5 py-2 text-sm">
-                        <i class="fas fa-sync-alt mr-2"></i>Rafraîchir
+                        <i class="fas fa-sync-alt mr-2"></i>Actualiser
                     </button>
                 </div>
-                <p style="font-size:13px;color:#888;margin-bottom:20px;line-height:1.6;">
-                    Vue en temps réel des clients par niveau GENESIS — utile avant d'envoyer des emails ciblés sur une nouvelle fonctionnalité.
-                </p>
                 <div id="loyaltyGiftsBox" style="margin-bottom:24px;"></div>
                 <div id="niveauxContent">
                     <p style="color:#888;text-align:center;padding:40px 0;"><i class="fas fa-spinner fa-spin mr-2"></i>Chargement...</p>
@@ -1733,7 +1760,7 @@
             <!-- ===== SECTION MARKETPLACE / STRIPE CONNECT ===== -->
             <div id="marketplaceSection" class="container mx-auto max-w-7xl" style="display: none;">
                 <h2 class="text-3xl font-black mb-6" style="font-family:'Playfair Display',serif;">
-                    <i class="fa-brands fa-stripe mr-3" style="color:var(--genesis-yellow);"></i>MARKETPLACE — PAIEMENTS
+                    <i class="fa-brands fa-stripe mr-3" style="color:var(--genesis-yellow);"></i>MARKETPLACE
                 </h2>
 
                 <!-- Stats (données réelles : commandes + versements) -->
@@ -1760,7 +1787,17 @@
                     </div>
                 </div>
 
-                <!-- Remboursement -->
+                <!-- Remboursement d'une commande validée / livrée -->
+                <div style="background:#111;border:1.5px solid #252510;border-radius:14px;padding:20px;margin-bottom:24px;">
+                    <div style="font-size:14px;font-weight:800;color:#ef4444;margin-bottom:6px;"><i class="fas fa-rotate-left" style="margin-right:8px;"></i>REMBOURSER UNE COMMANDE VALIDÉE OU LIVRÉE</div>
+                    <div style="font-size:11px;color:#aaa;margin-bottom:14px;">Le bouton d'annulation client est bloqué une fois la prestation validée ou livrée (protection anti-fraude). Utilisez ceci pour rembourser quand même une commande dans cet état — rembourse réellement le client (Stripe/PayPal) et récupère l'argent du wallet prestataire si besoin.</div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <input id="forceRefundOrderId" type="text" placeholder="ID de la commande (ex: ORD-A2996D14)" style="flex:1;min-width:220px;background:#1a1a1a;border:1.5px solid #333;border-radius:8px;padding:10px 12px;color:#fff;font-size:13px;">
+                        <button onclick="_adminForceRefund()" style="background:#3a0d0d;color:#ef4444;border:1.5px solid #ef444444;border-radius:8px;padding:10px 16px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;"><i class="fas fa-rotate-left" style="margin-right:6px;"></i>REMBOURSER</button>
+                    </div>
+                    <div id="forceRefundResult" style="margin-top:12px;font-size:12px;color:#aaa;"></div>
+                </div>
+                <!-- Remboursement Stripe manuel -->
                 <div style="background:#111;border:1.5px solid #252510;border-radius:14px;padding:20px;margin-bottom:24px;">
                     <div style="font-size:14px;font-weight:800;color:#ef4444;margin-bottom:6px;"><i class="fa-solid fa-rotate-left" style="margin-right:8px;"></i>REMBOURSEMENT STRIPE MANUEL (CAS PARTICULIERS)</div>
                     <div style="font-size:12px;color:#888;line-height:1.5;margin-bottom:12px;">Pour annuler une commande et rembourser le client, passez par la commande dans <a href="#" onclick="showSection('commandes');return false;" style="color:#FFD700;">Commandes</a> : son statut et le portefeuille du prestataire sont mis à jour. Ce formulaire sert uniquement aux cas que ce circuit ne couvre pas (ex. solde déjà payé) : il rembourse un paiement par carte sans modifier la commande. Paiements PayPal non concernés.</div>
@@ -1789,7 +1826,7 @@
             <!-- ===== SECTION A VALIDER ===== -->
             <div id="payoutsSection" class="container mx-auto max-w-7xl" style="display: none;">
                 <h2 class="text-3xl font-black mb-6" style="font-family:'Playfair Display',serif;">
-                    <i class="fas fa-money-bill-transfer mr-3" style="color:var(--genesis-yellow);"></i>VERSEMENTS EN ATTENTE
+                    <i class="fas fa-money-bill-transfer mr-3" style="color:var(--genesis-yellow);"></i>VERSEMENTS
                 </h2>
                 <div id="pendingPayoutsList" class="space-y-4" style="color:#e0e0e0;">
                     <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
@@ -1802,7 +1839,7 @@
                         <span id="partnerWithdrawalsBadge" style="display:none;background:#ef4444;color:#fff;border-radius:50px;padding:2px 8px;font-size:11px;font-weight:800;"></span>
                     </div>
                     <div id="wiseBalanceStatus" style="margin-bottom:16px;"></div>
-                    <div style="font-size:11px;color:#888;margin-bottom:12px;">Le montant affiché est déjà net de commission (la réduction liée au badge a été appliquée au moment du versement dans le wallet du prestataire, pas ici) — badge et taux affichés à titre de contrôle. Pour un virement fait "à la main" (ex. Boursorama → Wise), cliquez "Marquer comme envoyé" une fois le virement réellement effectué.</div>
+                    <div style="font-size:11px;color:#888;margin-bottom:12px;">Montants nets de la commission de 5 %. Pour un virement fait à la main (ex. Boursorama → Wise), cliquez « Marquer comme envoyé » une fois le virement réellement effectué.</div>
                     <div id="partnerWithdrawalsList" style="color:#e0e0e0;">
                         <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
                     </div>
@@ -1831,16 +1868,6 @@
                     <div id="wiseIbanStatusResult" style="font-size:12px;color:#aaa;">Cliquez "VOIR STATUT" pour lister les prestataires avec IBAN.</div>
                 </div>
 
-                <!-- ── Remboursement admin (commande validée/livrée) ── -->
-                <div style="margin-top:32px;background:#0d0d0d;border:1.5px solid #ef444444;border-radius:14px;padding:20px;">
-                    <h3 style="font-size:16px;font-weight:900;color:#ef4444;margin:0 0 12px;"><i class="fas fa-rotate-left" style="margin-right:8px;"></i>REMBOURSEMENT ADMIN — COMMANDE VALIDÉE/LIVRÉE</h3>
-                    <div style="font-size:11px;color:#aaa;margin-bottom:14px;">Le bouton d'annulation client est bloqué une fois la prestation validée ou livrée (protection anti-fraude). Utilisez ceci pour rembourser quand même une commande dans cet état — rembourse réellement le client (Stripe/PayPal) et récupère l'argent du wallet prestataire si besoin.</div>
-                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                        <input id="forceRefundOrderId" type="text" placeholder="ID de la commande (ex: ORD-A2996D14)" style="flex:1;min-width:220px;background:#1a1a1a;border:1.5px solid #333;border-radius:8px;padding:10px 12px;color:#fff;font-size:13px;">
-                        <button onclick="_adminForceRefund()" style="background:#3a0d0d;color:#ef4444;border:1.5px solid #ef444444;border-radius:8px;padding:10px 16px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;"><i class="fas fa-rotate-left" style="margin-right:6px;"></i>REMBOURSER</button>
-                    </div>
-                    <div id="forceRefundResult" style="margin-top:12px;font-size:12px;color:#aaa;"></div>
-                </div>
             </div>
 
             <!-- ===== SECTION LITIGES ===== -->
@@ -1862,7 +1889,7 @@
             <!-- ===== SECTION MODERATION (anti-contournement messagerie) ===== -->
             <div id="moderationSection" class="container mx-auto max-w-7xl" style="display: none;">
                 <h2 class="text-3xl font-black mb-6" style="font-family:'Playfair Display',serif;">
-                    <i class="fas fa-user-shield mr-3" style="color:var(--genesis-yellow);"></i>MODÉRATION — CONTOURNEMENT MESSAGERIE
+                    <i class="fas fa-user-shield mr-3" style="color:var(--genesis-yellow);"></i>MODÉRATION
                 </h2>
                 <div style="font-size:12px;color:#888;margin-bottom:20px;line-height:1.6;">Détection automatique des tentatives de partage de coordonnées personnelles (téléphone, email, réseaux sociaux) en messagerie avant signature du contrat. Escalade : avertissement aux tentatives 1 et 2, messagerie suspendue à partir de la 3e.</div>
 
@@ -1921,7 +1948,7 @@
             <!-- ===== SECTION ERREURS APP (crash reporter JS côté client) ===== -->
             <div id="clienterrorsSection" class="container mx-auto max-w-7xl" style="display: none;">
                 <h2 class="text-3xl font-black mb-6" style="font-family:'Playfair Display',serif;">
-                    <i class="fas fa-bug mr-3" style="color:var(--genesis-yellow);"></i>ERREURS APP (client + prestataire)
+                    <i class="fas fa-bug mr-3" style="color:var(--genesis-yellow);"></i>ERREURS APP
                 </h2>
                 <div style="font-size:12px;color:#888;margin-bottom:20px;line-height:1.6;">Erreurs JS non gérées remontées automatiquement depuis app.html (window.onerror / promesses rejetées), sur navigateur comme dans l'app Android native. Utile pour diagnostiquer un plantage/écran noir signalé sur un appareil précis sans avoir besoin de le reproduire soi-même.</div>
                 <div id="clientErrorsList" style="color:#e0e0e0;">
@@ -1993,7 +2020,7 @@
             <!-- ===== SECTION INVITÉS (visites sans compte, mesure anonyme) ===== -->
             <div id="invitesSection" class="container mx-auto max-w-7xl" style="display: none;">
                 <h2 class="text-3xl font-black mb-2" style="font-family:'Playfair Display',serif;">
-                    <i class="fas fa-user-clock mr-3" style="color:var(--genesis-yellow);"></i>INVITÉS
+                    <i class="fas fa-user-clock mr-3" style="color:var(--genesis-yellow);"></i>VISITEURS SANS COMPTE
                 </h2>
                 <div style="font-size:12px;color:#888;margin-bottom:18px;line-height:1.6;max-width:760px;">Appareils entrés dans l’app sans compte (« Continuer en tant qu’invité » ou « Je propose mes services »). Chaque appareil reçoit un identifiant anonyme : ni nom, ni e-mail, ni adresse IP ne sont enregistrés, même après une inscription. Les données sont effacées 13 mois après la dernière visite.</div>
                 <div id="gvPeriod" style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">
@@ -2010,7 +2037,7 @@
             <!-- ===== SECTION SUPPORT ===== (doit être HORS de litigesSection) -->
             <div id="supportSection" class="container mx-auto max-w-7xl" style="display: none;">
                 <h2 class="text-3xl font-black mb-6" style="font-family:'Playfair Display',serif;">
-                    <i class="fas fa-headset mr-3" style="color:var(--genesis-yellow);"></i>SUPPORT CLIENT
+                    <i class="fas fa-headset mr-3" style="color:var(--genesis-yellow);"></i>SUPPORT
                 </h2>
                 <div id="supportTicketsList"></div>
                 <div id="supportTicketDetail" style="display:none;"></div>
@@ -2028,7 +2055,7 @@
             <!-- ===== SECTION PROSPECTS ===== -->
             <div id="prospectsSection" class="container mx-auto max-w-7xl" style="display: none;">
                 <h2 class="text-3xl font-black mb-2" style="font-family:'Playfair Display',serif;">
-                    <i class="fas fa-crosshairs mr-3" style="color:var(--genesis-yellow);"></i>PROSPECTS — RECRUTEMENT DE PRESTATAIRES
+                    <i class="fas fa-crosshairs mr-3" style="color:var(--genesis-yellow);"></i>PROSPECTS
                 </h2>
                 <p style="color:#888;font-size:13px;margin-bottom:20px;max-width:820px;line-height:1.6;">Trouvez des professionnels (photographes, vidéastes, marketeurs, graphistes…) à inviter sur GENESIS pour qu'ils s'inscrivent et reçoivent rapidement leurs premiers clients. <strong style="color:#ccc;">Score /9</strong> : plus il est élevé, meilleur est le candidat (bien noté, réalisations visibles, encore de la place pour de nouveaux clients). Un prospect qui s'inscrit passe automatiquement en « Inscrit sur GENESIS ».</p>
 
@@ -2692,7 +2719,9 @@
             document.querySelectorAll('.sidebar-btn').forEach(function(b) {
                 b.classList.remove('sidebar-active');
             });
-            var activeSidebarBtn = document.querySelector('.sidebar-btn[data-section="' + section + '"]');
+            var _navKey = (section === 'particuliers' || section === 'entreprises' || section === 'clients-etudiants') ? 'clients'
+                : ((section === 'ptn-particuliers' || section === 'ptn-entreprises') ? 'partenaires' : section);
+            var activeSidebarBtn = document.querySelector('.sidebar-btn[data-section="' + _navKey + '"]');
             if (activeSidebarBtn) activeSidebarBtn.classList.add('sidebar-active');
         }
 
@@ -4618,7 +4647,7 @@
 
         var PARTNER_TYPE_LABELS = {
             photographer: 'Photographe',
-            videographer: 'Vidéographe',
+            videographer: 'Vidéaste',
             marketer: 'Marketeur',
             media: 'Média',
             community_manager: 'Community Manager',
@@ -8014,7 +8043,6 @@
                         html += '<div style="font-weight:900;font-size:15px;color:#e0e0e0;">' + (w.partner_name || 'Prestataire') + '</div>';
                         html += '<div style="font-size:11px;color:#666;margin-top:3px;">' + (w.partner_email || '') + (dateStr ? ' · ' + dateStr : '') + '</div>';
                         html += '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">';
-                        html += '<span style="background:' + bd.color + '22;color:' + bd.color + ';border:1px solid ' + bd.color + '55;border-radius:6px;padding:2px 8px;font-size:10px;font-weight:800;">' + bd.label + ' — ' + (100 - w.partner_commission_pct) + '% part prestataire</span>';
                         html += '<span style="background:' + st.color + '22;color:' + st.color + ';border:1px solid ' + st.color + '55;border-radius:6px;padding:2px 8px;font-size:10px;font-weight:800;">' + st.label + '</span>';
                         html += '<span style="background:#1a1a1a;color:#aaa;border:1px solid #333;border-radius:6px;padding:2px 8px;font-size:10px;font-weight:800;text-transform:uppercase;">' + (w.method || '') + '</span>';
                         html += '</div>';
@@ -8916,7 +8944,7 @@
                 }
                 if (x.measure) c += '<div class="ga-measure"><strong>À suivre :</strong> ' + _escHtml(x.measure) + '</div>';
                 if (x.channel === 'prospection' || x.channel === 'evenement' || x.channel === 'annonce_app') {
-                    var lbl = x.channel === 'prospection' ? 'Ouvrir Prospects' : (x.channel === 'evenement' ? 'Ouvrir Événements' : 'Ouvrir Nouvelles fonctionnalités');
+                    var lbl = x.channel === 'prospection' ? 'Ouvrir Prospects' : (x.channel === 'evenement' ? 'Ouvrir Événements' : 'Ouvrir Annonces dans l’app');
                     c += '<div><button type="button" class="gr-btn" onclick="_gaGoto(\'' + x.channel + '\', \'' + _escHtml(x.recruit_type || '') + '\')"><i class="fas fa-arrow-right" aria-hidden="true"></i> ' + lbl + '</button></div>';
                 }
                 return c + '</div>';
