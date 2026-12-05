@@ -1053,15 +1053,15 @@
                 <div class="sheet-item" onclick="showSectionMobile('prospects');closeAdminSheet()">
                     <i class="fas fa-crosshairs"></i><span>Prospects</span>
                 </div>
-                <div class="sheet-group-label">Paiements</div>
-                <div class="sheet-item" onclick="showSectionMobile('payouts');closeAdminSheet()">
-                    <i class="fas fa-money-bill-transfer"></i><span>Versements</span>
-                </div>
+                <div class="sheet-group-label">Opérations</div>
                 <div class="sheet-item" onclick="showSectionMobile('litiges');closeAdminSheet()">
                     <i class="fas fa-scale-balanced"></i><span>Litiges</span>
                 </div>
-                <div class="sheet-item" onclick="showSectionMobile('marketplace');closeAdminSheet()">
-                    <i class="fa-brands fa-stripe"></i><span>Marketplace</span>
+                <div class="sheet-item" onclick="showSectionMobile('finance');closeAdminSheet()">
+                    <i class="fas fa-coins"></i><span>Finance</span>
+                </div>
+                <div class="sheet-item" onclick="showSectionMobile('confiance');closeAdminSheet()">
+                    <i class="fas fa-user-shield"></i><span>Confiance et sécurité</span>
                 </div>
                 <div class="sheet-group-label">Communication</div>
                 <div class="sheet-item" onclick="showSectionMobile('actualites');closeAdminSheet()">
@@ -1079,12 +1079,9 @@
                 <div class="sheet-item" onclick="showSectionMobile('offerspush');closeAdminSheet()">
                     <i class="fas fa-bell"></i><span>Notif. d’offres</span>
                 </div>
-                <div class="sheet-group-label">Sécurité et technique</div>
-                <div class="sheet-item" onclick="showSectionMobile('moderation');closeAdminSheet()">
-                    <i class="fas fa-user-shield"></i><span>Modération</span>
-                </div>
-                <div class="sheet-item" onclick="showSectionMobile('clienterrors');closeAdminSheet()">
-                    <i class="fas fa-bug"></i><span>Erreurs app</span>
+                <div class="sheet-group-label">Maintenance</div>
+                <div class="sheet-item" onclick="showSectionMobile('technique');closeAdminSheet()">
+                    <i class="fas fa-screwdriver-wrench"></i><span>Technique</span>
                 </div>
             </div>
             <button class="sheet-logout" onclick="handleLogout()">
@@ -1173,20 +1170,21 @@
                     <i class="fas fa-crosshairs"></i><span>Prospects</span>
                 </button>
                 <div class="sidebar-divider"></div>
-                <div class="sidebar-group-label"><i class="fas fa-receipt"></i>Commandes & paiements</div>
+                <div class="sidebar-group-label"><i class="fas fa-receipt"></i>Opérations</div>
                 <button class="sidebar-btn" data-section="commandes" onclick="showSection('commandes')">
                     <i class="fas fa-receipt"></i><span>Commandes</span>
-                </button>
-                <button class="sidebar-btn" data-section="payouts" onclick="showSection('payouts')">
-                    <i class="fas fa-money-bill-transfer"></i><span>Versements</span>
-                    <span id="pendingPayoutsBadge" class="sidebar-badge" style="display:none;"></span>
                 </button>
                 <button class="sidebar-btn" data-section="litiges" onclick="showSection('litiges')">
                     <i class="fas fa-scale-balanced"></i><span>Litiges</span>
                     <span id="pendingDisputesBadge" class="sidebar-badge" style="display:none;"></span>
                 </button>
-                <button class="sidebar-btn" data-section="marketplace" onclick="showSection('marketplace')">
-                    <i class="fa-brands fa-stripe"></i><span>Marketplace</span>
+                <button class="sidebar-btn" data-section="finance" onclick="showSection('finance')">
+                    <i class="fas fa-coins"></i><span>Finance</span>
+                    <span id="pendingPayoutsBadge" class="sidebar-badge" style="display:none;"></span>
+                </button>
+                <button class="sidebar-btn" data-section="confiance" onclick="showSection('confiance')">
+                    <i class="fas fa-user-shield"></i><span>Confiance et sécurité</span>
+                    <span id="moderationBadge" class="sidebar-badge" style="display:none;"></span>
                 </button>
                 <div class="sidebar-divider"></div>
                 <div class="sidebar-group-label"><i class="fas fa-bullhorn"></i>Communication</div>
@@ -1206,13 +1204,9 @@
                     <i class="fas fa-bell"></i><span>Notif. d’offres</span>
                 </button>
                 <div class="sidebar-divider"></div>
-                <div class="sidebar-group-label"><i class="fas fa-shield-halved"></i>Sécurité et technique</div>
-                <button class="sidebar-btn" data-section="moderation" onclick="showSection('moderation')">
-                    <i class="fas fa-user-shield"></i><span>Modération</span>
-                    <span id="moderationBadge" class="sidebar-badge" style="display:none;"></span>
-                </button>
-                <button class="sidebar-btn" data-section="clienterrors" onclick="showSection('clienterrors')">
-                    <i class="fas fa-bug"></i><span>Erreurs app</span>
+                <div class="sidebar-group-label"><i class="fas fa-screwdriver-wrench"></i>Maintenance</div>
+                <button class="sidebar-btn" data-section="technique" onclick="showSection('technique')">
+                    <i class="fas fa-screwdriver-wrench"></i><span>Technique</span>
                 </button>
             </nav>
         </aside>
@@ -1802,12 +1796,19 @@
             </div>
 
 
-            <!-- ===== SECTION MARKETPLACE / STRIPE CONNECT ===== -->
-            <div id="marketplaceSection" class="container mx-auto max-w-7xl" style="display: none;">
-                <h2 class="text-3xl font-black mb-6" style="font-family:'Playfair Display',serif;">
-                    <i class="fa-brands fa-stripe mr-3" style="color:var(--genesis-yellow);"></i>MARKETPLACE
+            <!-- ===== SECTION FINANCE (2026-12-05) : vue d'ensemble, versements et retraits, remboursements, moyens de versement ===== -->
+            <div id="financeSection" class="container mx-auto max-w-7xl" style="display: none;">
+                <h2 class="text-3xl font-black mb-6">
+                    <i class="fas fa-coins mr-3"></i>FINANCE
                 </h2>
+                <div class="mx-tabs" role="tablist" aria-label="Finance">
+                    <button type="button" class="mx-tab" role="tab" data-mx="overview" onclick="setFinanceTab('overview')"><i class="fas fa-chart-pie"></i>Vue d’ensemble</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="versements" onclick="setFinanceTab('versements')"><i class="fas fa-money-bill-transfer"></i>Versements et retraits<span id="financeVersementsCount" class="mx-count" style="display:none;"></span></button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="refunds" onclick="setFinanceTab('refunds')"><i class="fas fa-rotate-left"></i>Remboursements</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="methods" onclick="setFinanceTab('methods')"><i class="fas fa-building-columns"></i>Moyens de versement</button>
+                </div>
 
+                <div id="fxOverviewPanel" class="mx-panel">
                 <!-- Stats (données réelles : commandes + versements) -->
                 <div id="mkt-stats-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:28px;">
                     <div style="background:#111;border:1.5px solid #252510;border-radius:14px;padding:16px;text-align:center;"><div style="font-size:11px;color:#888;font-weight:700;margin-bottom:4px;">ENCAISSÉ CLIENTS</div><div id="mkt-stat-gross" style="font-size:24px;font-weight:900;color:#FFD700;">—</div><div style="font-size:10px;color:#666;margin-top:4px;">Paiements reçus, hors commandes annulées</div></div>
@@ -1831,7 +1832,40 @@
                         </div>
                     </div>
                 </div>
+                </div>
 
+                <div id="fxVersementsPanel" class="mx-panel" style="display:none;">
+                    <h3 style="font-size:16px;font-weight:900;color:#22c55e;margin:0 0 16px;"><i class="fas fa-money-bill-transfer" style="margin-right:8px;"></i>VERSEMENTS À ENVOYER</h3>
+                <div id="pendingPayoutsList" class="space-y-4" style="color:#e0e0e0;">
+                    <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
+                </div>
+
+                <!-- ── Retraits prestataires (Wise/SEPA/PayPal) ── -->
+                <div style="margin-top:32px;">
+                    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+                        <h3 style="font-size:16px;font-weight:900;color:#00B9FF;margin:0;"><i class="fas fa-hand-holding-dollar" style="margin-right:8px;"></i>RETRAITS PRESTATAIRES</h3>
+                        <span id="partnerWithdrawalsBadge" style="display:none;background:#ef4444;color:#fff;border-radius:50px;padding:2px 8px;font-size:11px;font-weight:800;"></span>
+                    </div>
+                    <div id="wiseBalanceStatus" style="margin-bottom:16px;"></div>
+                    <div style="font-size:11px;color:#888;margin-bottom:12px;">Montants nets de la commission de 5 %. Pour un virement fait à la main (ex. Boursorama → Wise), cliquez « Marquer comme envoyé » une fois le virement réellement effectué.</div>
+                    <div id="partnerWithdrawalsList" style="color:#e0e0e0;">
+                        <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
+                    </div>
+                </div>
+
+                <!-- ── Retraits GENESIS SAFE™ clients (virements manuels) ── -->
+                <div style="margin-top:32px;">
+                    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+                        <h3 style="font-size:16px;font-weight:900;color:#FFD700;margin:0;"><i class="fas fa-shield-halved" style="margin-right:8px;"></i>RETRAITS GENESIS SAFE™ — VIREMENTS CLIENTS</h3>
+                        <span id="clientWithdrawalsBadge" style="display:none;background:#ef4444;color:#fff;border-radius:50px;padding:2px 8px;font-size:11px;font-weight:800;"></span>
+                    </div>
+                    <div id="clientWithdrawalsList" style="color:#e0e0e0;">
+                        <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
+                    </div>
+                </div>
+                </div>
+
+                <div id="fxRefundsPanel" class="mx-panel" style="display:none;">
                 <!-- Remboursement d'une commande validée / livrée -->
                 <div style="background:#111;border:1.5px solid #252510;border-radius:14px;padding:20px;margin-bottom:24px;">
                     <div style="font-size:14px;font-weight:800;color:#ef4444;margin-bottom:6px;"><i class="fas fa-rotate-left" style="margin-right:8px;"></i>REMBOURSER UNE COMMANDE VALIDÉE OU LIVRÉE</div>
@@ -1860,59 +1894,14 @@
                         <button onclick="adminIssueRefund()" style="background:#ef4444;color:#fff;border:none;border-radius:10px;padding:11px;font-size:13px;font-weight:800;cursor:pointer;">REMBOURSER</button>
                     </div>
                 </div>
-
-                <!-- Comptes partenaires Stripe -->
-                <div style="background:#111;border:1.5px solid #252510;border-radius:14px;padding:20px;">
-                    <div style="font-size:14px;font-weight:800;color:#FFD700;margin-bottom:14px;"><i class="fa-solid fa-users" style="margin-right:8px;"></i>MOYENS DE VERSEMENT DES PRESTATAIRES</div>
-                    <div id="mkt-partners-list">Chargement…</div>
-                </div>
-            </div>
-
-            <!-- ===== SECTION A VALIDER ===== -->
-            <div id="payoutsSection" class="container mx-auto max-w-7xl" style="display: none;">
-                <h2 class="text-3xl font-black mb-6" style="font-family:'Playfair Display',serif;">
-                    <i class="fas fa-money-bill-transfer mr-3" style="color:var(--genesis-yellow);"></i>VERSEMENTS
-                </h2>
-                <div id="pendingPayoutsList" class="space-y-4" style="color:#e0e0e0;">
-                    <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
                 </div>
 
-                <!-- ── Retraits prestataires (Wise/SEPA/PayPal) ── -->
-                <div style="margin-top:32px;">
-                    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
-                        <h3 style="font-size:16px;font-weight:900;color:#00B9FF;margin:0;"><i class="fas fa-hand-holding-dollar" style="margin-right:8px;"></i>RETRAITS PRESTATAIRES</h3>
-                        <span id="partnerWithdrawalsBadge" style="display:none;background:#ef4444;color:#fff;border-radius:50px;padding:2px 8px;font-size:11px;font-weight:800;"></span>
-                    </div>
-                    <div id="wiseBalanceStatus" style="margin-bottom:16px;"></div>
-                    <div style="font-size:11px;color:#888;margin-bottom:12px;">Montants nets de la commission de 5 %. Pour un virement fait à la main (ex. Boursorama → Wise), cliquez « Marquer comme envoyé » une fois le virement réellement effectué.</div>
-                    <div id="partnerWithdrawalsList" style="color:#e0e0e0;">
-                        <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
+                <div id="fxMethodsPanel" class="mx-panel" style="display:none;">
+                    <div class="mx-intro">Coordonnées enregistrées par chaque prestataire pour recevoir ses gains.</div>
+                    <div style="background:#111;border:1.5px solid #252510;border-radius:14px;padding:20px;">
+                        <div id="mkt-partners-list">Chargement…</div>
                     </div>
                 </div>
-
-                <!-- ── Retraits GENESIS SAFE™ clients (virements manuels) ── -->
-                <div style="margin-top:32px;">
-                    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
-                        <h3 style="font-size:16px;font-weight:900;color:#FFD700;margin:0;"><i class="fas fa-shield-halved" style="margin-right:8px;"></i>RETRAITS GENESIS SAFE™ — VIREMENTS CLIENTS</h3>
-                        <span id="clientWithdrawalsBadge" style="display:none;background:#ef4444;color:#fff;border-radius:50px;padding:2px 8px;font-size:11px;font-weight:800;"></span>
-                    </div>
-                    <div id="clientWithdrawalsList" style="color:#e0e0e0;">
-                        <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
-                    </div>
-                </div>
-
-                <!-- ── Wise IBAN Management ── -->
-                <div style="margin-top:32px;background:#0d0d0d;border:1.5px solid #00B9FF44;border-radius:14px;padding:20px;">
-                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
-                        <h3 style="font-size:16px;font-weight:900;color:#00B9FF;margin:0;"><i class="fas fa-building-columns" style="margin-right:8px;"></i>WISE — RÉCIPIENDAIRES IBAN</h3>
-                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                            <button onclick="_adminWiseIbanStatus()" style="background:#1a2a3a;color:#00B9FF;border:1.5px solid #00B9FF44;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:800;cursor:pointer;"><i class="fas fa-magnifying-glass" style="margin-right:6px;"></i>VOIR STATUT</button>
-                            <button onclick="_adminWiseRetryAll()" style="background:#0d1a10;color:#4ade80;border:1.5px solid #1a6e3a;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:800;cursor:pointer;"><i class="fas fa-rotate" style="margin-right:6px;"></i>RETRY TOUS</button>
-                        </div>
-                    </div>
-                    <div id="wiseIbanStatusResult" style="font-size:12px;color:#aaa;">Cliquez "VOIR STATUT" pour lister les prestataires avec IBAN.</div>
-                </div>
-
             </div>
 
             <!-- ===== SECTION LITIGES ===== -->
@@ -1931,13 +1920,42 @@
                 </div>
             </div>
 
-            <!-- ===== SECTION MODERATION (anti-contournement messagerie) ===== -->
-            <div id="moderationSection" class="container mx-auto max-w-7xl" style="display: none;">
-                <h2 class="text-3xl font-black mb-6" style="font-family:'Playfair Display',serif;">
-                    <i class="fas fa-user-shield mr-3" style="color:var(--genesis-yellow);"></i>MODÉRATION
+            <!-- ===== SECTION CONFIANCE ET SÉCURITÉ (2026-12-05, ex-Modération) ===== -->
+            <div id="confianceSection" class="container mx-auto max-w-7xl" style="display: none;">
+                <h2 class="text-3xl font-black mb-6">
+                    <i class="fas fa-user-shield mr-3"></i>CONFIANCE ET SÉCURITÉ
                 </h2>
-                <div style="font-size:12px;color:#888;margin-bottom:20px;line-height:1.6;">Détection automatique des tentatives de partage de coordonnées personnelles (téléphone, email, réseaux sociaux) en messagerie avant signature du contrat. Escalade : avertissement aux tentatives 1 et 2, messagerie suspendue à partir de la 3e.</div>
+                <div class="mx-tabs" role="tablist" aria-label="Confiance et sécurité">
+                    <button type="button" class="mx-tab" role="tab" data-mx="images" onclick="setConfianceTab('images')"><i class="fas fa-image"></i>Images à vérifier<span id="trustImagesCount" class="mx-count" style="display:none;"></span></button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="reports" onclick="setConfianceTab('reports')"><i class="fas fa-flag"></i>Signalements</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="contournement" onclick="setConfianceTab('contournement')"><i class="fas fa-user-lock"></i>Contournements</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="links" onclick="setConfianceTab('links')"><i class="fas fa-link-slash"></i>Liens externes</button>
+                </div>
 
+                <div id="tsImagesPanel" class="mx-panel">
+                <div style="margin-bottom:32px;">
+                    <div style="font-size:12px;color:#888;margin-bottom:14px;line-height:1.6;">Photos de portfolio et de prestations que l'analyse automatique (texte + QR codes, sur notre serveur) n'a pas pu trancher : site web, QR code, texte difficile à lire… Elles ne sont <strong>pas visibles des clients</strong> tant que vous n'avez pas décidé. Les images contenant clairement des coordonnées sont refusées automatiquement et n'arrivent pas ici.</div>
+                    <div style="background:#0d0d0d;border:1px dashed rgba(232,70,124,.35);border-radius:10px;padding:12px 14px;margin-bottom:14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+                        <button onclick="_startImageRescan()" id="imageRescanBtn" style="background:#e8467c;color:#fff;border:none;padding:9px 16px;font-weight:800;font-size:12px;border-radius:8px;cursor:pointer;"><i class="fas fa-magnifying-glass mr-1"></i>Analyser les images déjà publiées</button>
+                        <div id="imageRescanStatus" style="font-size:12px;color:#aaa;flex:1;min-width:220px;line-height:1.5;">Images publiées avant la modération automatique. Les images douteuses sont masquées et ajoutées ici pour votre décision — rien n'est supprimé.</div>
+                    </div>
+                    <div id="imageModerationList" style="color:#e0e0e0;">
+                        <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
+                    </div>
+                </div>
+                </div>
+
+                <div id="tsReportsPanel" class="mx-panel" style="display:none;">
+                <div>
+                    <div style="font-size:12px;color:#888;margin-bottom:14px;">Signalements envoyés par un client ou un prestataire depuis une conversation (bouton « Signaler »).</div>
+                    <div id="userReportsList" style="color:#e0e0e0;">
+                        <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
+                    </div>
+                </div>
+                </div>
+
+                <div id="tsContournementPanel" class="mx-panel" style="display:none;">
+                    <div class="mx-intro">Détection automatique des tentatives de partage de coordonnées personnelles (téléphone, email, réseaux sociaux) en messagerie avant signature du contrat. Escalade : avertissement aux tentatives 1 et 2, messagerie suspendue à partir de la 3e.</div>
                 <div style="margin-bottom:32px;">
                     <h3 style="font-size:16px;font-weight:900;color:#ef4444;margin:0 0 14px;"><i class="fas fa-user-lock mr-2"></i>COMPTES AVERTIS / SUSPENDUS</h3>
                     <div id="moderationAccountsList" style="color:#e0e0e0;">
@@ -1951,36 +1969,52 @@
                         <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
                     </div>
                 </div>
-
-                <div style="margin-bottom:32px;">
-                    <h3 style="font-size:16px;font-weight:900;color:#e8467c;margin:0 0 10px;"><i class="fas fa-image mr-2"></i>IMAGES À VÉRIFIER</h3>
-                    <div style="font-size:12px;color:#888;margin-bottom:14px;line-height:1.6;">Photos de portfolio et de prestations que l'analyse automatique (texte + QR codes, sur notre serveur) n'a pas pu trancher : site web, QR code, texte difficile à lire… Elles ne sont <strong>pas visibles des clients</strong> tant que vous n'avez pas décidé. Les images contenant clairement des coordonnées sont refusées automatiquement et n'arrivent pas ici.</div>
-                    <div style="background:#0d0d0d;border:1px dashed rgba(232,70,124,.35);border-radius:10px;padding:12px 14px;margin-bottom:14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-                        <button onclick="_startImageRescan()" id="imageRescanBtn" style="background:#e8467c;color:#fff;border:none;padding:9px 16px;font-weight:800;font-size:12px;border-radius:8px;cursor:pointer;"><i class="fas fa-magnifying-glass mr-1"></i>Analyser les images déjà publiées</button>
-                        <div id="imageRescanStatus" style="font-size:12px;color:#aaa;flex:1;min-width:220px;line-height:1.5;">Images publiées avant la modération automatique. Les images douteuses sont masquées et ajoutées ici pour votre décision — rien n'est supprimé.</div>
-                    </div>
-                    <div id="imageModerationList" style="color:#e0e0e0;">
-                        <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
-                    </div>
                 </div>
 
+                <div id="tsLinksPanel" class="mx-panel" style="display:none;">
                 <div style="margin-bottom:32px;">
-                    <h3 style="font-size:16px;font-weight:900;color:#f59e0b;margin:0 0 10px;"><i class="fas fa-link-slash mr-2"></i>LIENS EXTERNES DANS LES PROFILS (audit)</h3>
                     <div style="font-size:12px;color:#888;margin-bottom:14px;line-height:1.6;">Liens et coordonnées enregistrés <strong>avant</strong> la règle anti-liens (portfolio, légendes, bio, prestations, promotions, réseaux sociaux). Lecture seule : rien n'est supprimé en base. Ces contenus sont déjà <strong>masqués aux clients</strong> ; le prestataire voit ses anciens liens marqués « Lien masqué » et peut les supprimer.</div>
                     <div id="externalLinksAuditList" style="color:#e0e0e0;">
                         <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
                     </div>
                 </div>
+                </div>
+            </div>
 
-                <div>
-                    <h3 style="font-size:16px;font-weight:900;color:#FFD700;margin:0 0 14px;"><i class="fas fa-flag mr-2"></i>SIGNALEMENTS (utilisateur → utilisateur)</h3>
-                    <div style="font-size:12px;color:#888;margin-bottom:14px;">Signalements envoyés par un client ou un prestataire depuis une conversation (bouton "Signaler", distinct de la détection automatique ci-dessus).</div>
-                    <div id="userReportsList" style="color:#e0e0e0;">
+            <!-- ===== SECTION TECHNIQUE (2026-12-05) : erreurs de l'app, destinataires Wise, réparations ===== -->
+            <div id="techniqueSection" class="container mx-auto max-w-7xl" style="display: none;">
+                <h2 class="text-3xl font-black mb-6">
+                    <i class="fas fa-screwdriver-wrench mr-3"></i>TECHNIQUE
+                </h2>
+                <div class="mx-tabs" role="tablist" aria-label="Technique">
+                    <button type="button" class="mx-tab" role="tab" data-mx="errors" onclick="setTechniqueTab('errors')"><i class="fas fa-bug"></i>Erreurs de l’app</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="wise" onclick="setTechniqueTab('wise')"><i class="fas fa-building-columns"></i>Destinataires Wise</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="repair" onclick="setTechniqueTab('repair')"><i class="fas fa-wrench"></i>Réparations</button>
+                </div>
+
+                <div id="tqErrorsPanel" class="mx-panel">
+                    <div class="mx-intro">Erreurs JS non gérées remontées automatiquement depuis app.html (window.onerror / promesses rejetées), sur navigateur comme dans l'app Android native. Utile pour diagnostiquer un plantage/écran noir signalé sur un appareil précis sans avoir besoin de le reproduire soi-même.</div>
+                    <div id="clientErrorsList" style="color:#e0e0e0;">
                         <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
                     </div>
                 </div>
 
-                <div style="margin-top:32px;border-top:1px solid #222;padding-top:24px;">
+                <div id="tqWisePanel" class="mx-panel" style="display:none;">
+                <!-- ── Wise IBAN Management ── -->
+                <div style="background:#0d0d0d;border:1.5px solid #00B9FF44;border-radius:14px;padding:20px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+                        <h3 style="font-size:16px;font-weight:900;color:#00B9FF;margin:0;"><i class="fas fa-building-columns" style="margin-right:8px;"></i>WISE — RÉCIPIENDAIRES IBAN</h3>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <button onclick="_adminWiseIbanStatus()" style="background:#1a2a3a;color:#00B9FF;border:1.5px solid #00B9FF44;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:800;cursor:pointer;"><i class="fas fa-magnifying-glass" style="margin-right:6px;"></i>VOIR STATUT</button>
+                            <button onclick="_adminWiseRetryAll()" style="background:#0d1a10;color:#4ade80;border:1.5px solid #1a6e3a;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:800;cursor:pointer;"><i class="fas fa-rotate" style="margin-right:6px;"></i>RETRY TOUS</button>
+                        </div>
+                    </div>
+                    <div id="wiseIbanStatusResult" style="font-size:12px;color:#aaa;">Cliquez "VOIR STATUT" pour lister les prestataires avec IBAN.</div>
+                </div>
+                </div>
+
+                <div id="tqRepairPanel" class="mx-panel" style="display:none;">
+                <div>
                     <h3 style="font-size:16px;font-weight:900;color:#a78bfa;margin:0 0 10px;"><i class="fas fa-wrench mr-2"></i>RÉPARATION — missions "signées" jamais liées à leur commande</h3>
                     <div style="font-size:12px;color:#888;margin-bottom:14px;line-height:1.6;">Bug corrigé (re-signature d'un contrat en moins de 5 min) : certaines missions restaient affichées "Commande acceptée" côté prestataire au lieu de proposer Accepter/Refuser, car leur demande n'était jamais reliée à la commande payée. Ce bouton retrouve et répare les demandes encore cassées — sans effet sur celles déjà correctement liées. Peut être relancé sans risque.</div>
                     <button onclick="_runLinkSignedRequestsRepair()" id="repairLinkBtn" style="background:#a78bfa;color:#000;border:none;padding:10px 18px;font-weight:800;font-size:13px;border-radius:8px;cursor:pointer;">Lancer la réparation</button>
@@ -1988,16 +2022,6 @@
                     <div id="repairLinkResult" style="margin-top:14px;font-size:12px;color:#e0e0e0;"></div>
                     <div id="diagSignedResult" style="margin-top:14px;font-size:11px;color:#e0e0e0;overflow-x:auto;"></div>
                 </div>
-            </div>
-
-            <!-- ===== SECTION ERREURS APP (crash reporter JS côté client) ===== -->
-            <div id="clienterrorsSection" class="container mx-auto max-w-7xl" style="display: none;">
-                <h2 class="text-3xl font-black mb-6" style="font-family:'Playfair Display',serif;">
-                    <i class="fas fa-bug mr-3" style="color:var(--genesis-yellow);"></i>ERREURS APP
-                </h2>
-                <div style="font-size:12px;color:#888;margin-bottom:20px;line-height:1.6;">Erreurs JS non gérées remontées automatiquement depuis app.html (window.onerror / promesses rejetées), sur navigateur comme dans l'app Android native. Utile pour diagnostiquer un plantage/écran noir signalé sur un appareil précis sans avoir besoin de le reproduire soi-même.</div>
-                <div id="clientErrorsList" style="color:#e0e0e0;">
-                    <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
                 </div>
             </div>
 
@@ -2415,34 +2439,46 @@
             var hash = window.location.hash || '';
             if (hash) {
                 history.replaceState(null, '', window.location.pathname);
-                var supportMatch = hash.match(/^#support-(SUP-[\d]+)$/);
-                if (supportMatch) {
-                    showSection('support');
-                    // openSupportTicket est dans le même <script> tardif que les deux fonctions
-                    // ci-dessus — même correctif préventif, même si ce chemin conditionnel
-                    // n'a pas encore été vu planter en pratique.
-                    setTimeout(function(){ if (typeof openSupportTicket === 'function') openSupportTicket(supportMatch[1]); }, 0);
-                } else if (hash === '#open-disputes' || hash === '#litiges') {
-                    showSection('litiges');
-                } else if (hash === '#open-contournement' || hash === '#moderation') {
-                    showSection('moderation');
-                } else if (hash === '#open-partners' || hash === '#partenaires') {
-                    showSection('partenaires');
-                } else if (hash === '#open-clients' || hash === '#clients') {
-                    showSection('clients');
-                } else if (hash === '#messages' || hash === '#open-messages') {
-                    showSection('messages');
-                } else if (hash === '#messagerie' || hash === '#conversations') {
-                    showSection(hash.slice(1));
-                } else if (hash === '#commandes' || hash === '#open-commandes') {
-                    showSection('commandes');
-                } else if (hash === '#croissance') {
-                    showSection('croissance');
-                } else if (hash === '#linkedin') {
-                    showSection('croissance');
-                    setTimeout(function(){ if (typeof toggleLinkedinPanel === 'function') toggleLinkedinPanel(true); }, 0);
-                }
+                _adminRouteHash(hash);
             }
+        }
+
+        // Liens vers l'admin (notifications, e-mails, cloche) : UN seul routeur (2026-12-05).
+        // Accepte '#payouts' comme '/admin.html#payouts'. Renvoie false si le lien est inconnu.
+        function _adminRouteHash(hash) {
+            // Table locale (pas un var du bloc) : la fonction sert dès le chargement, avant que
+            // la suite du <script> n'ait été exécutée.
+            var ADMIN_HASH_ROUTES = {
+                '#open-disputes': ['litiges'], '#litiges': ['litiges'],
+                '#open-contournement': ['confiance', 'contournement'], '#open-images': ['confiance', 'images'],
+                '#open-reports': ['confiance', 'reports'], '#moderation': ['confiance'], '#confiance': ['confiance'],
+                '#payouts': ['finance', 'versements'], '#finance': ['finance'], '#marketplace': ['finance', 'overview'],
+                '#technique': ['technique'],
+                '#open-partners': ['partenaires'], '#partenaires': ['partenaires'],
+                '#open-clients': ['clients'], '#clients': ['clients'],
+                '#messages': ['messages'], '#open-messages': ['messages'], '#messagerie': ['messagerie'], '#conversations': ['conversations'],
+                '#commandes': ['commandes'], '#open-commandes': ['commandes'],
+                '#croissance': ['croissance'], '#niveaux': ['niveaux']
+            };
+            hash = String(hash || '');
+            var i = hash.lastIndexOf('#');
+            hash = i === -1 ? '#' + hash : hash.slice(i);
+            var supportMatch = hash.match(/^#support-(SUP-[\d]+)$/);
+            if (supportMatch) {
+                showSection('support');
+                // openSupportTicket est définie dans le <script> plus tardif du document.
+                _whenDefined('openSupportTicket', function() { openSupportTicket(supportMatch[1]); });
+                return true;
+            }
+            if (hash === '#linkedin') {
+                showSection('croissance');
+                _whenDefined('toggleLinkedinPanel', function() { toggleLinkedinPanel(true); });
+                return true;
+            }
+            var r = ADMIN_HASH_ROUTES[hash];
+            if (!r) return false;
+            showSection(r[0], r[1]);
+            return true;
         }
 
         function handleLogout() {
@@ -2611,12 +2647,18 @@
             }
         }
 
-        function showSection(section) {
-            // Messagerie (2026-12-05) : 'messages', 'support' et 'conversations' ouvrent l'onglet correspondant.
-            var _mxTab = null;
+        function showSection(section, tab) {
+            // Pages à onglets (2026-12-05) : tab = onglet à ouvrir. Les anciennes sections restent des
+            // alias : 'messages' / 'support' / 'conversations' → Messagerie ; 'payouts' / 'marketplace'
+            // → Finance ; 'moderation' → Confiance et sécurité ; 'clienterrors' → Technique.
+            var _mxTab = tab || null;
             if (section === 'messages') { section = 'messagerie'; _mxTab = 'site'; }
             else if (section === 'support') { section = 'messagerie'; _mxTab = 'support'; }
             else if (section === 'conversations') { section = 'messagerie'; _mxTab = 'app'; }
+            else if (section === 'payouts') { section = 'finance'; _mxTab = 'versements'; }
+            else if (section === 'marketplace') { section = 'finance'; _mxTab = 'overview'; }
+            else if (section === 'moderation') { section = 'confiance'; }
+            else if (section === 'clienterrors') { section = 'technique'; _mxTab = 'errors'; }
             var messagerieEl = document.getElementById('messagerieSection');
             if (messagerieEl) messagerieEl.style.display = 'none';
             document.getElementById('dashboardSection').style.display = 'none';
@@ -2626,20 +2668,14 @@
             document.getElementById('partenairesSection').style.display = 'none';
             var evenementsEl = document.getElementById('evenementsSection');
             if (evenementsEl) evenementsEl.style.display = 'none';
-            var payoutsEl = document.getElementById('payoutsSection');
-            if (payoutsEl) payoutsEl.style.display = 'none';
+            var financeEl = document.getElementById('financeSection');
+            if (financeEl) financeEl.style.display = 'none';
             // Le rafraîchissement auto du solde Wise (voir _loadWiseBalanceStatus) ne doit tourner
-            // que pendant que cet onglet est réellement affiché — sans ça, quitter "Paiements"
-            // laisserait l'appel réseau continuer indéfiniment en arrière-plan.
-            if (typeof _wiseBalanceRefreshInterval !== 'undefined' && _wiseBalanceRefreshInterval) {
-                clearInterval(_wiseBalanceRefreshInterval);
-                _wiseBalanceRefreshInterval = null;
-            }
-            var marketplaceEl = document.getElementById('marketplaceSection');
-            if (marketplaceEl) marketplaceEl.style.display = 'none';
+            // que pendant que l'onglet Finance › Versements et retraits est réellement affiché.
+            _stopWiseBalanceRefresh();
             var litigesEl = document.getElementById('litigesSection');
-            var moderationEl = document.getElementById('moderationSection');
-            var clienterrorsEl = document.getElementById('clienterrorsSection');
+            var confianceEl = document.getElementById('confianceSection');
+            var techniqueEl = document.getElementById('techniqueSection');
             var supportEl = document.getElementById('supportSection');
             var prospectsEl = document.getElementById('prospectsSection');
             var offersPushEl = document.getElementById('offerspushSection');
@@ -2655,8 +2691,8 @@
             var croissanceEl = document.getElementById('croissanceSection');
             if (croissanceEl) croissanceEl.style.display = 'none';
             if (litigesEl) litigesEl.style.display = 'none';
-            if (moderationEl) moderationEl.style.display = 'none';
-            if (clienterrorsEl) clienterrorsEl.style.display = 'none';
+            if (confianceEl) confianceEl.style.display = 'none';
+            if (techniqueEl) techniqueEl.style.display = 'none';
             if (supportEl) supportEl.style.display = 'none';
             if (prospectsEl) prospectsEl.style.display = 'none';
             if (campagnesEl) campagnesEl.style.display = 'none';
@@ -2688,19 +2724,9 @@
             } else if (section === 'evenements') {
                 if (evenementsEl) evenementsEl.style.display = 'block';
                 loadEventsList();
-            } else if (section === 'marketplace') {
-                if (marketplaceEl) marketplaceEl.style.display = 'block';
-                loadMarketplaceDashboard();
-            } else if (section === 'payouts') {
-                if (payoutsEl) payoutsEl.style.display = 'block';
-                loadPendingPayouts();
-                loadPartnerWithdrawals();
-                loadClientWithdrawals();
-                _loadWiseBalanceStatus();
-                // Rafraîchi automatiquement toutes les 20s tant que cet onglet reste ouvert —
-                // demandé explicitement : savoir dès que le réapprovisionnement Wise arrive
-                // réellement, sans avoir à changer d'onglet et revenir pour forcer un rechargement.
-                _wiseBalanceRefreshInterval = setInterval(_loadWiseBalanceStatus, 20000);
+            } else if (section === 'finance') {
+                if (financeEl) financeEl.style.display = 'block';
+                setFinanceTab(_mxTab || _defaultFinanceTab());
             } else if (section === 'litiges') {
                 if (litigesEl) litigesEl.style.display = 'block';
                 // loadAdminDisputes est définie dans le <script> plus tardif du document (après
@@ -2712,16 +2738,15 @@
                 // où, sans rien casser pour les appels normaux (clic sidebar, bien après chargement).
                 if (typeof loadAdminDisputes === 'function') loadAdminDisputes();
                 else setTimeout(function(){ if (typeof loadAdminDisputes === 'function') loadAdminDisputes(); }, 0);
-            } else if (section === 'moderation') {
-                if (moderationEl) moderationEl.style.display = 'block';
-                // Même précaution — loadModerationPanel est aussi définie dans le <script> plus
-                // tardif du document (section atteignable via le deep-link #moderation/
-                // #open-contournement au chargement de showAdminPanel()).
-                if (typeof loadModerationPanel === 'function') loadModerationPanel();
-                else setTimeout(function(){ if (typeof loadModerationPanel === 'function') loadModerationPanel(); }, 0);
-            } else if (section === 'clienterrors') {
-                if (clienterrorsEl) clienterrorsEl.style.display = 'block';
-                loadClientErrors();
+            } else if (section === 'confiance') {
+                if (confianceEl) confianceEl.style.display = 'block';
+                setConfianceTab(_mxTab || _defaultConfianceTab());
+                // loadModerationPanel est définie dans le <script> plus tardif du document (page
+                // atteignable par lien direct au chargement de showAdminPanel()).
+                _whenDefined('loadModerationPanel', function() { loadModerationPanel(); });
+            } else if (section === 'technique') {
+                if (techniqueEl) techniqueEl.style.display = 'block';
+                setTechniqueTab(_mxTab || _tqCurrent);
             } else if (section === 'prospects') {
                 if (prospectsEl) prospectsEl.style.display = 'block';
                 loadAdminProspects();
@@ -2794,6 +2819,76 @@
             }
         }
 
+        // ── Pages à onglets (2026-12-05) : un seul onglet visible à la fois ──
+        function _showTabPanel(sectionId, panels, tab) {
+            Object.keys(panels).forEach(function(k) {
+                var p = document.getElementById(panels[k]); if (p) p.style.display = k === tab ? 'block' : 'none';
+            });
+            document.querySelectorAll('#' + sectionId + ' .mx-tab').forEach(function(b) {
+                var on = b.getAttribute('data-mx') === tab;
+                b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+        }
+        // Appelle cb dès que la fonction `name` existe (définie dans un <script> plus tardif).
+        function _whenDefined(name, cb, n) {
+            if (typeof window[name] === 'function') { cb(); return; }
+            if ((n || 0) < 60) setTimeout(function() { _whenDefined(name, cb, (n || 0) + 1); }, 50);
+        }
+        function _todoCount(k) { var t = window._adminTodo && window._adminTodo.items; return (t && t[k] && t[k].count) || 0; }
+        function _stopWiseBalanceRefresh() {
+            if (typeof _wiseBalanceRefreshInterval !== 'undefined' && _wiseBalanceRefreshInterval) {
+                clearInterval(_wiseBalanceRefreshInterval);
+                _wiseBalanceRefreshInterval = null;
+            }
+        }
+
+        // Finance : Vue d'ensemble, Versements et retraits, Remboursements, Moyens de versement
+        // Sans valeur initiale : un lien direct (#payouts) ouvre l’onglet AVANT que cette ligne ne s’exécute.
+        var _fxCurrent;
+        function _defaultFinanceTab() {
+            if (_todoCount('payouts') + _todoCount('partner_withdrawals') + _todoCount('client_withdrawals') > 0) return 'versements';
+            return _fxCurrent || 'overview';
+        }
+        function setFinanceTab(tab) {
+            _fxCurrent = tab = ({ overview: 1, versements: 1, refunds: 1, methods: 1 })[tab] ? tab : 'overview';
+            _showTabPanel('financeSection', { overview: 'fxOverviewPanel', versements: 'fxVersementsPanel', refunds: 'fxRefundsPanel', methods: 'fxMethodsPanel' }, tab);
+            _stopWiseBalanceRefresh();
+            if (tab === 'overview' || tab === 'methods') {
+                _whenDefined('loadMarketplaceDashboard', function() { loadMarketplaceDashboard(); });
+            } else if (tab === 'versements') {
+                _whenDefined('loadPendingPayouts', function() {
+                    if (_fxCurrent !== 'versements') return;
+                    loadPendingPayouts();
+                    loadPartnerWithdrawals();
+                    loadClientWithdrawals();
+                    _loadWiseBalanceStatus();
+                    // Solde Wise rafraîchi toutes les 20 s tant que cet onglet reste ouvert (savoir dès
+                    // que le réapprovisionnement arrive) ; arrêté en changeant d'onglet ou de page.
+                    _stopWiseBalanceRefresh();
+                    _wiseBalanceRefreshInterval = setInterval(_loadWiseBalanceStatus, 20000);
+                });
+            }
+        }
+
+        // Confiance et sécurité : Images à vérifier, Signalements, Contournements, Liens externes
+        var _tsCurrent;
+        function _defaultConfianceTab() {
+            if (_todoCount('images') > 0) return 'images';
+            return _tsCurrent || 'contournement';
+        }
+        function setConfianceTab(tab) {
+            _tsCurrent = tab = ({ images: 1, reports: 1, contournement: 1, links: 1 })[tab] ? tab : 'images';
+            _showTabPanel('confianceSection', { images: 'tsImagesPanel', reports: 'tsReportsPanel', contournement: 'tsContournementPanel', links: 'tsLinksPanel' }, tab);
+        }
+
+        // Technique : Erreurs de l'app, Destinataires Wise, Réparations
+        var _tqCurrent;
+        function setTechniqueTab(tab) {
+            _tqCurrent = tab = ({ errors: 1, wise: 1, repair: 1 })[tab] ? tab : 'errors';
+            _showTabPanel('techniqueSection', { errors: 'tqErrorsPanel', wise: 'tqWisePanel', repair: 'tqRepairPanel' }, tab);
+            if (tab === 'errors') _whenDefined('loadClientErrors', function() { loadClientErrors(); });
+        }
+
         // ── « À traiter » (2026-12-05) : GET /api/admin/todo = une seule source pour l'accueil
         // ET les compteurs du menu (Versements et Litiges n'avaient jamais été remplis). ──
         var TODO_DEFS = [
@@ -2803,10 +2898,10 @@
             { k: 'site_messages', label: 'Messages du site non lus', icon: 'fa-envelope', color: '#f59e0b', go: function() { if (typeof openContactReplies === 'function') openContactReplies(); else showSection('messages'); } },
             { k: 'verification', label: 'Dossiers prestataires à examiner', icon: 'fa-id-badge', color: '#60a5fa', go: function() { showSection('partenaires'); } },
             { k: 'students', label: 'Certificats étudiants à vérifier', icon: 'fa-id-card', color: '#60a5fa', go: function() { showSection('etudiants'); } },
-            { k: 'payouts', label: 'Versements à envoyer aux prestataires', icon: 'fa-money-bill-transfer', color: '#22c55e', go: function() { showSection('payouts'); } },
-            { k: 'partner_withdrawals', label: 'Retraits prestataires à traiter', icon: 'fa-hand-holding-dollar', color: '#22c55e', go: function() { showSection('payouts'); _scrollToId('partnerWithdrawalsList'); } },
-            { k: 'client_withdrawals', label: 'Virements GENESIS SAFE à faire aux clients', icon: 'fa-shield-halved', color: '#22c55e', go: function() { showSection('payouts'); _scrollToId('clientWithdrawalsList'); } },
-            { k: 'images', label: 'Images à vérifier', icon: 'fa-image', color: '#e8467c', go: function() { showSection('moderation'); _scrollToId('imageModerationList'); } }
+            { k: 'payouts', label: 'Versements à envoyer aux prestataires', icon: 'fa-money-bill-transfer', color: '#22c55e', go: function() { showSection('finance', 'versements'); } },
+            { k: 'partner_withdrawals', label: 'Retraits prestataires à traiter', icon: 'fa-hand-holding-dollar', color: '#22c55e', go: function() { showSection('finance', 'versements'); _scrollToId('partnerWithdrawalsList'); } },
+            { k: 'client_withdrawals', label: 'Virements GENESIS SAFE à faire aux clients', icon: 'fa-shield-halved', color: '#22c55e', go: function() { showSection('finance', 'versements'); _scrollToId('clientWithdrawalsList'); } },
+            { k: 'images', label: 'Images à vérifier', icon: 'fa-image', color: '#e8467c', go: function() { showSection('confiance', 'images'); } }
         ];
         function _scrollToId(id) {
             setTimeout(function() { var el = document.getElementById(id); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 350);
@@ -2850,7 +2945,9 @@
                 _setBadge('pendingStudentsBadge', n('students'));
                 _setBadge('pendingPayoutsBadge', n('payouts') + n('partner_withdrawals') + n('client_withdrawals'));
                 _setBadge('pendingDisputesBadge', n('disputes'));
+                _setBadge('financeVersementsCount', n('payouts') + n('partner_withdrawals') + n('client_withdrawals'));
                 _setBadge('moderationBadge', n('images'));
+                _setBadge('trustImagesCount', n('images'));
                 if (!list || !sum) return;
                 var rows = TODO_DEFS.filter(function(d) { return n(d.k) > 0; });
                 if (!rows.length) {
@@ -6708,21 +6805,7 @@
             if (!event.data || event.data.action !== 'deep-link') return;
             var hash = event.data.hash || '';
             if (!hash || typeof showSection !== 'function') return;
-            if (hash.indexOf('open-disputes') !== -1 || hash === 'litiges') {
-                showSection('litiges');
-            } else if (hash.indexOf('open-contournement') !== -1 || hash === 'moderation') {
-                showSection('moderation');
-            } else if (hash.indexOf('open-partners') !== -1 || hash === 'partenaires') {
-                showSection('partenaires');
-            } else if (hash === 'messages' || hash === 'open-messages') {
-                showSection('messages');
-            } else if (hash === 'commandes' || hash === 'open-commandes') {
-                showSection('commandes');
-            } else if (/^support-(SUP-\d+)$/.test(hash)) {
-                var id = hash.replace('support-', '');
-                showSection('support');
-                setTimeout(function() { if (typeof openSupportTicket === 'function') openSupportTicket(id); }, 300);
-            }
+            _adminRouteHash(hash);
         });
     }
 
@@ -8050,7 +8133,7 @@
                             time: n.created_at ? new Date(n.created_at).toLocaleString('fr-FR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '',
                             unread: !n.read,
                             notifId: n.id,
-                            action: n.link ? ('window.location.hash=\'' + n.link.replace(/'/g,'') + '\'') : ''
+                            action: n.link ? ('_adminRouteHash(\'' + n.link.replace(/['"\\]/g, '') + '\')') : ''
                         });
                     });
                     if (!listEl) return;
@@ -8065,7 +8148,7 @@
                         var bg = item.unread ? 'rgba(255,215,0,0.04)' : '';
                         var dot = item.unread ? '<span style="width:7px;height:7px;background:#FFD700;border-radius:50%;flex-shrink:0;margin-top:4px;"></span>' : '<span style="width:7px;height:7px;flex-shrink:0;"></span>';
                         html += '<div style="display:flex;align-items:flex-start;gap:10px;padding:11px 14px;border-bottom:1px solid rgba(255,255,255,.07);cursor:pointer;background:' + bg + ';transition:background .15s;"'
-                            + (item.action ? ' onclick="' + item.action + '"' : '') + '>';
+                            + (item.action ? ' onclick="' + item.action + ';var _np=document.getElementById(\'adminNotifPanel\');if(_np)_np.style.display=\'none\';"' : '') + '>';
                         html += '<i class="fas ' + item.icon + '" style="font-size:14px;color:' + item.color + ';width:18px;flex-shrink:0;margin-top:2px;"></i>';
                         html += '<div style="flex:1;min-width:0;">';
                         if (item.title) html += '<div style="font-size:12px;font-weight:700;color:#e0e0e0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + item.title + '</div>';

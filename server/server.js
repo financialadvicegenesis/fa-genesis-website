@@ -14995,7 +14995,7 @@ app.post('/api/report-user', function(req, res) {
         notifyUser(null, 'admin', 'user_report',
             '🚩 Signalement — ' + reporterLabel,
             (reporterType === 'partner' ? 'Prestataire' : 'Client') + ' ' + reporterLabel + ' a signalé ' + (reportedType === 'partner' ? 'le prestataire' : 'le client') + ' ' + reportedId + ' : ' + reason.substring(0, 150),
-            '/admin.html#moderation');
+            '/admin.html#open-reports');
 
         res.json({ ok: true, report: report });
     } catch (err) {
@@ -17508,7 +17508,7 @@ function notifyAdminPendingImages(partner, count) {
     const name = ((partner.prenom || '') + ' ' + (partner.nom || '')).trim() || partner.email;
     notifyUser(null, 'admin', 'image_moderation', '🖼️ Image à vérifier — ' + name,
         count + ' image(s) de ' + name + ' en attente de validation (coordonnées ou lien possible). Elles ne sont pas visibles des clients avant votre décision.',
-        '/admin.html#open-contournement');
+        '/admin.html#open-images');
 }
 
 // Vérification immédiate d'une image dès sa sélection dans l'app (retour instantané au
@@ -29854,7 +29854,7 @@ async function _runImageRescan(jobs) {
     console.log('[IMAGE-RESCAN] Terminé :', JSON.stringify(_imageRescan));
     if (_imageRescan.flagged) {
         notifyUser(null, 'admin', 'image_moderation', '🖼️ Analyse des anciennes images terminée',
-            _imageRescan.flagged + ' image(s) déjà publiée(s) masquée(s) en attente de votre vérification.', '/admin.html#open-contournement');
+            _imageRescan.flagged + ' image(s) déjà publiée(s) masquée(s) en attente de votre vérification.', '/admin.html#open-images');
     }
 }
 app.get('/api/admin/image-moderation/rescan', function(req, res) {
