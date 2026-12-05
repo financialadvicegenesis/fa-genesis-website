@@ -523,6 +523,17 @@
         .cls-tile:focus-visible { outline: 2px solid #FFD700; outline-offset: 2px; }
         .cls-tile.on .cls-lbl, .cls-tile.on .cls-sub { color: #0a0a0a; }
         .cls-tile.on .cls-num { color: #0a0a0a !important; }
+        /* Prestataires par métier (2026-12-05) */
+        .trade-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .trade-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; border: 1px solid #3a3a3a; background: #111; color: #d4d4d4; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+        .trade-chip b { font-variant-numeric: tabular-nums; color: #FFD700; font-weight: 900; }
+        .trade-chip:hover { border-color: rgba(255,215,0,.5); }
+        .trade-chip:focus-visible { outline: 2px solid #FFD700; outline-offset: 2px; }
+        .trade-chip.on { background: #FFD700; border-color: #FFD700; color: #0a0a0a; }
+        .trade-chip.on b { color: #0a0a0a; }
+        .trade-focus { margin-top: 10px; font-size: 12.5px; color: #bbb; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+        .trade-focus button { background: none; border: none; padding: 0; color: #FFD700; font: inherit; font-weight: 800; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+        .gr-table tr.gr-focus td { background: rgba(255,215,0,.10); }
         .cls-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
         .cls-split-col { background: #111; border: 1px solid #2a2a2a; border-radius: 14px; padding: 16px 18px; }
         .cls-split-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
@@ -1466,6 +1477,11 @@
                     <button type="button" class="cls-tile" data-pcat="particulier" data-color="#22c55e" onclick="setPartnerCategory('particulier')"><span class="cls-num">–</span><span class="cls-lbl">Particuliers (indépendants)</span><span class="cls-sub"></span></button>
                     <button type="button" class="cls-tile" data-pcat="entreprise" data-color="#60a5fa" onclick="setPartnerCategory('entreprise')"><span class="cls-num">–</span><span class="cls-lbl">Entreprises</span><span class="cls-sub"></span></button>
                     <button type="button" class="cls-tile" data-pcat="none" data-color="#f59e0b" onclick="setPartnerCategory('none')" style="display:none;"><span class="cls-num">–</span><span class="cls-lbl">À classer</span><span class="cls-sub">Statut non déclaré</span></button>
+                </div>
+                <!-- Prestataires par métier (2026-12-05) : un prestataire à plusieurs métiers compte dans chacun -->
+                <div class="mb-6" id="partnerTradeWrap" style="display:none;">
+                    <div class="trade-chips" id="partnerTradeChips" role="group" aria-label="Filtrer par métier"></div>
+                    <div class="trade-focus" id="partnerTradeFocus" style="display:none;"></div>
                 </div>
 
                 <!-- Liste des partenaires -->
@@ -4927,6 +4943,50 @@
             } catch (e) { alert('Erreur de connexion'); }
         }
 
+        // ── Prestataires par métier (2026-12-05) ──
+        // Métier principal + métiers secondaires : un prestataire photographe ET vidéographe compte
+        // dans les deux pastilles (la somme des pastilles peut donc dépasser le total).
+        var _partnerTradeFilter = 'all';
+        function partnerTradesOf(p) {
+            return [p && p.partner_type].concat(partnerSecondaryTypes(p)).filter(function(t, i, a) { return t && a.indexOf(t) === i; });
+        }
+        function renderPartnerTradeChips(list) {
+            var wrap = document.getElementById('partnerTradeWrap'), box = document.getElementById('partnerTradeChips'), focus = document.getElementById('partnerTradeFocus');
+            if (!wrap || !box) return;
+            var n = {}, act = {};
+            (list || []).forEach(function(p) {
+                partnerTradesOf(p).forEach(function(t) { n[t] = (n[t] || 0) + 1; if (p.accountStatus === 'active') act[t] = (act[t] || 0) + 1; });
+            });
+            var types = Object.keys(n).sort(function(a, b) { return n[b] - n[a] || String(PARTNER_TYPE_LABELS[a] || a).localeCompare(String(PARTNER_TYPE_LABELS[b] || b), 'fr'); });
+            if (_partnerTradeFilter !== 'all' && !n[_partnerTradeFilter]) _partnerTradeFilter = 'all';
+            if (!types.length) { wrap.style.display = 'none'; return; }
+            wrap.style.display = '';
+            function chip(t, label, count, title) {
+                var on = _partnerTradeFilter === t;
+                return '<button type="button" class="trade-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" title="' + _escHtml(title) + '" onclick="setPartnerTrade(\'' + _escHtml(t) + '\')">' + _escHtml(label) + ' <b>' + count + '</b></button>';
+            }
+            var h = chip('all', 'Tous les métiers', (list || []).length, 'Tous les prestataires de la liste');
+            types.forEach(function(t) {
+                var a = act[t] || 0;
+                h += chip(t, t === 'other' ? 'Autre' : (PARTNER_TYPE_LABELS[t] || t), n[t], 'dont ' + a + ' actif' + (a > 1 ? 's' : ''));
+            });
+            box.innerHTML = h;
+            if (!focus) return;
+            if (_partnerTradeFilter === 'all' || _partnerTradeFilter === 'other') { focus.style.display = 'none'; focus.innerHTML = ''; return; }
+            var t = _partnerTradeFilter, a2 = act[t] || 0;
+            focus.style.display = '';
+            focus.innerHTML = '<span><strong style="color:#fff;">' + _escHtml(PARTNER_TYPE_LABELS[t] || t) + '</strong> : ' + n[t] + ' prestataire' + (n[t] > 1 ? 's' : '') + ', dont ' + a2 + ' actif' + (a2 > 1 ? 's' : '') + '</span>'
+                + '<button type="button" onclick="goGrowthSupplyFor(\'' + _escHtml(t) + '\')">Demande et intérêt dans Croissance</button>'
+                + '<button type="button" onclick="goProspectsFor(\'' + _escHtml(t) + '\')">Trouver des prestataires</button>';
+        }
+        function setPartnerTrade(t) {
+            _partnerTradeFilter = t || 'all';
+            loadPartnersList(((document.getElementById('partnerSearchInput') || {}).value) || undefined);
+        }
+        // Ouvre Croissance et met en évidence la ligne du métier dans « Métiers à recruter en priorité ».
+        window._grFocusType = '';
+        function goGrowthSupplyFor(type) { window._grFocusType = type || ''; showSection('croissance'); }
+
         async function loadPartnersList(searchQuery) {
             loadVerificationCampaign();
             var container = document.getElementById('partnersList');
@@ -4957,6 +5017,10 @@
                 var partners = allPartners;
                 if (_partnerCatFilter && _partnerCatFilter !== 'all') {
                     partners = partners.filter(function(p) { return partnerCategoryOf(p) === _partnerCatFilter; });
+                }
+                renderPartnerTradeChips(partners);
+                if (_partnerTradeFilter !== 'all') {
+                    partners = partners.filter(function(p) { return partnerTradesOf(p).indexOf(_partnerTradeFilter) !== -1; });
                 }
 
                 if (searchQuery) {
@@ -8689,13 +8753,15 @@
                     // 2 bis) Parcours des visiteurs sans compte (mesure anonyme des invités)
                     h += _grGuestHtml(d.guest_journey);
                     // 3) À recruter en priorité
-                    var sup = (d.supply || []).filter(function(x) { return x.listed || x.demand || x.unmet; });
-                    var idle = (d.supply || []).filter(function(x) { return !x.listed && !x.demand && !x.unmet; });
-                    h += '<div class="gv-card"><h3>Métiers à recruter en priorité</h3>'
-                        + '<div style="font-size:12px;color:#888;margin:-4px 0 12px;line-height:1.55;">Offre (prestataires visibles aujourd’hui) face à la demande de la période : commandes payées et demandes de devis, puis demandes restées sans prestataire (recherches sans résultat, métiers demandés à Jérémie sans aucun prestataire, devis que personne n’a pris).</div>';
+                    var sup = (d.supply || []).filter(function(x) { return x.listed || x.demand || x.unmet || x.interest; });
+                    var idle = (d.supply || []).filter(function(x) { return !x.listed && !x.demand && !x.unmet && !x.interest; });
+                    var _intSince = d.interest_since ? new Date(d.interest_since + 'T12:00:00').toLocaleDateString('fr-FR') : '';
+                    h += '<div class="gv-card" id="grSupplyCard"><h3>Métiers à recruter en priorité</h3>'
+                        + '<div style="font-size:12px;color:#888;margin:-4px 0 12px;line-height:1.55;">Offre (prestataires visibles aujourd’hui) face à la demande de la période : intérêt (fiches consultées et recherches qui trouvent des prestataires, par des visiteurs ou des clients), commandes payées et demandes de devis, puis demandes restées sans prestataire (recherches sans résultat, métiers demandés à Jérémie sans aucun prestataire, devis que personne n’a pris).'
+                        + ' Intérêt mesuré ' + (_intSince ? 'depuis le ' + _intSince : 'à partir de la mise en ligne de la mesure (5 décembre 2026)') + '.</div>';
                     if (!sup.length) h += '<div style="font-size:12px;color:#666;">Pas encore de demande mesurée sur cette période.</div>';
                     else {
-                        h += '<div class="gr-table-wrap"><table class="gr-table"><thead><tr><th>Métier</th><th class="n">Prestataires visibles</th><th class="n">Demandes</th><th class="n">Sans prestataire</th><th>État</th><th></th></tr></thead><tbody>';
+                        h += '<div class="gr-table-wrap"><table class="gr-table"><thead><tr><th>Métier</th><th class="n">Prestataires visibles</th><th class="n">Intérêt</th><th class="n">Demandes</th><th class="n">Sans prestataire</th><th>État</th><th></th></tr></thead><tbody>';
                         sup.forEach(function(x) {
                             var pill = x.unmet > 0 ? '<span class="gr-pill need"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>À recruter</span>'
                                 : (!x.listed ? '<span class="gr-pill none">Aucun prestataire</span>' : '<span class="gr-pill ok"><i class="fas fa-check" aria-hidden="true"></i>Couvert</span>');
@@ -8703,7 +8769,8 @@
                             if (x.missed_searches) det.push(x.missed_searches + ' recherche' + (x.missed_searches > 1 ? 's' : ''));
                             if (x.missed_jeremie) det.push(x.missed_jeremie + ' via Jérémie');
                             if (x.missed_quotes) det.push(x.missed_quotes + ' devis');
-                            h += '<tr><td><strong>' + _escHtml(x.label) + '</strong></td><td class="n">' + x.listed + '</td>'
+                            h += '<tr data-type="' + _escHtml(x.type) + '"' + (window._grFocusType && x.type === window._grFocusType ? ' class="gr-focus"' : '') + '><td><strong>' + _escHtml(x.label) + '</strong></td><td class="n">' + x.listed + '</td>'
+                                + '<td class="n" title="' + (x.views || 0) + ' fiche(s) consultée(s), ' + (x.searches || 0) + ' recherche(s) avec résultat">' + (x.interest || 0) + '</td>'
                                 + '<td class="n" title="' + x.orders + ' commande(s) payée(s), ' + x.quotes + ' demande(s) de devis">' + x.demand + '</td>'
                                 + '<td class="n" title="' + _escHtml(det.join(', ') || 'aucune') + '">' + x.unmet + '</td><td>' + pill + '</td>'
                                 + '<td style="text-align:right;"><button type="button" class="gr-btn" onclick="goProspectsFor(\'' + _escHtml(x.type) + '\')"><i class="fas fa-crosshairs" aria-hidden="true"></i> Trouver des prestataires</button></td></tr>';
@@ -8773,6 +8840,12 @@
                             + '</tbody></table></div></details>';
                     }
                     el.innerHTML = h;
+                    // Venu d'une pastille métier (Prestataires) : on amène la ligne du métier à l'écran.
+                    if (window._grFocusType) {
+                        var _fr = el.querySelector('#grSupplyCard tr[data-type="' + window._grFocusType + '"]') || document.getElementById('grSupplyCard');
+                        window._grFocusType = '';
+                        if (_fr) setTimeout(function() { try { _fr.scrollIntoView({ block: 'center' }); } catch (e) {} }, 60);
+                    }
                 }).catch(function() {
                     el.innerHTML = '<div style="color:#f03e3e;padding:12px;">Erreur réseau. Réessayez avec « Actualiser ».</div>';
                 });

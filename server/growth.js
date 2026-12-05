@@ -306,6 +306,7 @@ function buildReport(data, deps) {
     var prevSince = days ? since - days * DAY : null;
     var users = data.users || [], partners = data.partners || [], orders = data.orders || [];
     var requests = data.requests || [], guests = data.guests || [], signals = data.signals || [];
+    var interest = data.interest || [];   // intérêt par métier (recherches avec résultat, fiches ouvertes), 2026-12-05
     var types = (deps.partnerTypes || []).filter(function(t) { return t.value !== 'other'; });
     var label = deps.typeLabel || function(t) { return t; };
     function inP(t) { return t !== null && t >= since && t <= now; }
@@ -452,7 +453,7 @@ function buildReport(data, deps) {
 
     // Offre et demande par métier → métiers à recruter en priorité
     var byType = {};
-    types.forEach(function(t) { byType[t.value] = { type: t.value, label: label(t.value), listed: 0, orders: 0, quotes: 0, missed_searches: 0, missed_jeremie: 0, missed_quotes: 0 }; });
+    types.forEach(function(t) { byType[t.value] = { type: t.value, label: label(t.value), listed: 0, orders: 0, quotes: 0, missed_searches: 0, missed_jeremie: 0, missed_quotes: 0, views: 0, searches: 0 }; });
     partners.forEach(function(p) {
         if (!deps.partnerIsListed(p)) return;
         types.forEach(function(t) { if (deps.partnerListedInType(p, t.value)) byType[t.value].listed++; });
@@ -468,13 +469,27 @@ function buildReport(data, deps) {
         if (m.source === 'jeremie') byType[m.type].missed_jeremie += m.count; else byType[m.type].missed_searches += m.count;
     });
     quoteMisses.forEach(function(q) { if (byType[q.category]) byType[q.category].missed_quotes++; });
+    // Intérêt : ce que les visiteurs et clients regardent, même sans commander (fiches ouvertes,
+    // recherches qui trouvent des prestataires du métier).
+    var interestSince = '';
+    interest.forEach(function(s) {
+        if (!s || !s.day) return;
+        if (!interestSince || s.day < interestSince) interestSince = s.day;
+        if (s.day < sinceDay || !byType[s.type]) return;
+        if (s.kind === 'view') byType[s.type].views += s.count || 1;
+        else if (s.kind === 'search') byType[s.type].searches += s.count || 1;
+    });
     var supply = Object.keys(byType).map(function(k) {
         var x = byType[k];
         x.unmet = x.missed_searches + x.missed_jeremie + x.missed_quotes;
         x.demand = x.orders + x.quotes;
+        x.interest = x.views + x.searches;
         // Priorité de recrutement : demandes non satisfaites d'abord (un métier demandé SANS aucun
-        // prestataire passe devant), puis demande par prestataire visible.
-        x.priority = x.unmet * 3 + (!x.listed && (x.unmet || x.demand) ? 5 : 0) + (x.demand ? x.demand / Math.max(1, x.listed) : 0);
+        // prestataire passe devant), puis demande par prestataire visible, puis intérêt par prestataire
+        // visible (poids faible : regarder n'est pas commander, mais beaucoup d'intérêt pour peu de
+        // prestataires signale un métier sous-pourvu).
+        x.priority = x.unmet * 3 + (!x.listed && (x.unmet || x.demand) ? 5 : 0) + (x.demand ? x.demand / Math.max(1, x.listed) : 0)
+            + (x.interest ? 0.25 * x.interest / Math.max(1, x.listed) : 0);
         return x;
     }).sort(function(a, b) { return b.priority - a.priority || a.listed - b.listed; });
 
@@ -511,6 +526,7 @@ function buildReport(data, deps) {
             total: missList.reduce(function(s, m) { return s + m.count; }, 0) + quoteMisses.length
         },
         supply: supply,
+        interest_since: interestSince || null,
         weekly: weeks
     };
 }
@@ -635,7 +651,7 @@ function buildAnalysisSystemPrompt() {
 
 function _compactForAnalysis(report) {
     var r = report || {};
-    var active = (r.supply || []).filter(function(x) { return x.listed || x.demand || x.unmet; });
+    var active = (r.supply || []).filter(function(x) { return x.listed || x.demand || x.unmet || x.interest; });
     var qByCat = {};
     ((r.unmet && r.unmet.quotes) || []).forEach(function(q) { var k = q.type_label || 'inconnu'; qByCat[k] = (qByCat[k] || 0) + 1; });
     return {
@@ -647,9 +663,11 @@ function _compactForAnalysis(report) {
         parcours_des_visiteurs_sans_compte: r.guest_journey || null,
         offre_et_demande_par_metier: active.map(function(x) {
             return { metier: x.label, type: x.type, prestataires_visibles: x.listed, commandes_payees: x.orders, demandes_de_devis: x.quotes,
-                recherches_sans_resultat: x.missed_searches, demandes_jeremie_sans_prestataire: x.missed_jeremie, devis_sans_prestataire: x.missed_quotes };
+                recherches_sans_resultat: x.missed_searches, demandes_jeremie_sans_prestataire: x.missed_jeremie, devis_sans_prestataire: x.missed_quotes,
+                fiches_consultees: x.views || 0, recherches_avec_resultat: x.searches || 0 };
         }),
-        metiers_sans_activite: (r.supply || []).filter(function(x) { return !x.listed && !x.demand && !x.unmet; }).map(function(x) { return x.label; }),
+        interet_mesure_depuis: r.interest_since || 'pas encore mesuré',
+        metiers_sans_activite: (r.supply || []).filter(function(x) { return !x.listed && !x.demand && !x.unmet && !x.interest; }).map(function(x) { return x.label; }),
         recherches_sans_resultat: ((r.unmet && r.unmet.searches) || []).concat((r.unmet && r.unmet.jeremie) || []).slice(0, 25).map(function(m) {
             return { recherche: m.term, metier: m.type_label || 'hors catégories GENESIS', ville: m.city, ou: m.source === 'jeremie' ? 'Jérémie' : 'recherche', fois: m.count };
         }),

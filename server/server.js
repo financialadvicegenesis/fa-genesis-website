@@ -14147,25 +14147,92 @@ function recordDemandSignal(sig) {
 // empreinte éphémère gardée en mémoire seulement, jamais enregistrée.
 var _pendingSearchMiss = {};
 var SEARCH_MISS_SETTLE_MS = 15000;
+// Depuis le 2026-12-05, la même attente vaut pour les recherches QUI TROUVENT (intérêt par métier,
+// interest_signals) : une recherche tapée lettre par lettre compte une seule fois, avec ou sans résultat.
 function noteDirectorySearch(req, info, found) {
     var key = crypto.createHash('sha256').update(String(req.ip || '') + '|' + String(req.get('user-agent') || '')).digest('hex').slice(0, 20);
     var sig = { source: 'search', term: info.term || '', category: info.category || '', city: info.city || '' };
     if (!sig.term && !sig.category) return;
+    var excl = interestViewerExcluded(req);
     var pend = _pendingSearchMiss[key];
-    function settle(s) {
-        var t = setTimeout(function() { if (_pendingSearchMiss[key] && _pendingSearchMiss[key].sig === s) { delete _pendingSearchMiss[key]; recordDemandSignal(s); } }, SEARCH_MISS_SETTLE_MS);
-        if (t && t.unref) t.unref();
-        _pendingSearchMiss[key] = { sig: s, timer: t };
+    function emit(p) {
+        if (!p.found) { recordDemandSignal(p.sig); return; }
+        if (!p.excl) recordInterestSignal('search', p.sig.category || Growth.typeFromText(p.sig.term));
+    }
+    function settle(s, f) {
+        var entry = { sig: s, found: !!f, excl: excl, timer: null };
+        entry.timer = setTimeout(function() { if (_pendingSearchMiss[key] === entry) { delete _pendingSearchMiss[key]; emit(entry); } }, SEARCH_MISS_SETTLE_MS);
+        if (entry.timer && entry.timer.unref) entry.timer.unref();
+        _pendingSearchMiss[key] = entry;
     }
     if (pend) {
         clearTimeout(pend.timer);
         delete _pendingSearchMiss[key];
         var rel = Growth.compareSearches(pend.sig, sig);
-        if (rel === 'refine' || rel === 'same') { if (!found) settle(sig); return; }        // on tape la suite
-        if (rel === 'broaden') { if (!found) settle(pend.sig); else recordDemandSignal(pend.sig); return; } // on efface
-        recordDemandSignal(pend.sig);                                                        // autre recherche
+        if (rel === 'refine' || rel === 'same') { settle(sig, found); return; }             // on tape la suite
+        if (rel === 'broaden') {                                                            // on efface
+            if (pend.found || !found) { settle(pend.sig, pend.found); return; }             // la plus précise reste en attente
+            emit(pend); settle(sig, true); return;                                          // échec précis, puis des résultats en élargissant
+        }
+        emit(pend);                                                                         // autre recherche
     }
-    if (!found && Object.keys(_pendingSearchMiss).length < 5000) settle(sig);
+    if (Object.keys(_pendingSearchMiss).length < 5000) settle(sig, found);
+}
+
+// ── Intérêt par métier (admin → « Croissance », 2026-12-05) ──
+// interest_signals = { day, kind: 'search'|'view', type, count } : recherches de l'annuaire / de l'Explorer
+// qui trouvent des prestataires d'un métier, et fiches de prestataires ouvertes (une fois par visiteur,
+// fiche et jour). Aucun identifiant de personne ni d'appareil, aucune IP. Ni les prestataires, ni l'admin,
+// ni les comptes de test (is_test) ne sont comptés. Conservé 13 mois.
+var INTEREST_SIGNALS_FILE = path.join(DATA_DIR, 'interest_signals.json');
+var _interestSignals = null, _interestDirty = false, _interestTimer = null;
+function loadInterestSignals() {
+    if (_interestSignals) return _interestSignals;
+    try {
+        var d = fs.existsSync(INTEREST_SIGNALS_FILE) ? JSON.parse(fs.readFileSync(INTEREST_SIGNALS_FILE, 'utf8')) : [];
+        _interestSignals = Array.isArray(d) ? d : [];
+    } catch (e) { _interestSignals = []; }
+    return _interestSignals;
+}
+function flushInterestSignals() {
+    _interestTimer = null;
+    if (!_interestDirty || !_interestSignals) return;
+    _interestDirty = false;
+    var cutoff = new Date(Date.now() - DEMAND_SIGNALS_KEEP_DAYS * 86400000).toISOString().slice(0, 10);
+    _interestSignals = _interestSignals.filter(function(s) { return s && s.day >= cutoff; });
+    try { fs.writeFileSync(INTEREST_SIGNALS_FILE, JSON.stringify(_interestSignals, null, 2), 'utf8'); }
+    catch (e) { console.error('[INTEREST] Erreur écriture:', e.message); }
+    persistentStore.persistToCloud('interest_signals', _interestSignals).catch(function() {});
+}
+function recordInterestSignal(kind, type) {
+    if ((kind !== 'search' && kind !== 'view') || !type || type === 'other' || PARTNER_TYPE_VALUES.indexOf(type) === -1) return;
+    var list = loadInterestSignals();
+    var day = new Date().toISOString().slice(0, 10);
+    var row = list.find(function(s) { return s.day === day && s.kind === kind && s.type === type; });
+    if (row) row.count = (row.count || 0) + 1;
+    else list.push({ day: day, kind: kind, type: type, count: 1 });
+    _interestDirty = true;
+    if (!_interestTimer) _interestTimer = setTimeout(flushInterestSignals, 30000);
+}
+// Seuls les visiteurs et les clients comptent : un prestataire qui regarde la concurrence, l'admin ou un
+// compte de test ne disent rien de la demande.
+function interestViewerExcluded(req) {
+    try {
+        var id = resolveCurrentIdentity(req);
+        if (!id) return false;
+        return id.role !== 'client' || !!(id.user && id.user.is_test);
+    } catch (e) { return false; }
+}
+var _profileViewSeen = { day: '', keys: {}, n: 0 };
+function noteProfileView(req, partnerId) {
+    var p = loadPartners().find(function(x) { return x && x.id === partnerId; });
+    if (!p || p.is_test || !p.partner_type || interestViewerExcluded(req)) return;
+    var day = new Date().toISOString().slice(0, 10);
+    if (_profileViewSeen.day !== day) _profileViewSeen = { day: day, keys: {}, n: 0 };
+    var key = crypto.createHash('sha256').update(String(req.ip || '') + '|' + String(req.get('user-agent') || '') + '|' + p.id).digest('hex').slice(0, 20);
+    if (_profileViewSeen.keys[key] || _profileViewSeen.n >= 50000) return;
+    _profileViewSeen.keys[key] = 1; _profileViewSeen.n++;
+    recordInterestSignal('view', p.partner_type);
 }
 
 /**
@@ -14185,6 +14252,7 @@ function buildGrowthReport(days) {
             requests: src.requests,
             guests: loadGuestVisits(),
             signals: loadDemandSignals(),
+            interest: loadInterestSignals(),
             now: Date.now(),
             days: days
         }, {
@@ -21482,6 +21550,9 @@ app.get('/api/partners/:id/reviews', (req, res) => {
         if (!partner) {
             return res.status(404).json({ error: 'Partenaire non trouve' });
         }
+        // Fiche ouverte par un visiteur ou un client (?view=1, envoyé par openPartnerDetail seulement :
+        // les cartes de Jérémie chargent aussi cette route sans que le client ait choisi la fiche).
+        if (req.query.view === '1') { try { noteProfileView(req, req.params.id); } catch (e) {} }
         const fromPrice = getPartnerFromPrice(partner);
         const _fichePromos = loadPromotions();
         const activeServices = (partner.services || []).filter(s => s.active !== false)

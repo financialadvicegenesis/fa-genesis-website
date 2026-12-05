@@ -7397,7 +7397,8 @@ function _ptnrDetailSwitchAudience(aud, el){
 function openPartnerDetail(partnerId){
   _gvAction('provider_profile');
   var _opdHeaders = (USER && !GUEST && USER._token) ? {'Authorization':'Bearer '+USER._token} : {};
-  fetch(API+'/api/partners/'+encodeURIComponent(partnerId)+'/reviews', {headers:_opdHeaders})
+  // ?view=1 : fiche choisie par le visiteur → comptée dans l'intérêt par métier (admin → Croissance)
+  fetch(API+'/api/partners/'+encodeURIComponent(partnerId)+'/reviews?view=1', {headers:_opdHeaders})
     .then(function(r){return r.json();})
     .then(function(data){
       if(!data || !data.success) return;
