@@ -1033,12 +1033,6 @@
         <div class="admin-sheet-inner">
             <div class="sheet-pill"></div>
             <div class="sheet-grid">
-                <div class="sheet-item" onclick="showSectionMobile('croissance');closeAdminSheet()">
-                    <i class="fas fa-seedling"></i><span>Croissance</span>
-                </div>
-                <div class="sheet-item" onclick="showSectionMobile('invites');closeAdminSheet()">
-                    <i class="fas fa-user-clock"></i><span>Visiteurs sans compte</span>
-                </div>
                 <div class="sheet-group-label">Clients</div>
                 <div class="sheet-item" onclick="showSectionMobile('etudiants');closeAdminSheet()">
                     <i class="fas fa-id-card"></i><span>Certificats étudiants</span>
@@ -1063,21 +1057,12 @@
                 <div class="sheet-item" onclick="showSectionMobile('confiance');closeAdminSheet()">
                     <i class="fas fa-user-shield"></i><span>Confiance et sécurité</span>
                 </div>
-                <div class="sheet-group-label">Communication</div>
-                <div class="sheet-item" onclick="showSectionMobile('actualites');closeAdminSheet()">
-                    <i class="fas fa-newspaper"></i><span>Actualités</span>
+                <div class="sheet-group-label">Marketing</div>
+                <div class="sheet-item" onclick="showSectionMobile('croissance');closeAdminSheet()">
+                    <i class="fas fa-seedling"></i><span>Croissance</span>
                 </div>
-                <div class="sheet-item" onclick="showSectionMobile('evenements');closeAdminSheet()">
-                    <i class="fas fa-calendar-alt"></i><span>Événements</span>
-                </div>
-                <div class="sheet-item" onclick="showSectionMobile('campagnes');closeAdminSheet()">
-                    <i class="fas fa-bullhorn"></i><span>Campagnes</span>
-                </div>
-                <div class="sheet-item" onclick="showSectionMobile('nouvfonct');closeAdminSheet()">
-                    <i class="fas fa-rocket"></i><span>Annonces dans l’app</span>
-                </div>
-                <div class="sheet-item" onclick="showSectionMobile('offerspush');closeAdminSheet()">
-                    <i class="fas fa-bell"></i><span>Notif. d’offres</span>
+                <div class="sheet-item" onclick="showSectionMobile('communication');closeAdminSheet()">
+                    <i class="fas fa-bullhorn"></i><span>Communication</span>
                 </div>
                 <div class="sheet-group-label">Maintenance</div>
                 <div class="sheet-item" onclick="showSectionMobile('technique');closeAdminSheet()">
@@ -1140,12 +1125,6 @@
                     <i class="fas fa-inbox"></i><span>Messagerie</span>
                     <span id="messagerieBadge" class="sidebar-badge" style="display:none;"></span>
                 </button>
-                <button class="sidebar-btn" data-section="croissance" onclick="showSection('croissance')">
-                    <i class="fas fa-seedling"></i><span>Croissance</span>
-                </button>
-                <button class="sidebar-btn" data-section="invites" onclick="showSection('invites')">
-                    <i class="fas fa-user-clock"></i><span>Visiteurs sans compte</span>
-                </button>
                 <div class="sidebar-divider"></div>
                 <div class="sidebar-group-label"><i class="fas fa-users"></i>Clients</div>
                 <button class="sidebar-btn" data-section="clients" onclick="showSection('clients')">
@@ -1187,21 +1166,12 @@
                     <span id="moderationBadge" class="sidebar-badge" style="display:none;"></span>
                 </button>
                 <div class="sidebar-divider"></div>
-                <div class="sidebar-group-label"><i class="fas fa-bullhorn"></i>Communication</div>
-                <button class="sidebar-btn" data-section="actualites" onclick="showSection('actualites')">
-                    <i class="fas fa-newspaper"></i><span>Actualités</span>
+                <div class="sidebar-group-label"><i class="fas fa-chart-line"></i>Marketing</div>
+                <button class="sidebar-btn" data-section="croissance" onclick="showSection('croissance')">
+                    <i class="fas fa-seedling"></i><span>Croissance</span>
                 </button>
-                <button class="sidebar-btn" data-section="evenements" onclick="showSection('evenements')">
-                    <i class="fas fa-calendar-alt"></i><span>Événements</span>
-                </button>
-                <button class="sidebar-btn" data-section="campagnes" onclick="showSection('campagnes')">
-                    <i class="fas fa-bullhorn"></i><span>Campagnes</span>
-                </button>
-                <button class="sidebar-btn" data-section="nouvfonct" onclick="showSection('nouvfonct')">
-                    <i class="fas fa-rocket"></i><span>Annonces dans l’app</span>
-                </button>
-                <button class="sidebar-btn" data-section="offerspush" onclick="showSection('offerspush')">
-                    <i class="fas fa-bell"></i><span>Notif. d’offres</span>
+                <button class="sidebar-btn" data-section="communication" onclick="showSection('communication')">
+                    <i class="fas fa-bullhorn"></i><span>Communication</span>
                 </button>
                 <div class="sidebar-divider"></div>
                 <div class="sidebar-group-label"><i class="fas fa-screwdriver-wrench"></i>Maintenance</div>
@@ -1517,12 +1487,12 @@
                     <button onclick="showPartnerTab('list')" id="partnerTabList" class="ptab on" aria-pressed="true">
                         <i class="fas fa-list mr-1"></i>LISTE
                     </button>
-                    <button onclick="showPartnerTab('uploads')" id="partnerTabUploads" class="ptab">
+                    <button onclick="showPartnerTab('uploads')" id="partnerTabUploads" class="ptab" style="display:none;">
                         <i class="fas fa-cloud-upload-alt mr-1"></i>UPLOADS EN ATTENTE
                         <span id="pendingUploadsBadge" class="ml-1 bg-red-500 text-white rounded-full px-2 py-0.5 text-xs" style="display:none;">0</span>
                     </button>
                     <button onclick="showPartnerTab('dossiers')" id="partnerTabDossiers" class="ptab">
-                        <i class="fas fa-folder mr-1"></i>DOSSIERS
+                        <i class="fas fa-users-rectangle mr-1"></i>PROFILS D’ÉQUIPE
                         <span id="dossiersBadge" class="ml-1 rounded-full px-2 py-0.5 text-xs" style="display:none;background:#333;color:#fff;">0</span>
                     </button>
                 </div>
@@ -1581,12 +1551,57 @@
                 </div>
             </div>
 
-            <!-- SECTION EVENEMENTS -->
-            <div id="evenementsSection" class="container mx-auto max-w-7xl" style="display: none;">
-                <div class="flex justify-between items-center mb-12 flex-wrap gap-4">
-                    <h2 class="text-5xl font-black italic uppercase text-[var(--genesis-yellow)]">
-                        <i class="fas fa-calendar-alt mr-4"></i>ÉVÉNEMENTS
-                    </h2>
+            <!-- ===== SECTION COMMUNICATION (2026-12-05) : actualités, événements, annonces, notifications d'offres, campagnes ===== -->
+            <div id="communicationSection" class="container mx-auto max-w-7xl" style="display: none;">
+                <h2 class="text-3xl font-black mb-6">
+                    <i class="fas fa-bullhorn mr-3"></i>COMMUNICATION
+                </h2>
+                <div class="mx-tabs" role="tablist" aria-label="Communication">
+                    <button type="button" class="mx-tab" role="tab" data-mx="actualites" onclick="setCommunicationTab('actualites')"><i class="fas fa-newspaper"></i>Actualités</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="evenements" onclick="setCommunicationTab('evenements')"><i class="fas fa-calendar-alt"></i>Événements</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="nouvfonct" onclick="setCommunicationTab('nouvfonct')"><i class="fas fa-rocket"></i>Annonces dans l’app</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="offerspush" onclick="setCommunicationTab('offerspush')"><i class="fas fa-bell"></i>Notifications d’offres</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="campagnes" onclick="setCommunicationTab('campagnes')"><i class="fas fa-trophy"></i>Campagnes et jeux concours</button>
+                </div>
+
+                <div id="actualitesSection" class="mx-panel" style="display:none;">
+        <div style="display:flex;align-items:center;justify-content:flex-end;margin-bottom:16px;flex-wrap:wrap;gap:12px;">
+            <button onclick="openActualiteForm()" style="background:linear-gradient(135deg,var(--c-gold),#e6c200);color:#000;border:none;border-radius:10px;padding:12px 22px;font-weight:900;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px;letter-spacing:.3px;">
+                <i class="fas fa-plus"></i>Nouvelle actualité
+            </button>
+        </div>
+
+        <!-- Sous-onglets Publiées / Brouillons -->
+        <div style="display:flex;gap:4px;background:var(--c-surface2);border:1px solid var(--c-border);border-radius:10px;padding:4px;width:fit-content;margin-bottom:24px;">
+            <button id="actu-tab-published" onclick="filterActualites('published')" style="font-size:12px;font-weight:700;padding:8px 20px;border-radius:7px;border:none;cursor:pointer;background:linear-gradient(135deg,var(--c-gold),#e6c200);color:#000;">Publiées</button>
+            <button id="actu-tab-draft" onclick="filterActualites('draft')" style="font-size:12px;font-weight:700;padding:8px 20px;border-radius:7px;border:none;cursor:pointer;background:transparent;color:var(--c-muted);">Brouillons</button>
+            <button id="actu-tab-all" onclick="filterActualites('all')" style="font-size:12px;font-weight:700;padding:8px 20px;border-radius:7px;border:none;cursor:pointer;background:transparent;color:var(--c-muted);">Toutes</button>
+        </div>
+
+        <!-- Loader -->
+        <div id="actu-admin-loader" style="display:flex;align-items:center;justify-content:center;gap:12px;padding:48px;color:var(--c-muted);">
+            <i class="fas fa-circle-notch fa-spin" style="color:var(--c-gold);font-size:20px;"></i>
+            <span>Chargement…</span>
+        </div>
+
+        <!-- Liste -->
+        <div id="actu-admin-list" style="display:none;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;"></div>
+
+        <!-- Erreur réseau -->
+        <div id="actu-admin-err" style="display:none;text-align:center;padding:32px 24px;background:rgba(239,68,68,.06);border:1px solid rgba(239,68,68,.25);border-radius:14px;font-size:13px;color:#ef4444;font-weight:600;"></div>
+
+        <!-- Vide -->
+        <div id="actu-admin-empty" style="display:none;text-align:center;padding:64px 24px;background:var(--c-surface);border:1px solid var(--c-border);border-radius:14px;">
+            <i class="fas fa-newspaper" style="font-size:40px;color:var(--c-muted);display:block;margin-bottom:14px;"></i>
+            <p style="font-size:14px;color:var(--c-muted);font-weight:700;">Aucune actualité pour l'instant.</p>
+            <button onclick="openActualiteForm()" style="margin-top:14px;background:linear-gradient(135deg,var(--c-gold),#e6c200);color:#000;border:none;border-radius:8px;padding:10px 20px;font-weight:900;font-size:13px;cursor:pointer;">
+                <i class="fas fa-plus mr-1"></i>Créer la première actualité
+            </button>
+        </div>
+    </div>
+
+                <div id="evenementsSection" class="mx-panel" style="display:none;">
+                <div class="flex justify-end items-center mb-6 flex-wrap gap-4">
                     <button onclick="showCreateEventForm()" class="neo-btn-yellow px-6 py-3 text-sm">
                         <i class="fas fa-plus mr-2"></i>CRÉER UN ÉVÉNEMENT
                     </button>
@@ -1699,13 +1714,38 @@
                 </div>
             </div>
 
-            <!-- SECTION CAMPAGNES & JEUX CONCOURS -->
-            <div id="campagnesSection" class="container mx-auto max-w-4xl" style="display:none;">
-                <div class="flex justify-between items-center mb-8 flex-wrap gap-4">
-                    <h2 class="text-4xl font-black italic uppercase text-[var(--genesis-yellow)]">
-                        <i class="fas fa-bullhorn mr-4"></i>CAMPAGNES & JEUX CONCOURS
-                    </h2>
+                <div id="nouvfonctSection" class="mx-panel" style="display:none;max-width:896px;">
+                <div class="admin-card neo-shadow mb-6">
+                    <h3 class="text-xl font-black uppercase mb-4"><i class="fas fa-bell mr-2"></i>Envoyer une annonce</h3>
+                    <div style="background:#1a1200;border:1px solid #3a2e00;border-radius:10px;padding:12px 14px;margin-bottom:16px;">
+                        <div style="font-size:11px;color:#FFD700;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;"><i class="fas fa-rocket mr-1"></i>Avant-première (avantage Visionnaire)</div>
+                        <div style="font-size:11px;color:#888;line-height:1.5;"><strong style="color:#FFD700;">Visionnaire et Générateur</strong> : immédiat<br><strong style="color:#cd7f32;">Tous les autres membres</strong> : 24h plus tard</div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block font-black mb-2 uppercase text-sm">Titre *</label>
+                        <input type="text" id="nfTitle" placeholder="Ex: Nouveau : Portefeuille GENESIS SAFE™ disponible" maxlength="120">
+                    </div>
+                    <div class="mb-4">
+                        <label class="block font-black mb-2 uppercase text-sm">Description</label>
+                        <textarea id="nfDescription" rows="3" placeholder="Description courte de la fonctionnalité..." maxlength="400"></textarea>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block font-black mb-2 uppercase text-sm">Lien (optionnel)</label>
+                        <input type="text" id="nfLink" placeholder="/app.html ou https://...">
+                    </div>
+                    <div id="nfFeedback" style="display:none;margin-bottom:12px;padding:10px;border-radius:8px;font-size:13px;font-weight:700;"></div>
+                    <button onclick="sendFeatureAnnouncement()" class="neo-btn-yellow px-8 py-3 text-sm">
+                        <i class="fas fa-paper-plane mr-2"></i>ENVOYER AUX CLIENTS
+                    </button>
                 </div>
+            </div>
+
+                <div id="offerspushSection" class="mx-panel" style="display:none;">
+                <p style="color:#888;font-size:13px;margin-bottom:20px;max-width:860px;line-height:1.6;">Chaque jour entre 18 h 30 et 21 h (heure de Paris), GENESIS envoie <strong style="color:#ccc;">au plus une notification</strong> aux personnes qui l'ont accepté, et <strong style="color:#ccc;">seulement s'il y a du nouveau pour elles</strong> : promo qui se termine, nouvelle promo, nouveau prestataire de leur catégorie (étudiant, particulier, entreprise), puis prestataire qu'elles n'ont jamais vu. <strong style="color:#ccc;">3 par semaine au maximum</strong>, jamais deux fois le même prestataire ni la même promo.</p>
+                <div id="offersPushContent"><p style="color:#666;">Chargement…</p></div>
+            </div>
+
+                <div id="campagnesSection" class="mx-panel" style="display:none;max-width:896px;">
 
                 <!-- Formulaire création/édition -->
                 <div class="admin-card neo-shadow mb-8">
@@ -1746,37 +1786,6 @@
                 <!-- Liste -->
                 <div id="campagnesList"></div>
             </div>
-
-            <!-- SECTION ANNONCES DANS L'APP (nouvelles fonctionnalités) -->
-            <div id="nouvfonctSection" class="container mx-auto max-w-4xl" style="display:none;">
-                <div class="flex justify-between items-center mb-8 flex-wrap gap-4">
-                    <h2 class="text-4xl font-black italic uppercase text-[var(--genesis-yellow)]">
-                        <i class="fas fa-rocket mr-4"></i>ANNONCES DANS L’APP
-                    </h2>
-                </div>
-                <div class="admin-card neo-shadow mb-6">
-                    <h3 class="text-xl font-black uppercase mb-4"><i class="fas fa-bell mr-2"></i>Envoyer une annonce</h3>
-                    <div style="background:#1a1200;border:1px solid #3a2e00;border-radius:10px;padding:12px 14px;margin-bottom:16px;">
-                        <div style="font-size:11px;color:#FFD700;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;"><i class="fas fa-rocket mr-1"></i>Avant-première (avantage Visionnaire)</div>
-                        <div style="font-size:11px;color:#888;line-height:1.5;"><strong style="color:#FFD700;">Visionnaire et Générateur</strong> : immédiat<br><strong style="color:#cd7f32;">Tous les autres membres</strong> : 24h plus tard</div>
-                    </div>
-                    <div class="mb-4">
-                        <label class="block font-black mb-2 uppercase text-sm">Titre *</label>
-                        <input type="text" id="nfTitle" placeholder="Ex: Nouveau : Portefeuille GENESIS SAFE™ disponible" maxlength="120">
-                    </div>
-                    <div class="mb-4">
-                        <label class="block font-black mb-2 uppercase text-sm">Description</label>
-                        <textarea id="nfDescription" rows="3" placeholder="Description courte de la fonctionnalité..." maxlength="400"></textarea>
-                    </div>
-                    <div class="mb-4">
-                        <label class="block font-black mb-2 uppercase text-sm">Lien (optionnel)</label>
-                        <input type="text" id="nfLink" placeholder="/app.html ou https://...">
-                    </div>
-                    <div id="nfFeedback" style="display:none;margin-bottom:12px;padding:10px;border-radius:8px;font-size:13px;font-weight:700;"></div>
-                    <button onclick="sendFeatureAnnouncement()" class="neo-btn-yellow px-8 py-3 text-sm">
-                        <i class="fas fa-paper-plane mr-2"></i>ENVOYER AUX CLIENTS
-                    </button>
-                </div>
             </div>
 
             <!-- SECTION NIVEAUX DES UTILISATEURS -->
@@ -2025,13 +2034,22 @@
                 </div>
             </div>
 
-            <!-- ===== SECTION CROISSANCE (parcours, origine des inscriptions, demande non satisfaite) ===== -->
+            <!-- ===== SECTION CROISSANCE (2026-12-05) : indicateurs, visiteurs sans compte, expert marketing, outils, comptes de test ===== -->
             <div id="croissanceSection" class="container mx-auto max-w-7xl" style="display: none;">
-                <h2 class="text-3xl font-black mb-2" style="font-family:'Playfair Display',serif;">
-                    <i class="fas fa-seedling mr-3" style="color:var(--genesis-yellow);"></i>CROISSANCE
+                <h2 class="text-3xl font-black mb-6">
+                    <i class="fas fa-seedling mr-3"></i>CROISSANCE
                 </h2>
-                <div class="gr-intro">Où les clients et les prestataires abandonnent, d’où viennent les inscrits, et ce que les clients cherchent sans le trouver. Les recherches sans résultat sont comptées sans aucun lien avec une personne.</div>
-                <div id="grPeriod" style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">
+                <div class="mx-tabs" role="tablist" aria-label="Croissance">
+                    <button type="button" class="mx-tab" role="tab" data-mx="indicateurs" onclick="setCroissanceTab('indicateurs')"><i class="fas fa-chart-line"></i>Indicateurs</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="visiteurs" onclick="setCroissanceTab('visiteurs')"><i class="fas fa-user-clock"></i>Visiteurs sans compte</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="expert" onclick="setCroissanceTab('expert')"><i class="fas fa-lightbulb"></i>Expert marketing</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="outils" onclick="setCroissanceTab('outils')"><i class="fas fa-toolbox"></i>Outils marketing</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="tests" onclick="setCroissanceTab('tests')"><i class="fas fa-flask"></i>Comptes de test<span id="testAccountsCount" class="mx-count" style="display:none;"></span></button>
+                </div>
+
+                <div id="grIndicateursPanel" class="mx-panel">
+                    <div class="gr-intro">Où les clients et les prestataires abandonnent, d’où viennent les inscrits, et ce que les clients cherchent sans le trouver. Les recherches sans résultat sont comptées sans aucun lien avec une personne.</div>
+                    <div id="grPeriod" style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">
                     <button type="button" class="gv-per" data-d="7" onclick="loadGrowth(7)">7 jours</button>
                     <button type="button" class="gv-per" data-d="30" onclick="loadGrowth(30)">30 jours</button>
                     <button type="button" class="gv-per" data-d="90" onclick="loadGrowth(90)">90 jours</button>
@@ -2039,19 +2057,34 @@
                     <button type="button" class="gv-per" data-d="0" onclick="loadGrowth(0)">Depuis le début</button>
                     <button type="button" class="gv-per gv-refresh" onclick="loadGrowth()"><i class="fas fa-rotate-right"></i> Actualiser</button>
                 </div>
-                <div id="growthTestAccounts" class="ta-card"></div>
-                <div id="growthAnalysis" class="ga-card"></div>
+                    <div id="growthBody" style="color:#e0e0e0;">
+                    <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
+                </div>
+                </div>
+
+                <div id="grVisiteursPanel" class="mx-panel" style="display:none;">
+                    <div class="mx-intro">Appareils entrés dans l’app sans compte (« Continuer en tant qu’invité » ou « Je propose mes services »). Chaque appareil reçoit un identifiant anonyme : ni nom, ni e-mail, ni adresse IP ne sont enregistrés, même après une inscription. Les données sont effacées 13 mois après la dernière visite.</div>
+                    <div id="gvPeriod" style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">
+                    <button type="button" class="gv-per" data-d="7" onclick="loadGuestVisits(7)">7 jours</button>
+                    <button type="button" class="gv-per" data-d="30" onclick="loadGuestVisits(30)">30 jours</button>
+                    <button type="button" class="gv-per" data-d="90" onclick="loadGuestVisits(90)">90 jours</button>
+                    <button type="button" class="gv-per gv-refresh" onclick="loadGuestVisits()"><i class="fas fa-rotate-right"></i> Actualiser</button>
+                </div>
+                    <div id="guestVisitsBody" style="color:#e0e0e0;">
+                    <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
+                </div>
+                </div>
+
+                <div id="grExpertPanel" class="mx-panel" style="display:none;">
+                    <div id="growthAnalysis" class="ga-card"></div>
+                </div>
+
+                <div id="grOutilsPanel" class="mx-panel" style="display:none;">
                 <div id="growthTools" class="gv-card">
-                    <h3>Outils marketing</h3>
+                    <div class="mx-intro" style="margin-top:0;">Liens de suivi à mettre dans vos publications, et messages LinkedIn rédigés par l’IA.</div>
                     <div class="mt-grid">
                         <button type="button" class="mt-tile" id="mtLinks" onclick="toggleTrackingLinks()"><i class="fas fa-link mt-ico" aria-hidden="true"></i><div><b>Liens de suivi</b><span>Les liens à mettre dans vos bios et publications pour savoir d’où viennent les inscrits.</span></div></button>
                         <button type="button" class="mt-tile" id="mtLinkedin" onclick="toggleLinkedinPanel()"><i class="fab fa-linkedin mt-ico" aria-hidden="true"></i><div><b>Messages LinkedIn</b><span>Invitation, entreprise cliente, prestataire, partenariat ou relance, rédigés par l’IA.</span></div></button>
-                        <button type="button" class="mt-tile" onclick="openContactReplies()"><i class="fas fa-envelope-open-text mt-ico" aria-hidden="true"></i><div><b>Réponses aux contacts<em class="mt-count" id="mtUnread" style="display:none;"></em></b><span>Messages du site : l’IA prépare la réponse, vous l’envoyez.</span></div></button>
-                        <button type="button" class="mt-tile" onclick="showSection('prospects')"><i class="fas fa-crosshairs mt-ico" aria-hidden="true"></i><div><b>Recrutement de prestataires</b><span>Trouver et inviter des professionnels par métier.</span></div></button>
-                        <button type="button" class="mt-tile" onclick="showSection('evenements')"><i class="fas fa-calendar-days mt-ico" aria-hidden="true"></i><div><b>Événements</b><span>Ateliers, soirées, webinaires GENESIS.</span></div></button>
-                        <button type="button" class="mt-tile" onclick="showSection('nouvfonct')"><i class="fas fa-rocket mt-ico" aria-hidden="true"></i><div><b>Annonces dans l’app</b><span>Nouveautés, envoyées en notification aux personnes qui l’ont accepté.</span></div></button>
-                        <button type="button" class="mt-tile" onclick="showSection('offerspush')"><i class="fas fa-bell mt-ico" aria-hidden="true"></i><div><b>Notifications d’offres</b><span>Nouveaux prestataires et promos, 3 par semaine au plus.</span></div></button>
-                        <button type="button" class="mt-tile" onclick="showSection('campagnes')"><i class="fas fa-bullhorn mt-ico" aria-hidden="true"></i><div><b>Campagnes</b><span>Campagnes réservées aux clients Bâtisseur et plus.</span></div></button>
                     </div>
                     <div id="tlPanel" class="li-panel" style="display:none;"></div>
                     <div id="liPanel" class="li-panel" style="display:none;">
@@ -2081,35 +2114,11 @@
                         <div id="liHist" class="li-hist"></div>
                     </div>
                 </div>
-                <div id="growthBody" style="color:#e0e0e0;">
-                    <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
                 </div>
-            </div>
 
-            <!-- ===== SECTION INVITÉS (visites sans compte, mesure anonyme) ===== -->
-            <div id="invitesSection" class="container mx-auto max-w-7xl" style="display: none;">
-                <h2 class="text-3xl font-black mb-2" style="font-family:'Playfair Display',serif;">
-                    <i class="fas fa-user-clock mr-3" style="color:var(--genesis-yellow);"></i>VISITEURS SANS COMPTE
-                </h2>
-                <div style="font-size:12px;color:#888;margin-bottom:18px;line-height:1.6;max-width:760px;">Appareils entrés dans l’app sans compte (« Continuer en tant qu’invité » ou « Je propose mes services »). Chaque appareil reçoit un identifiant anonyme : ni nom, ni e-mail, ni adresse IP ne sont enregistrés, même après une inscription. Les données sont effacées 13 mois après la dernière visite.</div>
-                <div id="gvPeriod" style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">
-                    <button type="button" class="gv-per" data-d="7" onclick="loadGuestVisits(7)">7 jours</button>
-                    <button type="button" class="gv-per" data-d="30" onclick="loadGuestVisits(30)">30 jours</button>
-                    <button type="button" class="gv-per" data-d="90" onclick="loadGuestVisits(90)">90 jours</button>
-                    <button type="button" class="gv-per gv-refresh" onclick="loadGuestVisits()"><i class="fas fa-rotate-right"></i> Actualiser</button>
+                <div id="grTestsPanel" class="mx-panel" style="display:none;">
+                    <div id="growthTestAccounts" class="ta-card"></div>
                 </div>
-                <div id="guestVisitsBody" style="color:#e0e0e0;">
-                    <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
-                </div>
-            </div>
-
-            <!-- ===== SECTION NOTIFICATIONS D'OFFRES ===== -->
-            <div id="offerspushSection" class="container mx-auto max-w-7xl" style="display: none;">
-                <h2 class="text-3xl font-black mb-2" style="font-family:'Playfair Display',serif;">
-                    <i class="fas fa-bell mr-3" style="color:var(--genesis-yellow);"></i>NOTIFICATIONS D'OFFRES
-                </h2>
-                <p style="color:#888;font-size:13px;margin-bottom:20px;max-width:860px;line-height:1.6;">Chaque jour entre 18 h 30 et 21 h (heure de Paris), GENESIS envoie <strong style="color:#ccc;">au plus une notification</strong> aux personnes qui l'ont accepté, et <strong style="color:#ccc;">seulement s'il y a du nouveau pour elles</strong> : promo qui se termine, nouvelle promo, nouveau prestataire de leur catégorie (étudiant, particulier, entreprise), puis prestataire qu'elles n'ont jamais vu. <strong style="color:#ccc;">3 par semaine au maximum</strong>, jamais deux fois le même prestataire ni la même promo.</p>
-                <div id="offersPushContent"><p style="color:#666;">Chargement…</p></div>
             </div>
 
             <!-- ===== SECTION PROSPECTS ===== -->
@@ -2194,46 +2203,6 @@
                 </div>
             </div>
 
-        </div>
-    </div>
-
-    <!-- ===== SECTION ACTUALITÉS ===== -->
-    <div id="actualitesSection" class="admin-outer-section" style="display:none;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:32px;flex-wrap:wrap;gap:12px;">
-            <h2 style="font-family:'Unbounded',cursive;font-size:clamp(22px,4vw,36px);font-weight:900;text-transform:uppercase;color:var(--c-gold);display:flex;align-items:center;gap:12px;">
-                <i class="fas fa-newspaper"></i>ACTUALITÉS
-            </h2>
-            <button onclick="openActualiteForm()" style="background:linear-gradient(135deg,var(--c-gold),#e6c200);color:#000;border:none;border-radius:10px;padding:12px 22px;font-weight:900;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:8px;letter-spacing:.3px;">
-                <i class="fas fa-plus"></i>Nouvelle actualité
-            </button>
-        </div>
-
-        <!-- Sous-onglets Publiées / Brouillons -->
-        <div style="display:flex;gap:4px;background:var(--c-surface2);border:1px solid var(--c-border);border-radius:10px;padding:4px;width:fit-content;margin-bottom:24px;">
-            <button id="actu-tab-published" onclick="filterActualites('published')" style="font-size:12px;font-weight:700;padding:8px 20px;border-radius:7px;border:none;cursor:pointer;background:linear-gradient(135deg,var(--c-gold),#e6c200);color:#000;">Publiées</button>
-            <button id="actu-tab-draft" onclick="filterActualites('draft')" style="font-size:12px;font-weight:700;padding:8px 20px;border-radius:7px;border:none;cursor:pointer;background:transparent;color:var(--c-muted);">Brouillons</button>
-            <button id="actu-tab-all" onclick="filterActualites('all')" style="font-size:12px;font-weight:700;padding:8px 20px;border-radius:7px;border:none;cursor:pointer;background:transparent;color:var(--c-muted);">Toutes</button>
-        </div>
-
-        <!-- Loader -->
-        <div id="actu-admin-loader" style="display:flex;align-items:center;justify-content:center;gap:12px;padding:48px;color:var(--c-muted);">
-            <i class="fas fa-circle-notch fa-spin" style="color:var(--c-gold);font-size:20px;"></i>
-            <span>Chargement…</span>
-        </div>
-
-        <!-- Liste -->
-        <div id="actu-admin-list" style="display:none;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;"></div>
-
-        <!-- Erreur réseau -->
-        <div id="actu-admin-err" style="display:none;text-align:center;padding:32px 24px;background:rgba(239,68,68,.06);border:1px solid rgba(239,68,68,.25);border-radius:14px;font-size:13px;color:#ef4444;font-weight:600;"></div>
-
-        <!-- Vide -->
-        <div id="actu-admin-empty" style="display:none;text-align:center;padding:64px 24px;background:var(--c-surface);border:1px solid var(--c-border);border-radius:14px;">
-            <i class="fas fa-newspaper" style="font-size:40px;color:var(--c-muted);display:block;margin-bottom:14px;"></i>
-            <p style="font-size:14px;color:var(--c-muted);font-weight:700;">Aucune actualité pour l'instant.</p>
-            <button onclick="openActualiteForm()" style="margin-top:14px;background:linear-gradient(135deg,var(--c-gold),#e6c200);color:#000;border:none;border-radius:8px;padding:10px 20px;font-weight:900;font-size:13px;cursor:pointer;">
-                <i class="fas fa-plus mr-1"></i>Créer la première actualité
-            </button>
         </div>
     </div>
 
@@ -2458,7 +2427,8 @@
                 '#open-clients': ['clients'], '#clients': ['clients'],
                 '#messages': ['messages'], '#open-messages': ['messages'], '#messagerie': ['messagerie'], '#conversations': ['conversations'],
                 '#commandes': ['commandes'], '#open-commandes': ['commandes'],
-                '#croissance': ['croissance'], '#niveaux': ['niveaux']
+                '#croissance': ['croissance'], '#invites': ['croissance', 'visiteurs'], '#niveaux': ['niveaux'],
+                '#communication': ['communication'], '#actualites': ['communication', 'actualites'], '#evenements': ['communication', 'evenements']
             };
             hash = String(hash || '');
             var i = hash.lastIndexOf('#');
@@ -2471,7 +2441,7 @@
                 return true;
             }
             if (hash === '#linkedin') {
-                showSection('croissance');
+                showSection('croissance', 'outils');
                 _whenDefined('toggleLinkedinPanel', function() { toggleLinkedinPanel(true); });
                 return true;
             }
@@ -2659,6 +2629,8 @@
             else if (section === 'marketplace') { section = 'finance'; _mxTab = 'overview'; }
             else if (section === 'moderation') { section = 'confiance'; }
             else if (section === 'clienterrors') { section = 'technique'; _mxTab = 'errors'; }
+            else if (section === 'invites') { section = 'croissance'; _mxTab = 'visiteurs'; }
+            else if ({ actualites: 1, evenements: 1, campagnes: 1, nouvfonct: 1, offerspush: 1 }[section]) { _mxTab = section; section = 'communication'; }
             var messagerieEl = document.getElementById('messagerieSection');
             if (messagerieEl) messagerieEl.style.display = 'none';
             document.getElementById('dashboardSection').style.display = 'none';
@@ -2668,6 +2640,8 @@
             document.getElementById('partenairesSection').style.display = 'none';
             var evenementsEl = document.getElementById('evenementsSection');
             if (evenementsEl) evenementsEl.style.display = 'none';
+            var communicationEl = document.getElementById('communicationSection');
+            if (communicationEl) communicationEl.style.display = 'none';
             var financeEl = document.getElementById('financeSection');
             if (financeEl) financeEl.style.display = 'none';
             // Le rafraîchissement auto du solde Wise (voir _loadWiseBalanceStatus) ne doit tourner
@@ -2686,8 +2660,6 @@
             var nouvfonctEl = document.getElementById('nouvfonctSection');
             var niveauxEl = document.getElementById('niveauxSection');
             var etudiantsEl = document.getElementById('etudiantsSection');
-            var invitesEl = document.getElementById('invitesSection');
-            if (invitesEl) invitesEl.style.display = 'none';
             var croissanceEl = document.getElementById('croissanceSection');
             if (croissanceEl) croissanceEl.style.display = 'none';
             if (litigesEl) litigesEl.style.display = 'none';
@@ -2721,9 +2693,6 @@
                 if (typeof showPartnerTab === 'function') { try { showPartnerTab('list'); } catch (e) {} }
                 loadPartnersList();
                 loadPendingUploads();
-            } else if (section === 'evenements') {
-                if (evenementsEl) evenementsEl.style.display = 'block';
-                loadEventsList();
             } else if (section === 'finance') {
                 if (financeEl) financeEl.style.display = 'block';
                 setFinanceTab(_mxTab || _defaultFinanceTab());
@@ -2750,34 +2719,20 @@
             } else if (section === 'prospects') {
                 if (prospectsEl) prospectsEl.style.display = 'block';
                 loadAdminProspects();
-            } else if (section === 'offerspush') {
-                if (offersPushEl) offersPushEl.style.display = 'block';
-                if (typeof loadOffersPushAdmin === 'function') loadOffersPushAdmin();
-                else setTimeout(function(){ if (typeof loadOffersPushAdmin === 'function') loadOffersPushAdmin(); }, 0);
-            } else if (section === 'campagnes') {
-                if (campagnesEl) campagnesEl.style.display = 'block';
-                loadCampagnesAdmin();
-            } else if (section === 'nouvfonct') {
-                if (nouvfonctEl) nouvfonctEl.style.display = 'block';
             } else if (section === 'niveaux') {
                 if (niveauxEl) niveauxEl.style.display = 'block';
                 loadUsersByLevel();
-            } else if (section === 'actualites') {
-                if (actualitesEl) actualitesEl.style.display = 'block';
-                loadAdminActualites();
             } else if (section === 'etudiants') {
                 if (etudiantsEl) etudiantsEl.style.display = 'block';
                 loadStudentsList();
             } else if (section === 'croissance') {
                 if (croissanceEl) croissanceEl.style.display = 'block';
-                // loadGrowth / loadGrowthAnalysis / loadMarketingTools sont définies dans le <script> plus tardif.
-                if (typeof loadGrowth === 'function') { loadGrowth(); loadGrowthAnalysis(); loadMarketingTools(); loadTestAccounts(); }
-                else setTimeout(function(){ if (typeof loadGrowth === 'function') { loadGrowth(); loadGrowthAnalysis(); loadMarketingTools(); loadTestAccounts(); } }, 0);
-            } else if (section === 'invites') {
-                if (invitesEl) invitesEl.style.display = 'block';
-                // loadGuestVisits est définie dans le <script> plus tardif du document.
-                if (typeof loadGuestVisits === 'function') loadGuestVisits();
-                else setTimeout(function(){ if (typeof loadGuestVisits === 'function') loadGuestVisits(); }, 0);
+                setCroissanceTab(_mxTab || _grCurrent);
+                // Pastille de l'onglet « Comptes de test » (comptes qui ressemblent à des essais)
+                _whenDefined('loadTestAccounts', function() { loadTestAccounts(); });
+            } else if (section === 'communication') {
+                if (communicationEl) communicationEl.style.display = 'block';
+                setCommunicationTab(_mxTab || _cmCurrent);
             }
             // Mettre à jour l'élément actif dans la sidebar
             document.querySelectorAll('.sidebar-btn').forEach(function(b) {
@@ -2887,6 +2842,27 @@
             _tqCurrent = tab = ({ errors: 1, wise: 1, repair: 1 })[tab] ? tab : 'errors';
             _showTabPanel('techniqueSection', { errors: 'tqErrorsPanel', wise: 'tqWisePanel', repair: 'tqRepairPanel' }, tab);
             if (tab === 'errors') _whenDefined('loadClientErrors', function() { loadClientErrors(); });
+        }
+
+        // Croissance : Indicateurs, Visiteurs sans compte, Expert marketing, Outils marketing, Comptes de test
+        var _grCurrent;
+        function setCroissanceTab(tab) {
+            _grCurrent = tab = ({ indicateurs: 1, visiteurs: 1, expert: 1, outils: 1, tests: 1 })[tab] ? tab : 'indicateurs';
+            _showTabPanel('croissanceSection', { indicateurs: 'grIndicateursPanel', visiteurs: 'grVisiteursPanel', expert: 'grExpertPanel', outils: 'grOutilsPanel', tests: 'grTestsPanel' }, tab);
+            // Fonctions définies dans le <script> plus tardif du document.
+            if (tab === 'indicateurs') _whenDefined('loadGrowth', function() { loadGrowth(); });
+            else if (tab === 'visiteurs') _whenDefined('loadGuestVisits', function() { loadGuestVisits(); });
+            else if (tab === 'expert') _whenDefined('loadGrowthAnalysis', function() { loadGrowthAnalysis(); });
+            else if (tab === 'tests') _whenDefined('loadTestAccounts', function() { loadTestAccounts(); });
+        }
+
+        // Communication : Actualités, Événements, Annonces dans l'app, Notifications d'offres, Campagnes
+        var _cmCurrent;
+        function setCommunicationTab(tab) {
+            _cmCurrent = tab = ({ actualites: 1, evenements: 1, nouvfonct: 1, offerspush: 1, campagnes: 1 })[tab] ? tab : 'actualites';
+            _showTabPanel('communicationSection', { actualites: 'actualitesSection', evenements: 'evenementsSection', nouvfonct: 'nouvfonctSection', offerspush: 'offerspushSection', campagnes: 'campagnesSection' }, tab);
+            var loaders = { actualites: 'loadAdminActualites', evenements: 'loadEventsList', offerspush: 'loadOffersPushAdmin', campagnes: 'loadCampagnesAdmin' };
+            if (loaders[tab]) _whenDefined(loaders[tab], function() { window[loaders[tab]](); });
         }
 
         // ── « À traiter » (2026-12-05) : GET /api/admin/todo = une seule source pour l'accueil
@@ -5061,7 +5037,7 @@
                     var badge = document.getElementById('dossiersBadge');
                     if (badge) { badge.textContent = profiles.length; badge.style.display = profiles.length ? '' : 'none'; }
                     if (!profiles.length) {
-                        if (el) el.innerHTML = '<div class="admin-card neo-shadow text-center py-12"><p class="font-bold opacity-50 text-lg">Aucun dossier créé pour le moment.</p><p class="text-sm opacity-40 mt-2">Les dossiers sont créés par les prestataires depuis leur espace dans l\'application.</p></div>';
+                        if (el) el.innerHTML = '<div class="admin-card neo-shadow text-center py-12"><p class="font-bold opacity-50 text-lg">Aucun profil d’équipe pour le moment.</p><p class="text-sm opacity-40 mt-2">Un prestataire crée ces profils dans l’app (écran « Qui êtes-vous ? ») pour que chaque membre de son équipe ait son accès.</p></div>';
                         return;
                     }
                     // Grouper par type de partenaire
@@ -5257,7 +5233,7 @@
         }
         // Ouvre Croissance et met en évidence la ligne du métier dans « Métiers à recruter en priorité ».
         window._grFocusType = '';
-        function goGrowthSupplyFor(type) { window._grFocusType = type || ''; showSection('croissance'); }
+        function goGrowthSupplyFor(type) { window._grFocusType = type || ''; showSection('croissance', 'indicateurs'); }
 
         async function loadPartnersList(searchQuery) {
             loadVerificationCampaign();
@@ -6229,6 +6205,10 @@
                 // Filtrer seulement les pending
                 var pending = uploads.filter(function(u) { return u.validation_status === 'pending'; });
 
+                // Ancien circuit (fichiers envoyés par les prestataires sur un projet) : l'app ne
+                // l'utilise plus ; l'onglet n'apparaît que s'il reste des envois à valider.
+                var upTab = document.getElementById('partnerTabUploads');
+                if (upTab) upTab.style.display = pending.length ? '' : 'none';
                 // Badge
                 var badge = document.getElementById('pendingUploadsBadge');
                 if (badge) {
@@ -9256,7 +9236,7 @@
         // Les comptes créés par l'équipe pour tester les parcours sont exclus de Croissance et de
         // l'expert marketing (avec leurs commandes, devis et avis). Jamais marqués automatiquement :
         // les suggestions (même adresse e-mail de base, même téléphone) sont à confirmer.
-        var _taRows = [], _taOpen = false, _taFilter = 'suggested', _taQuery = '';
+        var _taRows = [], _taOpen = true, _taFilter = 'suggested', _taQuery = '';
         function loadTestAccounts() {
             fetch(API_BASE_URL + '/api/admin/test-accounts', { headers: { 'Authorization': 'Bearer ' + _gaTok() } })
                 .then(function(r) { return r.json(); })
@@ -9276,11 +9256,12 @@
             if (!el) return;
             var marked = _taRows.filter(function(x) { return x.is_test; });
             var sugg = _taRows.filter(function(x) { return x.suggestion && !x.is_test; });
+            if (typeof _setBadge === 'function') _setBadge('testAccountsCount', sugg.length);
             var mc = marked.filter(function(x) { return x.role === 'client'; }).length, mp = marked.length - mc;
             var h = '<div class="ta-head"><div class="ta-sum"><i class="fas fa-flask" aria-hidden="true" style="color:var(--c-gold);margin-right:6px;"></i><b>Comptes de test</b> — '
                 + (marked.length ? mc + ' client' + (mc > 1 ? 's' : '') + ' et ' + mp + ' prestataire' + (mp > 1 ? 's' : '') + ' exclus des chiffres et de l’expert marketing.' : 'aucun compte exclu : vos essais comptent comme de vrais clients.')
                 + (sugg.length ? ' <span class="warn">' + sugg.length + ' compte' + (sugg.length > 1 ? 's ressemblent' : ' ressemble') + ' à des comptes de test.</span>' : '') + '</div>'
-                + '<button type="button" class="gr-btn" onclick="_taOpen=!_taOpen;_taRender();" aria-expanded="' + (_taOpen ? 'true' : 'false') + '">' + (_taOpen ? 'Fermer' : 'Gérer les comptes de test') + '</button></div>';
+                + '</div>'; // liste toujours ouverte : la carte a son propre onglet (Croissance › Comptes de test)
             if (_taOpen) {
                 h += '<div class="ga-sub" style="margin-top:8px;max-width:820px;">Cochez les comptes que vous avez créés pour tester l’application : ils sont retirés de Croissance et de l’expert marketing, avec leurs commandes, demandes de devis et avis. Rien n’est supprimé et rien ne change pour ces comptes ; vous pouvez décocher à tout moment.</div>';
                 h += '<div class="ta-tools"><div class="gv-period" style="display:flex;gap:6px;flex-wrap:wrap;">'
