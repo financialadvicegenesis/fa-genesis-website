@@ -27,6 +27,7 @@ const emailService = require('./email-service');
 const antiAbuse = require('./anti-abuse');
 const PartnerVerif = require('./partner-verification');
 const Growth = require('./growth');
+const AdminTodo = require('./admin-todo');
 const ClientCo = require('./client-company');
 const aiService = require('./services/aiService');
 const mps = require('./services/marketplace-payment-service');
@@ -11291,6 +11292,27 @@ app.delete('/api/admin/users/:email', function(req, res) {
  * GET /api/admin/stats
  * Statistiques globales du dashboard admin
  */
+/**
+ * GET /api/admin/todo — admin « À traiter » (2026-12-05) : tout ce qui attend une action de
+ * l'équipe, en un seul appel, avec les règles de chaque section (server/admin-todo.js).
+ * Alimente l'accueil de l'admin ET les compteurs du menu (une seule source de vérité).
+ */
+app.get('/api/admin/todo', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var todo = AdminTodo.buildTodo({
+            partners: loadPartners(), users: loadUsers(), certificates: loadCertificates(),
+            chat: loadChat(), messages: loadMessages(), tickets: loadSupportTickets(),
+            disputes: loadDisputes(), payouts: loadPayouts(), withdrawals: loadWithdrawals(),
+            orders: loadOrders()
+        });
+        res.json({ ok: true, items: todo.items, total: todo.total, generated_at: new Date().toISOString() });
+    } catch (e) {
+        console.error('[ADMIN_TODO]', e.message);
+        res.status(500).json({ error: 'Erreur serveur' });
+    }
+});
+
 app.get('/api/admin/stats', function(req, res) {
     try {
         var users = loadUsers();
