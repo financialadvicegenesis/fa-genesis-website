@@ -573,6 +573,7 @@
         .trade-chip:focus-visible { outline: 2px solid #FFD700; outline-offset: 2px; }
         .trade-chip.on { background: #FFD700; border-color: #FFD700; color: #0a0a0a; }
         .trade-chip.on b { color: #0a0a0a; }
+        .chip-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
         .trade-focus { margin-top: 10px; font-size: 12.5px; color: #bbb; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
         .trade-focus button { background: none; border: none; padding: 0; color: #FFD700; font: inherit; font-weight: 800; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
         .gr-table tr.gr-focus td { background: rgba(255,215,0,.10); }
@@ -1265,19 +1266,17 @@
                     <h2 class="text-5xl font-black italic uppercase text-[var(--genesis-yellow)]">
                         <i class="fas fa-id-card mr-4"></i>CERTIFICATS ÉTUDIANTS
                     </h2>
-                    <button onclick="loadStudentsList()" style="background:var(--genesis-yellow);border:3px solid black;padding:8px 18px;font-weight:900;font-size:12px;cursor:pointer;text-transform:uppercase;">
-                        <i class="fas fa-sync-alt mr-1"></i>Actualiser
-                    </button>
+                    <button type="button" class="todo-refresh" onclick="loadStudentsList()"><i class="fas fa-rotate-right mr-1"></i>Actualiser</button>
                 </div>
                 <!-- Filtres statut -->
                 <div class="admin-card neo-shadow mb-6">
-                    <div class="flex gap-3 flex-wrap" id="studFilters">
-                        <button type="button" onclick="loadStudentsList('all')" data-stud-filter="all" data-color="#FFD700" class="stud-filt">TOUS <span class="stud-cnt"></span></button>
-                        <button type="button" onclick="loadStudentsList('pending')" data-stud-filter="pending" data-color="#f59e0b" class="stud-filt">EN ATTENTE <span class="stud-cnt"></span></button>
-                        <button type="button" onclick="loadStudentsList('verified')" data-stud-filter="verified" data-color="#22c55e" class="stud-filt">VÉRIFIÉS <span class="stud-cnt"></span></button>
-                        <button type="button" onclick="loadStudentsList('rejected')" data-stud-filter="rejected" data-color="#ef4444" class="stud-filt">REJETÉS <span class="stud-cnt"></span></button>
-                        <button type="button" onclick="loadStudentsList('expired')" data-stud-filter="expired" data-color="#a3a3a3" class="stud-filt">EXPIRÉS <span class="stud-cnt"></span></button>
-                        <button type="button" onclick="loadStudentsList('unverified')" data-stud-filter="unverified" data-color="#9ca3af" class="stud-filt">SANS JUSTIFICATIF <span class="stud-cnt"></span></button>
+                    <div class="trade-chips" id="studFilters">
+                        <button type="button" onclick="loadStudentsList('all')" data-stud-filter="all" class="trade-chip stud-filt">Tous <b class="stud-cnt"></b></button>
+                        <button type="button" onclick="loadStudentsList('pending')" data-stud-filter="pending" class="trade-chip stud-filt"><span class="chip-dot" style="background:#f59e0b;"></span>En attente <b class="stud-cnt"></b></button>
+                        <button type="button" onclick="loadStudentsList('verified')" data-stud-filter="verified" class="trade-chip stud-filt"><span class="chip-dot" style="background:#22c55e;"></span>Vérifiés <b class="stud-cnt"></b></button>
+                        <button type="button" onclick="loadStudentsList('rejected')" data-stud-filter="rejected" class="trade-chip stud-filt"><span class="chip-dot" style="background:#ef4444;"></span>Rejetés <b class="stud-cnt"></b></button>
+                        <button type="button" onclick="loadStudentsList('expired')" data-stud-filter="expired" class="trade-chip stud-filt"><span class="chip-dot" style="background:#a3a3a3;"></span>Expirés <b class="stud-cnt"></b></button>
+                        <button type="button" onclick="loadStudentsList('unverified')" data-stud-filter="unverified" class="trade-chip stud-filt"><span class="chip-dot" style="background:#6b7280;"></span>Sans justificatif <b class="stud-cnt"></b></button>
                     </div>
                     <input type="text" id="studSearchInput" placeholder="Rechercher un étudiant (nom, email, téléphone)..." oninput="renderStudentsList()" style="margin-top:14px;width:100%;">
                     <p class="text-xs opacity-60 mt-3 mb-0">Un étudiant non vérifié voit les offres étudiants mais ne peut pas les commander tant que vous n'avez pas validé son justificatif. Une validation vaut pour l'année scolaire : elle expire le 31 octobre suivant (rappel à l'étudiant à partir du 16 septembre). Un « renouvellement » garde ses tarifs pendant votre examen.</p>
@@ -1316,17 +1315,16 @@
 
                 <div id="messagesSection" class="mx-panel" style="display: none;">
                     <div class="mx-intro">Formulaire de contact du site. Les indésirables sont classés automatiquement.</div>
-                    <div id="messagesStats" class="text-right" style="margin-bottom:12px;"></div>
 
                     <!-- Filtres -->
                     <div class="admin-card neo-shadow mb-8">
-                        <div class="flex gap-3 flex-wrap">
-                            <button onclick="filterMessages('all')" class="neo-btn-yellow px-4 py-2 text-xs">TOUS</button>
-                            <button onclick="filterMessages('unread')" class="border-4 border-[#ff6b6b] bg-[#ff6b6b] text-black px-4 py-2 text-xs font-black">NON LUS</button>
-                            <button onclick="filterMessages('read')" class="border-4 border-[#4dabf7] bg-[#4dabf7] text-black px-4 py-2 text-xs font-black">LUS</button>
-                            <button onclick="filterMessages('replied')" class="border-4 border-[#51cf66] bg-[#51cf66] text-black px-4 py-2 text-xs font-black">RÉPONDUS</button>
-                            <button onclick="filterMessages('archived')" class="border-4 border-gray-400 bg-gray-400 text-black px-4 py-2 text-xs font-black">ARCHIVÉS</button>
-                            <button onclick="filterMessages('spam')" class="px-4 py-2 text-xs font-black" style="background:transparent;border:2px solid #f59e0b;color:#f59e0b;" title="Démarchage, liens douteux, adresses jetables : classés automatiquement, aucun e-mail envoyé"><i class="fas fa-shield-halved mr-1"></i>INDÉSIRABLES <span id="spamMsgCount"></span></button>
+                        <div class="trade-chips" id="msgFilters">
+                            <button type="button" onclick="filterMessages('all')" data-msg-filter="all" class="trade-chip msg-filt on">Tous <b class="msg-cnt"></b></button>
+                            <button type="button" onclick="filterMessages('unread')" data-msg-filter="unread" class="trade-chip msg-filt"><span class="chip-dot" style="background:#ff6b6b;"></span>Non lus <b class="msg-cnt"></b></button>
+                            <button type="button" onclick="filterMessages('read')" data-msg-filter="read" class="trade-chip msg-filt"><span class="chip-dot" style="background:#4dabf7;"></span>Lus <b class="msg-cnt"></b></button>
+                            <button type="button" onclick="filterMessages('replied')" data-msg-filter="replied" class="trade-chip msg-filt"><span class="chip-dot" style="background:#51cf66;"></span>Répondus <b class="msg-cnt"></b></button>
+                            <button type="button" onclick="filterMessages('archived')" data-msg-filter="archived" class="trade-chip msg-filt"><span class="chip-dot" style="background:#9ca3af;"></span>Archivés <b class="msg-cnt"></b></button>
+                            <button type="button" onclick="filterMessages('spam')" data-msg-filter="spam" class="trade-chip msg-filt" title="Démarchage, liens douteux, adresses jetables : classés automatiquement, aucun e-mail envoyé"><i class="fas fa-shield-halved" style="color:#f59e0b;"></i>Indésirables <b class="msg-cnt"></b></button>
                         </div>
                     </div>
 
@@ -3583,7 +3581,7 @@
                     </div>
                     <div style="display:flex;gap:8px;">
                         ${client.paymentStatus && client.paymentStatus !== 'registered' ? `
-                        <button onclick="resetClientPaymentStatus('${client.email}')" class="border-4 border-[var(--genesis-yellow)] bg-transparent text-[var(--genesis-yellow)] px-4 py-2 text-xs font-black hover:bg-[var(--genesis-yellow)] hover:text-black" title="Champ legacy figé depuis l'ancien système d'achat à produit unique, sans lien avec les vraies commandes">
+                        <button onclick="resetClientPaymentStatus('${client.email}')" class="btn-ghost px-4 py-2 text-xs" style="border-color:rgba(255,215,0,.5);color:#FFD700;" title="Champ legacy figé depuis l'ancien système d'achat à produit unique, sans lien avec les vraies commandes">
                             <i class="fas fa-rotate-left mr-1"></i>RÉINITIALISER STATUT PAIEMENT
                         </button>` : ''}
                         <button onclick="deleteClient('${client.email}')" class="btn-danger-ghost px-4 py-2 text-sm">
@@ -4071,12 +4069,8 @@
                 return;
             }
 
-            // Stats
+            // Compteurs : dans les filtres (renderMessages), plus de ligne « x non lus / y total » en double.
             var unread = allMessages.filter(function(m) { return m.status === 'unread'; }).length;
-            var total = allMessages.filter(function(m) { return m.status !== 'spam'; }).length;
-            document.getElementById('messagesStats').innerHTML =
-                '<span class="text-[#ff6b6b] font-black text-2xl">' + unread + '</span>' +
-                '<span class="text-sm font-bold opacity-70"> non lu' + (unread > 1 ? 's' : '') + ' / ' + total + ' total</span>';
 
             // Badge navbar
             var badge = document.getElementById('unreadBadge');
@@ -4105,8 +4099,12 @@
 
         function renderMessages() {
             var filtered = _messagesForFilter();
-            var _sc = document.getElementById('spamMsgCount');
-            if (_sc) { var _ns = allMessages.filter(function(m) { return m.status === 'spam'; }).length; _sc.textContent = _ns ? '(' + _ns + ')' : ''; }
+            document.querySelectorAll('#msgFilters .msg-filt').forEach(function(btn) {
+                var f = btn.getAttribute('data-msg-filter');
+                var c = allMessages.filter(function(m) { return f === 'all' ? m.status !== 'spam' : m.status === f; }).length;
+                var b = btn.querySelector('.msg-cnt'); if (b) b.textContent = c;
+                btn.classList.toggle('on', f === currentFilter);
+            });
 
             if (filtered.length === 0) {
                 document.getElementById('messagesList').innerHTML = '<p class="text-center py-8 opacity-50 font-bold">Aucun message</p>';
@@ -4293,10 +4291,10 @@
                         ? '<button onclick="updateMessageStatus(\'' + msg.id + '\', \'read\');closeClientModal()" class="px-6 py-3 text-sm font-black" style="background:#262626;color:#e0e0e0;border:1px solid #444;">' +
                             '<i class="fas fa-check mr-2"></i>CE N\u2019EST PAS INDÉSIRABLE' +
                           '</button>'
-                        : '<button onclick="updateMessageStatus(\'' + msg.id + '\', \'archived\');closeClientModal()" class="px-6 py-3 text-sm font-black" style="background:#262626;color:#e0e0e0;border:1px solid #444;">' +
+                        : '<button onclick="updateMessageStatus(\'' + msg.id + '\', \'archived\');closeClientModal()" class="btn-ghost px-6 py-3 text-sm">' +
                             '<i class="fas fa-archive mr-2"></i>ARCHIVER' +
                           '</button>') +
-                    '<button onclick="deleteMessage(\'' + msg.id + '\')" class="border-4 border-black bg-[#ff6b6b] text-black px-6 py-3 text-sm font-black">' +
+                    '<button onclick="deleteMessage(\'' + msg.id + '\')" class="btn-danger-ghost px-6 py-3 text-sm">' +
                         '<i class="fas fa-trash mr-2"></i>SUPPRIMER' +
                     '</button>' +
                 '</div>';
@@ -4449,7 +4447,7 @@
                           '<button onclick="sendSupportReply(\'' + _escHtml(ticket.id) + '\')" class="neo-btn-yellow px-6 py-3 text-sm" id="sendReplyBtn">' +
                               '<i class="fas fa-paper-plane mr-2"></i>ENVOYER' +
                           '</button>' +
-                          '<button onclick="closeSupportTicketFromMessages(\'' + _escHtml(ticket.id) + '\')" class="border-4 border-black bg-gray-300 text-black px-6 py-3 text-sm font-black">' +
+                          '<button onclick="closeSupportTicketFromMessages(\'' + _escHtml(ticket.id) + '\')" class="btn-ghost px-6 py-3 text-sm">' +
                               '<i class="fas fa-times-circle mr-2"></i>CLORE LE TICKET' +
                           '</button>' +
                       '</div>' +
@@ -5488,8 +5486,8 @@
                     '<i class="fas fa-check mr-2"></i>RÉACTIVER' +
                 '</button>';
             } else {
-                modalHTML += '<button onclick="togglePartnerStatus(\'' + partner.id + '\', \'deactivated\')" class="border-4 border-[#ff6b6b] bg-[#ff6b6b] text-black px-6 py-3 text-sm font-black">' +
-                    '<i class="fas fa-ban mr-2"></i>DÉSACTIVER' +
+                modalHTML += '<button onclick="togglePartnerStatus(\'' + partner.id + '\', \'deactivated\')" class="btn-danger-ghost px-6 py-3 text-sm">' +
+                    '<i class="fas fa-ban mr-2"></i>Désactiver' +
                 '</button>';
             }
 
@@ -5498,7 +5496,7 @@
                     '<i class="fab fa-stripe mr-2"></i>ENVOYER LIEN STRIPE</button>';
             }
 
-            modalHTML += '<button onclick="toggleFounderBadge(\'' + partner.id + '\', ' + (!partner.founderBadge) + ')" class="border-4 border-[#FFD700] ' + (partner.founderBadge ? 'bg-[#FFD700] text-black' : 'bg-transparent text-[#FFD700]') + ' px-6 py-3 text-sm font-black">' +
+            modalHTML += '<button onclick="toggleFounderBadge(\'' + partner.id + '\', ' + (!partner.founderBadge) + ')" class="btn-ghost px-6 py-3 text-sm" style="border-color:rgba(255,215,0,.5);color:#FFD700;">' +
                 '<i class="fas fa-crown mr-2"></i>' + (partner.founderBadge ? 'RETIRER MEMBRE FONDATEUR' : 'ATTRIBUER MEMBRE FONDATEUR') +
             '</button>';
 
@@ -6270,10 +6268,10 @@
                                 (upload.file_url && upload.file_url.indexOf('data:image') === 0 ? '<div class="mt-2"><img src="' + upload.file_url + '" style="max-width:200px;max-height:150px;border:2px solid black;" alt="Preview"></div>' : '') +
                             '</div>' +
                             '<div class="flex gap-2">' +
-                                '<button onclick="validateUpload(\'' + upload.id + '\', \'approve\')" class="border-4 border-[#51cf66] bg-[#51cf66] text-black px-4 py-2 text-xs font-black">' +
+                                '<button onclick="validateUpload(\'' + upload.id + '\', \'approve\')" class="btn-review px-4 py-2 text-xs">' +
                                     '<i class="fas fa-check mr-1"></i>APPROUVER' +
                                 '</button>' +
-                                '<button onclick="rejectUpload(\'' + upload.id + '\')" class="border-4 border-[#ff6b6b] bg-[#ff6b6b] text-black px-4 py-2 text-xs font-black">' +
+                                '<button onclick="rejectUpload(\'' + upload.id + '\')" class="btn-danger-ghost px-4 py-2 text-xs">' +
                                     '<i class="fas fa-times mr-1"></i>REFUSER' +
                                 '</button>' +
                             '</div>' +
@@ -9724,10 +9722,10 @@
             var filter = _studFilter || 'all';
             // Onglet actif + compteurs
             document.querySelectorAll('#studFilters .stud-filt').forEach(function(btn) {
-                var f = btn.getAttribute('data-stud-filter'), col = btn.getAttribute('data-color'), on = f === filter;
+                var f = btn.getAttribute('data-stud-filter');
                 var n = f === 'all' ? students.length : students.filter(function(s) { return s.student_status === f; }).length;
-                var cnt = btn.querySelector('.stud-cnt'); if (cnt) cnt.textContent = '(' + n + ')';
-                btn.style.cssText = 'padding:8px 14px;font-size:12px;font-weight:900;cursor:pointer;border:3px solid ' + col + ';background:' + (on ? col : 'transparent') + ';color:' + (on ? '#000' : col) + ';';
+                var cnt = btn.querySelector('.stud-cnt'); if (cnt) cnt.textContent = n;
+                btn.classList.toggle('on', f === filter);
             });
             var q = ((document.getElementById('studSearchInput') || {}).value || '').trim().toLowerCase();
             var filtered = students.filter(function(s) {
