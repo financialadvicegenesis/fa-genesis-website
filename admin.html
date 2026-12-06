@@ -2898,6 +2898,12 @@
             var d = TODO_DEFS.filter(function(x) { return x.k === k; })[0];
             if (d) d.go();
         }
+        // Après une action (virement confirmé, image décidée, litige tranché…), la liste concernée se
+        // recharge : les compteurs du menu et des onglets suivent tout de suite (sinon jusqu’à 60 s).
+        function _refreshTodoSoon() {
+            clearTimeout(window._todoSoonTimer);
+            window._todoSoonTimer = setTimeout(function() { if (typeof loadAdminTodo === 'function') loadAdminTodo(); }, 800);
+        }
         async function loadAdminTodo() {
             if (!window._todoTimer) window._todoTimer = setInterval(function() { if (document.visibilityState !== 'hidden') loadAdminTodo(); }, 60000);
             var list = document.getElementById('todoList'), sum = document.getElementById('todoSum');
@@ -4021,6 +4027,7 @@
         }
 
         async function loadMessages(filter) {
+            _refreshTodoSoon();
             if (filter) currentFilter = filter;
 
             try {
@@ -6450,6 +6457,7 @@
         var adminInboxThreads = {};
 
         async function loadAdminInbox() {
+            _refreshTodoSoon();
             var loader = document.getElementById('adminInboxLoader');
             var emptyEl = document.getElementById('adminInboxEmpty');
             var listEl = document.getElementById('adminInboxList');
@@ -6843,6 +6851,7 @@
 
         // ===== ADMIN SUPPORT =====
         function loadAdminSupport() {
+            _refreshTodoSoon();
             if (window._adminSupportPoll) { clearInterval(window._adminSupportPoll); window._adminSupportPoll = null; }
             var api = window.FA_GENESIS_API || '';
             var token = localStorage.getItem('fa_genesis_admin_token') || '';
@@ -8173,6 +8182,7 @@
             bronze:    { label: 'Bronze',    color: '#d97706' }
         };
         function loadPartnerWithdrawals() {
+            _refreshTodoSoon();
             var el = document.getElementById('partnerWithdrawalsList');
             var badge = document.getElementById('partnerWithdrawalsBadge');
             if (!el) return;
@@ -8377,6 +8387,7 @@
 
         // ── RETRAITS GENESIS SAFE™ CLIENTS (virements manuels) ─────────
         function loadClientWithdrawals() {
+            _refreshTodoSoon();
             var el = document.getElementById('clientWithdrawalsList');
             var badge = document.getElementById('clientWithdrawalsBadge');
             if (!el) return;
@@ -8443,6 +8454,7 @@
 
         // ── VERSEMENTS EN ATTENTE ─────────────────────────────────────
         function loadPendingPayouts() {
+            _refreshTodoSoon();
             var el = document.getElementById('pendingPayoutsList');
             if (!el) return;
             el.innerHTML = '<p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>';
@@ -8548,6 +8560,7 @@
                 .catch(function() { alert('Erreur réseau'); });
         }
         function _loadImageModeration() {
+            _refreshTodoSoon();
             var el = document.getElementById('imageModerationList');
             if (!el) return;
             var tok = localStorage.getItem('fa_genesis_admin_token') || '';
@@ -9564,6 +9577,7 @@
 
         // ── LITIGES ───────────────────────────────────────────────────
         function loadAdminDisputes() {
+            _refreshTodoSoon();
             var listEl = document.getElementById('disputesList');
             var detailEl = document.getElementById('disputeDetailView');
             if (detailEl) detailEl.style.display = 'none';
@@ -9667,6 +9681,7 @@
         function _studDate(v) { return v ? new Date(v).toLocaleDateString('fr-FR') : ''; }
 
         async function loadStudentsList(filter) {
+            _refreshTodoSoon();
             if (filter) _studFilter = filter;
             var listEl = document.getElementById('studentsList');
             if (!listEl) return;
