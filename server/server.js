@@ -355,6 +355,15 @@ function findUserByToken(token) {
     return loadUsers().find(function(u) { return u.sessionToken === token; }) || null;
 }
 
+// Routes client qui lisaient le JWT seul (_jwt.verify) : elles renvoyaient « Token invalide »
+// après chaque redémarrage de Render (secret régénéré) alors que le reste de l'app acceptait la
+// même session via findUserByToken (repli sur la session enregistrée sur le compte). Même règle
+// partout : { id, email } du compte, ou null.
+function clientPayloadFromToken(token) {
+    var u = findUserByToken(token);
+    return u ? { id: u.id, email: u.email } : null;
+}
+
 function findPartnerByToken(token) {
     if (!token) return null;
     try {
@@ -6621,7 +6630,8 @@ app.get('/api/user/payment-methods', async function(req, res) {
         var token = (req.headers.authorization || '').replace('Bearer ', '').trim();
         if (!token) return res.status(401).json({ error: 'Token requis' });
         var payload;
-        try { payload = _jwt.verify(token, _JWT_SECRET); } catch(e) { return res.status(401).json({ error: 'Token invalide' }); }
+        payload = clientPayloadFromToken(token);
+        if (!payload) return res.status(401).json({ error: 'Session invalide' });
         var users = loadUsers();
         var user = users.find(function(u) { return u.email === payload.email; });
         if (!user || !user.stripe_customer_id) return res.json({ ok: true, paymentMethods: [] });
@@ -6644,7 +6654,13 @@ app.delete('/api/user/payment-methods/:pmId', async function(req, res) {
     try {
         var token = (req.headers.authorization || '').replace('Bearer ', '').trim();
         if (!token) return res.status(401).json({ error: 'Token requis' });
-        try { _jwt.verify(token, _JWT_SECRET); } catch(e) { return res.status(401).json({ error: 'Token invalide' }); }
+        var _dpPayload = clientPayloadFromToken(token);
+        if (!_dpPayload) return res.status(401).json({ error: 'Session invalide' });
+        var _dpUser = loadUsers().find(function(u) { return u.email === _dpPayload.email; });
+        if (!_dpUser || !_dpUser.stripe_customer_id) return res.status(404).json({ error: 'Carte introuvable' });
+        var _dpList = await scp.listPaymentMethods(_dpUser.stripe_customer_id);
+        var _dpOwned = (_dpList.data || []).some(function(pm) { return pm.id === req.params.pmId; });
+        if (!_dpOwned) return res.status(404).json({ error: 'Carte introuvable' });
         await scp.detachPaymentMethod(req.params.pmId);
         res.json({ ok: true });
     } catch(e) {
@@ -6662,8 +6678,8 @@ app.post('/api/payments/cart/stripe-intent', async function(req, res) {
         var token = (req.headers.authorization || '').replace('Bearer ', '').trim();
         if (!token) return res.status(401).json({ error: 'Token requis' });
         var payload;
-        try { payload = _jwt.verify(token, _JWT_SECRET); }
-        catch(e) { return res.status(401).json({ error: 'Token invalide' }); }
+        payload = clientPayloadFromToken(token);
+        if (!payload) return res.status(401).json({ error: 'Session invalide' });
 
         var b = req.body || {};
         var items = b.items || [];
@@ -6707,8 +6723,8 @@ app.post('/api/payments/order/stripe-direct', async function(req, res) {
         var token = (req.headers.authorization || '').replace('Bearer ', '').trim();
         if (!token) return res.status(401).json({ error: 'Token requis' });
         var payload;
-        try { payload = _jwt.verify(token, _JWT_SECRET); }
-        catch(e) { return res.status(401).json({ error: 'Token invalide' }); }
+        payload = clientPayloadFromToken(token);
+        if (!payload) return res.status(401).json({ error: 'Session invalide' });
 
         var b = req.body || {};
         var orderId = b.orderId;
@@ -6787,8 +6803,8 @@ app.post('/api/contracts/sign', function(req, res) {
         var token = (req.headers.authorization || '').replace('Bearer ', '').trim();
         if (!token) return res.status(401).json({ error: 'Token requis' });
         var payload;
-        try { payload = _jwt.verify(token, _JWT_SECRET); }
-        catch(e) { return res.status(401).json({ error: 'Token invalide' }); }
+        payload = clientPayloadFromToken(token);
+        if (!payload) return res.status(401).json({ error: 'Session invalide' });
 
         var b = req.body || {};
         if (!b.contractRef || !b.partnerId || !b.serviceLabel || !b.signatureName) {
@@ -6902,8 +6918,8 @@ app.patch('/api/contracts/:id/set-order', function(req, res) {
         var token = (req.headers.authorization || '').replace('Bearer ', '').trim();
         if (!token) return res.status(401).json({ error: 'Token requis' });
         var payload;
-        try { payload = _jwt.verify(token, _JWT_SECRET); }
-        catch(e) { return res.status(401).json({ error: 'Token invalide' }); }
+        payload = clientPayloadFromToken(token);
+        if (!payload) return res.status(401).json({ error: 'Session invalide' });
         var contracts = loadContracts();
         var idx = contracts.findIndex(function(c) { return c.id === req.params.id && c.client_email === payload.email; });
         if (idx === -1) return res.status(404).json({ error: 'Contrat introuvable' });
@@ -24157,8 +24173,8 @@ app.post('/api/client/set-availability', function(req, res) {
         var authHeader = req.headers.authorization;
         if (!authHeader) return res.status(401).json({ error: 'Non autorisé' });
         var token = authHeader.replace('Bearer ', '');
-        var jwt = require('jsonwebtoken');
-        var decoded = jwt.verify(token, _JWT_SECRET);
+        var decoded = clientPayloadFromToken(token);
+        if (!decoded) return res.status(401).json({ error: 'Session invalide' });
 
         var preferredStart = req.body.preferred_start;
         var days = req.body.days || [];
@@ -27503,7 +27519,7 @@ app.post('/api/payments/stripe/create-intent', async function(req, res) {
         var token = (req.headers.authorization || '').replace('Bearer ', '').trim();
         if (!token) return res.status(401).json({ error: 'Token requis' });
         var user = findUserByToken(token);
-        if (!user) return res.status(401).json({ error: 'Token invalide' });
+        if (!user) return res.status(401).json({ error: 'Session invalide' });
 
         var b = req.body || {};
         if (!b.partnerId || !b.amountEuros) {
