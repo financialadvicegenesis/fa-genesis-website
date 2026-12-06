@@ -1848,6 +1848,7 @@
                     <div style="background:#111;border:1.5px solid #252510;border-radius:14px;padding:16px;text-align:center;"><div style="font-size:11px;color:#888;font-weight:700;margin-bottom:4px;">AVEC MOYEN DE VERSEMENT</div><div id="mkt-stat-verified" style="font-size:24px;font-weight:900;color:#22c55e;">—</div><div style="font-size:10px;color:#666;margin-top:4px;">IBAN, PayPal, Mobile Money ou Stripe</div></div>
                     <div style="background:#111;border:1.5px solid #252510;border-radius:14px;padding:16px;text-align:center;"><div style="font-size:11px;color:#888;font-weight:700;margin-bottom:4px;">SANS MOYEN DE VERSEMENT</div><div id="mkt-stat-none" style="font-size:24px;font-weight:900;color:#888;">—</div><div style="font-size:10px;color:#666;margin-top:4px;">Prestataires actifs à relancer</div></div>
                 </div>
+                <div id="mkt-stats-scope" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-14px 0 24px;font-size:12px;color:#9a9a9a;"></div>
 
                 <!-- Commission (fixe) -->
                 <div style="background:#111;border:1.5px solid #252510;border-radius:14px;padding:20px;margin-bottom:24px;">
@@ -7422,11 +7423,28 @@
         var _mktConfig = null;
         function _adminKey() { return localStorage.getItem('fa_genesis_admin_token') || ''; }
 
+        // Chiffres réels par défaut (tests et démonstrations exclus, voir FINANCE_REAL_START côté serveur).
+        var _mktIncludeTests;
+        function toggleFinanceTests() { _mktIncludeTests = !_mktIncludeTests; loadMarketplaceDashboard(); }
+        function _renderFinanceScope(stats) {
+            var el = document.getElementById('mkt-stats-scope'); if (!el) return;
+            var d = stats.realStart ? new Date(stats.realStart).toLocaleDateString('fr-FR') : '';
+            var ex = stats.excluded || {};
+            var btn = function(t) { return '<button type="button" class="todo-refresh" onclick="toggleFinanceTests()">' + t + '</button>'; };
+            if (stats.includeTests) {
+                el.innerHTML = '<span class="tag tag-amber tag-dot">Tests inclus</span>' + btn('Revenir aux chiffres réels');
+                return;
+            }
+            var n = (ex.orders || 0) + (ex.payouts || 0);
+            el.innerHTML = '<span>Chiffres réels depuis le ' + d + '</span>' +
+                (n ? '<span>· ' + (ex.orders || 0) + ' commande' + ((ex.orders || 0) > 1 ? 's' : '') + ' et ' + (ex.payouts || 0) + ' versement' + ((ex.payouts || 0) > 1 ? 's' : '') + ' de test exclus</span>' + btn('Voir avec les tests') : '');
+        }
+
         async function loadMarketplaceDashboard() {
             try {
                 var adminKey = _adminKey();
                 var [statsRes, configRes, partnersRes] = await Promise.all([
-                    fetch(API + '/api/admin/marketplace/stats', { headers: { 'x-admin-key': adminKey } }),
+                    fetch(API + '/api/admin/marketplace/stats' + (_mktIncludeTests ? '?include_tests=1' : ''), { headers: { 'x-admin-key': adminKey } }),
                     fetch(API + '/api/admin/marketplace/config', { headers: { 'x-admin-key': adminKey } }),
                     fetch(API + '/api/admin/marketplace/partners', { headers: { 'x-admin-key': adminKey } })
                 ]);
@@ -7448,6 +7466,7 @@
                 set('mkt-stat-verified', (stats.partnerStats && stats.partnerStats.withPayoutMethod) || 0);
                 set('mkt-stat-none',     (stats.partnerStats && stats.partnerStats.withoutPayoutMethod) || 0);
                 if (typeof stats.commissionPct === 'number') set('mkt-comm-pct', stats.commissionPct.toLocaleString('fr-FR') + ' %');
+                _renderFinanceScope(stats);
 
                 // Moyens de versement des prestataires
                 _renderStripePartners(partners.partners || []);

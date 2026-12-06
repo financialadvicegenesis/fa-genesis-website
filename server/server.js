@@ -27620,11 +27620,40 @@ function orderPaidAmount(o) {
 // depuis GENESIS SAFE™) alimentait — tout restait à 0 €. Désormais : encaissements réels des
 // commandes, commission GENESIS et montants dus aux prestataires d'après payouts.json (la
 // commission exacte appliquée à chaque versement), moyens de versement de tous types.
+// CHIFFRES RÉELS (2026-12-06, FA GENESIS : « aucune transaction réelle n'a encore eu lieu, tout
+// vient de nos tests ») : Finance ne compte que les commandes créées à partir de FINANCE_REAL_START,
+// hors comptes de test (is_test, Croissance › Comptes de test) et hors données de démonstration
+// (commandes ORD-DEMO-…, versements PAY-TST-… créés pour tester les badges). Un compte de test
+// supprimé ne peut plus être marqué : la date couvre tous les essais d'avant. ?include_tests=1
+// = chiffres bruts (pour vérifier un parcours de test).
+var FINANCE_REAL_START = Date.parse(process.env.FINANCE_REAL_START || '2026-12-06T20:00:00Z');
+function financeRealData(orders, payouts) {
+    var src = Growth.excludeTestAccounts({ users: loadUsers(), partners: loadPartners(), orders: orders, requests: [] });
+    var testPartners = {};
+    loadPartners().forEach(function(p) { if (p && p.is_test) testPartners[p.id] = true; });
+    var after = function(d) { var t = Date.parse(d || ''); return !isNaN(t) && t >= FINANCE_REAL_START; };
+    var keptOrders = src.orders.filter(function(o) { return o && !/^ORD-DEMO-/.test(String(o.id || '')) && after(o.created_at || o.createdAt); });
+    var keptIds = {};
+    keptOrders.forEach(function(o) { keptIds[o.id] = true; });
+    var keptPayouts = payouts.filter(function(p) {
+        return p && !/^PAY-TST-/.test(String(p.id || '')) && !testPartners[p.partner_id] && after(p.created_at) && (!p.order_id || keptIds[p.order_id]);
+    });
+    return { orders: keptOrders, payouts: keptPayouts,
+             excluded: { orders: orders.length - keptOrders.length, payouts: payouts.length - keptPayouts.length } };
+}
+
 app.get('/api/admin/marketplace/stats', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
     try {
         var r2 = function(v) { return Math.round(v * 100) / 100; };
+        var includeTests = req.query.include_tests === '1';
         var orders = loadOrders();
+        var payouts = loadPayouts();
+        var excluded = { orders: 0, payouts: 0 };
+        if (!includeTests) {
+            var real = financeRealData(orders, payouts);
+            orders = real.orders; payouts = real.payouts; excluded = real.excluded;
+        }
         var collected = 0, paidOrders = 0, refundedOrders = 0;
         orders.forEach(function(o) {
             if (!o) return;
@@ -27633,7 +27662,6 @@ app.get('/api/admin/marketplace/stats', function(req, res) {
             var paid = orderPaidAmount(o);
             if (paid > 0) { collected += paid; paidOrders++; }
         });
-        var payouts = loadPayouts();
         var released = payouts.filter(function(p) { return p && p.status !== 'on_hold' && p.status !== 'cancelled'; });
         var onHold = payouts.filter(function(p) { return p && p.status === 'on_hold'; });
         var commission = released.reduce(function(s, p) { return s + (parseFloat(p.fa_amount) || 0); }, 0);
@@ -27641,9 +27669,12 @@ app.get('/api/admin/marketplace/stats', function(req, res) {
         var sentToPartners = released.filter(function(p) { return p.status === 'sent' || p.status === 'paid' || p.status === 'completed'; })
             .reduce(function(s, p) { return s + (parseFloat(p.amount) || 0); }, 0);
         var onHoldAmount = onHold.reduce(function(s, p) { return s + (parseFloat(p.amount) || 0) + (parseFloat(p.fa_amount) || 0); }, 0);
-        var partners = loadPartners().filter(function(p){ return p.accountStatus === 'active'; });
+        var partners = loadPartners().filter(function(p){ return p.accountStatus === 'active' && (includeTests || !p.is_test); });
         var withMethod = partners.filter(function(p) { return partnerPayoutMethods(p).length > 0; }).length;
         res.json({
+            includeTests:     includeTests,
+            realStart:        new Date(FINANCE_REAL_START).toISOString(),
+            excluded:         excluded,
             commissionPct:    platformCommissionPct(),
             totalCollected:   r2(collected),
             totalCommission:  r2(commission),
