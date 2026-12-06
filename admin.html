@@ -775,7 +775,28 @@
         #adminPanel .text-black[class*="bg-[#"],
         #adminPanel .text-black.bg-gray-400,
         .modal-content .text-black[class*="bg-[#"] { color: #0a0a0a !important; }
-        .risk-pill { display: inline-block; background: rgba(245,158,11,.12); color: #fbbf24; border: 1px solid rgba(245,158,11,.5); padding: 1px 8px; font-size: 10px; font-weight: 900; margin-left: 4px; cursor: help; vertical-align: middle; }
+        .risk-pill { display: inline-flex; align-items: center; background: rgba(245,158,11,.12); color: #fbbf24; border: 1px solid rgba(245,158,11,.4); border-radius: 999px; padding: 2px 9px; font-size: 10.5px; font-weight: 800; letter-spacing: .4px; line-height: 1.5; margin-left: 6px; cursor: help; vertical-align: middle; white-space: nowrap; }
+        /* Étiquettes = information (arrondies, teintées) ; boutons = actions (2026-12-06).
+           Avant : métier, statut et « Supprimer » en blocs carrés pleins, on ne distinguait plus
+           ce qui se lit de ce qui se clique. */
+        .tag { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; border: 1px solid transparent; font-size: 10.5px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; line-height: 1.5; vertical-align: middle; white-space: nowrap; }
+        .tag-dot::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+        .tag-gold  { background: rgba(255,215,0,.12);   color: #FFD700; border-color: rgba(255,215,0,.35); }
+        .tag-line  { background: transparent;           color: #e6c84a; border-color: rgba(255,215,0,.3); }
+        .tag-green { background: rgba(34,197,94,.14);   color: #4ade80; border-color: rgba(34,197,94,.35); }
+        .tag-blue  { background: rgba(96,165,250,.14);  color: #93c5fd; border-color: rgba(96,165,250,.35); }
+        .tag-amber { background: rgba(245,158,11,.14);  color: #fbbf24; border-color: rgba(245,158,11,.4); }
+        .tag-red   { background: rgba(239,68,68,.14);   color: #f87171; border-color: rgba(239,68,68,.4); }
+        .tag-grey  { background: rgba(156,163,175,.12); color: #b4bac4; border-color: rgba(156,163,175,.3); }
+        .tag-violet { background: rgba(167,139,250,.14); color: #c4b5fd; border-color: rgba(167,139,250,.4); }
+        .tag-bronze { background: rgba(205,127,50,.16); color: #e0a066; border-color: rgba(205,127,50,.45); }
+        .tag-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .btn-danger-ghost { background: transparent; color: #f87171; border: 1px solid rgba(239,68,68,.5); border-radius: 9px; font-weight: 800; font-family: 'Space Grotesk', sans-serif; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+        .btn-danger-ghost:hover { background: rgba(239,68,68,.12); border-color: #ef4444; color: #fca5a5; }
+        .btn-review { background: #22c55e; color: #0a0a0a; border: none; border-radius: 9px; font-weight: 900; font-family: 'Space Grotesk', sans-serif; cursor: pointer; }
+        .btn-review:hover { background: #4ade80; }
+        .btn-ghost { background: transparent; color: #e0e0e0; border: 1px solid rgba(255,255,255,.18); border-radius: 9px; font-weight: 800; font-family: 'Space Grotesk', sans-serif; cursor: pointer; transition: background .15s, border-color .15s; }
+        .btn-ghost:hover { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.35); }
 
         /* 13 ── Exception finale : jaune toujours visible et lisible */
         #adminPanel .neo-btn-yellow,
@@ -3054,9 +3075,6 @@
                 var recentPartnersHTML = '';
                 recentPartnersData.forEach(function(partner) {
                     var typeLabel = (PARTNER_TYPE_LABELS && PARTNER_TYPE_LABELS[partner.partner_type]) || partner.partner_type || 'N/A';
-                    var statusColor = partner.accountStatus === 'deactivated' ? '#999' : (partner.accountStatus === 'pending' ? '#ffd43b' : '#51cf66');
-                    var statusTextColor = partner.accountStatus === 'pending' ? 'black' : 'white';
-                    var statusLabel = partner.accountStatus === 'deactivated' ? 'Désactivé' : (partner.accountStatus === 'pending' ? 'En attente' : 'Actif');
                     recentPartnersHTML += '<div class="client-row" onclick="openPartnerModal(' + "'" + partner.id + "'" + ')">' +
                         '<div class="flex justify-between items-center">' +
                             '<div>' +
@@ -3064,7 +3082,7 @@
                                 '<div class="text-sm font-bold opacity-70">' + partner.email + '</div>' +
                             '</div>' +
                             '<div class="text-right">' +
-                                '<span style="background:' + statusColor + ';color:' + statusTextColor + ';padding:4px 10px;border:2px solid black;font-size:11px;font-weight:900;display:inline-block;margin-bottom:4px;">' + statusLabel + '</span>' +
+                                '<div style="margin-bottom:4px;">' + partnerStatusTag(partner) + '</div>' +
                                 '<div class="text-sm font-bold">' + typeLabel + '</div>' +
                             '</div>' +
                         '</div>' +
@@ -3286,11 +3304,11 @@
         function _coStatus(co) { return co ? (co.siret ? ((co.check && co.check.status) || co.status || 'unavailable') : 'declared') : null; }
         function clientCompanyPill(client) {
             var co = client.company, st = _coStatus(co);
-            var pill = function(bg, fg, txt) { return '<span style="background:' + bg + ';color:' + fg + ';padding:1px 8px;font-size:10px;font-weight:900;border:1px solid #0a0a0a;">' + txt + '</span>'; };
-            if (!co || !co.name) return pill('#9ca3af', '#0a0a0a', 'ENTREPRISE À COMPLÉTER');
-            if (st === 'active') return pill('#22c55e', '#0a0a0a', 'SIRET VÉRIFIÉ');
-            if (st === 'declared') return pill('#d1d5db', '#0a0a0a', 'HORS FRANCE');
-            return pill('#f59e0b', '#0a0a0a', 'SIRET À VÉRIFIER');
+            var pill = function(cls, txt) { return '<span class="tag ' + cls + '" style="margin-left:6px;">' + txt + '</span>'; };
+            if (!co || !co.name) return pill('tag-grey', 'Entreprise à compléter');
+            if (st === 'active') return pill('tag-green', 'SIRET vérifié');
+            if (st === 'declared') return pill('tag-grey', 'Hors France');
+            return pill('tag-amber', 'SIRET à vérifier');
         }
         function clientCompanyBlockHtml(client) {
             if (client.accountType !== 'entreprise') return '';
@@ -3356,14 +3374,12 @@
 
                 var acctPill = '';
                 if (client.accountType === 'etudiant') {
-                    var studColor = client.student_status === 'verified' ? '#22c55e' : (client.student_status === 'pending' ? '#f59e0b' : (client.student_status === 'rejected' ? '#ef4444' : '#9ca3af'));
-                    // Texte #0a0a0a (pas « black ») : la règle du thème sombre repeint color:black en gris clair.
-                    acctPill = '<span style="background:#eab308;color:#0a0a0a;padding:1px 8px;font-size:10px;font-weight:900;border:1px solid #0a0a0a;margin-right:4px;">ÉTUDIANT</span>';
-                    if (client.student_status === 'pending') acctPill += '<span style="background:' + studColor + ';color:#0a0a0a;padding:1px 8px;font-size:10px;font-weight:900;border:1px solid #0a0a0a;">CERT. EN ATTENTE</span>';
+                    acctPill = '<span class="tag tag-gold">Étudiant</span>';
+                    if (client.student_status === 'pending') acctPill += '<span class="tag tag-amber" style="margin-left:6px;">Cert. en attente</span>';
                 } else if (client.accountType === 'entreprise') {
-                    acctPill = '<span style="background:#60a5fa;color:#0a0a0a;padding:1px 8px;font-size:10px;font-weight:900;border:1px solid #0a0a0a;margin-right:4px;">ENTREPRISE</span>' + clientCompanyPill(client);
+                    acctPill = '<span class="tag tag-blue">Entreprise</span>' + clientCompanyPill(client);
                 } else {
-                    acctPill = '<span style="background:#22c55e;color:#0a0a0a;padding:1px 8px;font-size:10px;font-weight:900;border:1px solid #0a0a0a;">PARTICULIER</span>';
+                    acctPill = '<span class="tag tag-green">Particulier</span>';
                 }
                 html += '<div class="client-row" onclick="openClientModal(\'' + client.email + '\')">' +
                     '<div class="flex justify-between items-center flex-wrap gap-4">' +
@@ -3472,29 +3488,28 @@
 
             // Computed fields
             var acctTypeLabel = {etudiant:'Étudiant',particulier:'Particulier',entreprise:'Entreprise'}[client.accountType] || (client.accountType || 'Particulier');
-            var acctTypeColor = client.accountType === 'etudiant' ? '#eab308' : (client.accountType === 'entreprise' ? '#60a5fa' : '#22c55e');
+            var acctTypeTag = client.accountType === 'etudiant' ? 'tag-gold' : (client.accountType === 'entreprise' ? 'tag-blue' : 'tag-green');
             var studStatus = client.student_status || null;
             var studStatusHtml = '';
             if (studStatus === 'pending') {
-                studStatusHtml = '<span style="background:#f59e0b;color:black;padding:2px 10px;font-size:11px;font-weight:900;border:2px solid black;margin-left:8px;">JUSTIFICATIF EN ATTENTE</span>'
-                    + ' <button onclick="adminVerifyStudent(\'' + (client.id||client.email) + '\',\'' + client.email + '\',\'verify\')" style="background:#22c55e;border:2px solid black;color:black;padding:3px 10px;font-size:11px;font-weight:900;cursor:pointer;margin-left:4px;"><i class="fas fa-check mr-1"></i>Valider</button>'
-                    + ' <button onclick="adminVerifyStudent(\'' + (client.id||client.email) + '\',\'' + client.email + '\',\'reject\')" style="background:#ef4444;border:2px solid black;color:white;padding:3px 10px;font-size:11px;font-weight:900;cursor:pointer;margin-left:4px;"><i class="fas fa-times mr-1"></i>Rejeter</button>'
-                    + ' <button onclick="adminViewStudentCert(\'' + (client.id||client.email) + '\')" style="background:#222;border:2px solid var(--genesis-yellow);color:var(--genesis-yellow);padding:3px 10px;font-size:11px;font-weight:900;cursor:pointer;margin-left:4px;"><i class="fas fa-file mr-1"></i>Voir justificatif</button>';
+                studStatusHtml = '<span class="tag tag-amber" style="margin-left:8px;">JUSTIFICATIF EN ATTENTE</span>'
+                    + ' <button onclick="adminVerifyStudent(\'' + (client.id||client.email) + '\',\'' + client.email + '\',\'verify\')" class="btn-review" style="padding:3px 10px;font-size:11px;margin-left:4px;"><i class="fas fa-check mr-1"></i>Valider</button>'
+                    + ' <button onclick="adminVerifyStudent(\'' + (client.id||client.email) + '\',\'' + client.email + '\',\'reject\')" class="btn-danger-ghost" style="padding:3px 10px;font-size:11px;margin-left:4px;"><i class="fas fa-times mr-1"></i>Rejeter</button>'
+                    + ' <button onclick="adminViewStudentCert(\'' + (client.id||client.email) + '\')" style="background:transparent;border:1px solid rgba(255,215,0,.5);border-radius:9px;color:var(--genesis-yellow);padding:3px 10px;font-size:11px;font-weight:900;cursor:pointer;margin-left:4px;"><i class="fas fa-file mr-1"></i>Voir justificatif</button>';
             } else if (studStatus === 'verified') {
-                studStatusHtml = '<span style="background:#22c55e;color:black;padding:2px 10px;font-size:11px;font-weight:900;border:2px solid black;margin-left:8px;"><i class="fas fa-check mr-1"></i>ÉTUDIANT VÉRIFIÉ' + (client.student_verified_until ? ' JUSQU’AU ' + new Date(client.student_verified_until).toLocaleDateString('fr-FR') : '') + '</span>';
-                if (client.student_renewal_pending) studStatusHtml += '<span style="background:#f59e0b;color:black;padding:2px 10px;font-size:11px;font-weight:900;border:2px solid black;margin-left:8px;">CERTIFICAT DE SCOLARITÉ ' + (client.student_verified_until ? new Date(client.student_verified_until).getUTCFullYear() + '-' + (new Date(client.student_verified_until).getUTCFullYear() + 1) : '') + ' À VÉRIFIER</span>'
-                    + ' <button onclick="adminVerifyStudent(\'' + (client.id||client.email) + '\',\'' + client.email + '\',\'verify\')" style="background:#22c55e;border:2px solid black;color:black;padding:3px 10px;font-size:11px;font-weight:900;cursor:pointer;margin-left:4px;"><i class="fas fa-check mr-1"></i>Valider</button>'
-                    + ' <button onclick="adminVerifyStudent(\'' + (client.id||client.email) + '\',\'' + client.email + '\',\'reject\')" style="background:#ef4444;border:2px solid black;color:white;padding:3px 10px;font-size:11px;font-weight:900;cursor:pointer;margin-left:4px;"><i class="fas fa-times mr-1"></i>Rejeter</button>'
-                    + ' <button onclick="adminViewStudentCert(\'' + (client.id||client.email) + '\')" style="background:#222;border:2px solid var(--genesis-yellow);color:var(--genesis-yellow);padding:3px 10px;font-size:11px;font-weight:900;cursor:pointer;margin-left:4px;"><i class="fas fa-file mr-1"></i>Voir justificatif</button>';
+                studStatusHtml = '<span class="tag tag-green" style="margin-left:8px;"><i class="fas fa-check mr-1"></i>ÉTUDIANT VÉRIFIÉ' + (client.student_verified_until ? ' JUSQU’AU ' + new Date(client.student_verified_until).toLocaleDateString('fr-FR') : '') + '</span>';
+                if (client.student_renewal_pending) studStatusHtml += '<span class="tag tag-amber" style="margin-left:8px;">CERTIFICAT DE SCOLARITÉ ' + (client.student_verified_until ? new Date(client.student_verified_until).getUTCFullYear() + '-' + (new Date(client.student_verified_until).getUTCFullYear() + 1) : '') + ' À VÉRIFIER</span>'
+                    + ' <button onclick="adminVerifyStudent(\'' + (client.id||client.email) + '\',\'' + client.email + '\',\'verify\')" class="btn-review" style="padding:3px 10px;font-size:11px;margin-left:4px;"><i class="fas fa-check mr-1"></i>Valider</button>'
+                    + ' <button onclick="adminVerifyStudent(\'' + (client.id||client.email) + '\',\'' + client.email + '\',\'reject\')" class="btn-danger-ghost" style="padding:3px 10px;font-size:11px;margin-left:4px;"><i class="fas fa-times mr-1"></i>Rejeter</button>'
+                    + ' <button onclick="adminViewStudentCert(\'' + (client.id||client.email) + '\')" style="background:transparent;border:1px solid rgba(255,215,0,.5);border-radius:9px;color:var(--genesis-yellow);padding:3px 10px;font-size:11px;font-weight:900;cursor:pointer;margin-left:4px;"><i class="fas fa-file mr-1"></i>Voir justificatif</button>';
             } else if (studStatus === 'expired') {
-                studStatusHtml = '<span style="background:#9ca3af;color:black;padding:2px 10px;font-size:11px;font-weight:900;border:2px solid black;margin-left:8px;">CERTIFICAT EXPIRÉ (ANNÉE SCOLAIRE TERMINÉE)</span>';
+                studStatusHtml = '<span class="tag tag-grey" style="margin-left:8px;">CERTIFICAT EXPIRÉ (ANNÉE SCOLAIRE TERMINÉE)</span>';
             } else if (studStatus === 'rejected') {
-                studStatusHtml = '<span style="background:#ef4444;color:white;padding:2px 10px;font-size:11px;font-weight:900;border:2px solid black;margin-left:8px;">JUSTIFICATIF REJETÉ</span>';
+                studStatusHtml = '<span class="tag tag-red" style="margin-left:8px;">JUSTIFICATIF REJETÉ</span>';
             }
             var badgeLabels = {bronze:'Créateur',argent:'Bâtisseur',or:'Visionnaire',elite:'Générateur'};
-            var badgeColors = {bronze:'#cd7f32',argent:'#9ca3af',or:'#f59e0b',elite:'#a78bfa'};
             var clientBadge = client.badge || null;
-            var badgeHtml = clientBadge ? '<span style="background:' + (badgeColors[clientBadge]||'#555') + ';color:black;padding:2px 10px;font-size:11px;font-weight:900;border:2px solid black;">' + (badgeLabels[clientBadge]||clientBadge) + '</span>' : '<span style="opacity:.45;font-size:12px;">—</span>';
+            var badgeHtml = clientBadge ? '<span class="tag ' + ({ bronze: 'tag-bronze', argent: 'tag-grey', or: 'tag-amber', elite: 'tag-violet' }[clientBadge] || 'tag-grey') + '">' + (badgeLabels[clientBadge]||clientBadge) + '</span>' : '<span style="opacity:.45;font-size:12px;">—</span>';
 
             // Dédupliquer par ID (le backend peut retourner le même ordre plusieurs fois)
             var seenOrderIds = {};
@@ -3562,7 +3577,7 @@
                             <i class="fas fa-user-circle mr-3"></i>${client.prenom} ${client.nom}
                         </h2>
                         <div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                            <span style="background:${acctTypeColor};color:black;padding:2px 12px;font-size:12px;font-weight:900;border:2px solid black;">${acctTypeLabel}</span>
+                            <span class="tag ${acctTypeTag}">${acctTypeLabel}</span>
                             ${studStatusHtml}
                         </div>
                     </div>
@@ -3571,8 +3586,8 @@
                         <button onclick="resetClientPaymentStatus('${client.email}')" class="border-4 border-[var(--genesis-yellow)] bg-transparent text-[var(--genesis-yellow)] px-4 py-2 text-xs font-black hover:bg-[var(--genesis-yellow)] hover:text-black" title="Champ legacy figé depuis l'ancien système d'achat à produit unique, sans lien avec les vraies commandes">
                             <i class="fas fa-rotate-left mr-1"></i>RÉINITIALISER STATUT PAIEMENT
                         </button>` : ''}
-                        <button onclick="deleteClient('${client.email}')" class="border-4 border-red-600 bg-red-600 text-white px-4 py-2 text-xs font-black hover:bg-red-700">
-                            <i class="fas fa-trash mr-1"></i>SUPPRIMER
+                        <button onclick="deleteClient('${client.email}')" class="btn-danger-ghost px-4 py-2 text-sm">
+                            <i class="fas fa-trash mr-1"></i>Supprimer
                         </button>
                     </div>
                 </div>
@@ -4128,13 +4143,13 @@
                                     '<div class="font-black text-lg' + (isUnread ? ' text-[var(--genesis-yellow)]' : '') + '">' + _escHtml(msg.name) + '</div>' +
                                     '<div class="text-sm font-bold opacity-70" style="word-break:break-all;">' + _escHtml(msg.email) + '</div>' +
                                     (msg.profil ? '<div class="text-xs font-bold opacity-50 mt-1">Profil: ' + _escHtml(msg.profil.toUpperCase()) + '</div>' : '') +
-                                    '<div class="mt-2"><span style="background:#FFD700;color:black;padding:2px 8px;border:2px solid black;font-size:11px;font-weight:900;">' + subjectLabel + '</span></div>' +
+                                    '<div class="mt-2"><span class="tag tag-gold">' + subjectLabel + '</span></div>' +
                                 '</div>' +
                                 '<div class="flex-1 min-w-[200px]">' +
                                     '<p class="text-sm font-bold opacity-80" style="max-height:40px;overflow:hidden;">' + _escHtml(String(msg.message || '').substring(0, 100)) + (String(msg.message || '').length > 100 ? '...' : '') + '</p>' +
                                 '</div>' +
                                 '<div class="text-right">' +
-                                    '<div style="background:' + (statusColors[msg.status] || '#999') + ';color:black;padding:4px 10px;border:2px solid black;font-size:11px;font-weight:900;display:inline-block;">' + (statusLabels[msg.status] || msg.status) + '</div>' +
+                                    _tagByColor(statusColors[msg.status], statusLabels[msg.status] || msg.status, true) +
                                     '<div class="text-xs font-bold opacity-60 mt-2">' + date + '</div>' +
                                 '</div>' +
                             '</div>' +
@@ -4653,7 +4668,7 @@
                             + '<div style="font-size:13px;font-weight:700;color:#aaa;margin-top:2px;"><i class="fas fa-user mr-1"></i>' + (proj.client_name || '') + ' — ' + (proj.client_email || '') + '</div>'
                         + '</div>'
                         + '<div style="text-align:right;">'
-                            + '<div style="background:' + statusColor + ';color:black;padding:4px 12px;border:2px solid black;font-size:11px;font-weight:900;display:inline-block;margin-bottom:6px;">' + statusLabel + '</div>'
+                            + '<div style="margin-bottom:6px;">' + _tagByColor(statusColor, statusLabel, true) + '</div>'
                             + '<div style="font-size:20px;font-weight:900;color:var(--genesis-yellow);">' + (proj.total_amount || 0) + '€</div>'
                             + '<div style="font-size:11px;color:#aaa;">Acompte: ' + (proj.deposit_total || 0) + '€</div>'
                         + '</div>'
@@ -4737,15 +4752,15 @@
                 if (order.partner_completed && order.client_validated) {
                     missionTag = '<div class="text-xs mt-1"><span style="background:#22c55e;color:black;padding:1px 7px;font-weight:900;font-size:10px;border:1px solid black;"><i class="fas fa-check"></i> Valid\u00e9e client</span></div>';
                 } else if (order.partner_completed) {
-                    missionTag = '<div class="text-xs mt-1"><span style="background:#f59e0b;color:black;padding:1px 7px;font-weight:900;font-size:10px;border:1px solid black;">D\u00e9clar\u00e9e termin\u00e9e \u2014 attente validation</span></div>';
+                    missionTag = '<div class="text-xs mt-1"><span class="tag tag-amber">D\u00e9clar\u00e9e termin\u00e9e \u2014 attente validation</span></div>';
                 }
                 // Boutons admin : uniquement "Lib\u00e9rer le solde" pour les commandes 2x (pas de confirmation d'acompte)
                 var adminBtns = '';
                 if (isSplit && order.deposit_paid && !order.balance_paid && !order.balance_payment_ready) {
-                    adminBtns += '<button onclick="unlockBalance(\'' + order.id + '\')" style="background:#ff922b;border:2px solid black;color:black;padding:4px 12px;font-weight:900;font-size:12px;cursor:pointer;text-transform:uppercase;" title="D\u00e9clarer la fin de la mission et d\u00e9bloquer le paiement du solde"><i class="fas fa-flag-checkered mr-1"></i>Lib\u00e9rer le solde</button> ';
+                    adminBtns += '<button onclick="unlockBalance(\'' + order.id + '\')" class="neo-btn-yellow" style="padding:4px 12px;font-size:12px;" title="D\u00e9clarer la fin de la mission et d\u00e9bloquer le paiement du solde"><i class="fas fa-flag-checkered mr-1"></i>Lib\u00e9rer le solde</button> ';
                 }
                 if (isSplit && order.balance_payment_ready && !order.balance_paid) {
-                    adminBtns += '<span style="background:#fff3cd;border:2px solid #ff922b;color:#b35900;padding:4px 10px;font-weight:900;font-size:11px;display:inline-block;"><i class="fas fa-clock mr-1"></i>Attente paiement solde</span> ';
+                    adminBtns += '<span class="tag tag-amber"><i class="fas fa-clock"></i>Attente paiement solde</span> ';
                 }
                 html += '<div class="admin-card neo-shadow mb-4">' +
                     '<div class="flex justify-between items-start flex-wrap gap-4">' +
@@ -4767,12 +4782,12 @@
                             missionTag +
                         '</div>' +
                         '<div class="text-right">' +
-                            '<div style="background:' + bgColor + ';color:black;padding:4px 10px;border:2px solid black;font-size:11px;font-weight:900;display:inline-block;">' + label + '</div>' +
+                            _tagByColor(bgColor, label, true) +
                         '</div>' +
                     '</div>' +
                     '<div class="flex gap-2 mt-3 pt-3 flex-wrap" style="border-top:2px solid rgba(0,0,0,0.15);">' +
                         adminBtns +
-                        '<button onclick="deleteOrder(\'' + order.id + '\')" style="background:#ff6b6b;border:2px solid black;color:black;padding:4px 12px;font-weight:900;font-size:12px;cursor:pointer;text-transform:uppercase;" title="Supprimer cette commande"><i class="fas fa-trash mr-1"></i>Supprimer</button>' +
+                        '<button onclick="deleteOrder(\'' + order.id + '\')" class="btn-danger-ghost" style="padding:4px 12px;font-size:12px;" title="Supprimer cette commande"><i class="fas fa-trash mr-1"></i>Supprimer</button>' +
                     '</div>' +
                 '</div>';
             });
@@ -4933,9 +4948,8 @@
         }
         function partnerSecondaryBadgesHtml(p) {
             return partnerSecondaryTypes(p).map(function(t) {
-                // Contour doré (métier principal = badge doré plein). Pas de « color:black » : la règle
-                // du thème sombre le repeint en gris clair, illisible sur fond blanc.
-                return '<span style="background:transparent;color:#FFD700;padding:4px 10px;border:2px solid #FFD700;font-size:11px;font-weight:900;margin-left:6px;">+ ' + _escHtml(partnerTypeLabelAdmin(t, p).toUpperCase()) + '</span>';
+                // Contour doré (métier principal = étiquette dorée teintée).
+                return '<span class="tag tag-line">+ ' + _escHtml(partnerTypeLabelAdmin(t, p)) + '</span>';
             }).join('');
         }
         // Éditeur des métiers dans la fiche d'un prestataire.
@@ -4967,7 +4981,7 @@
             }).map(function(t) {
                 var on = _metiersEditSel.indexOf(t) !== -1;
                 var lbl = t === 'other' ? ('Autre : ' + _metiersEditOther) : PARTNER_TYPE_LABELS[t];
-                return '<button type="button" onclick="toggleMetierEdit(\'' + t + '\')" style="border:2px solid black;padding:6px 10px;font-size:12px;font-weight:900;cursor:pointer;background:' + (on ? 'var(--genesis-yellow)' : '#fff') + ';color:black;">' + (on ? '✓ ' : '') + _escHtml(lbl) + '</button>';
+                return '<button type="button" onclick="toggleMetierEdit(\'' + t + '\')" style="border:1px solid ' + (on ? '#FFD700' : '#444') + ';border-radius:999px;padding:5px 12px;font-size:12px;font-weight:800;cursor:pointer;background:' + (on ? '#FFD700' : 'transparent') + ';color:' + (on ? '#0a0a0a' : '#ddd') + ';">' + (on ? '✓ ' : '') + _escHtml(lbl) + '</button>';
             }).join('');
         }
         function toggleMetierEdit(t) {
@@ -5173,8 +5187,19 @@
         }
         function partnerCategoryPill(p) {
             var c = partnerCategoryOf(p);
-            var map = { particulier: ['#22c55e', 'PARTICULIER'], entreprise: ['#60a5fa', 'ENTREPRISE'], none: ['#f59e0b', 'À CLASSER'] }[c];
-            return '<span style="background:' + map[0] + ';color:#0a0a0a;padding:1px 8px;font-size:10px;font-weight:900;border:1px solid #0a0a0a;margin-left:6px;vertical-align:middle;">' + map[1] + '</span>';
+            var map = { particulier: ['tag-green', 'Particulier'], entreprise: ['tag-blue', 'Entreprise'], none: ['tag-amber', 'À classer'] }[c];
+            return '<span class="tag ' + map[0] + '" style="margin-left:8px;">' + map[1] + '</span>';
+        }
+        // Ancienne couleur de statut → étiquette arrondie (dot = pastille, pour un statut).
+        function _tagByColor(color, text, dot) {
+            var m = { '#ff6b6b': 'tag-red', '#ef4444': 'tag-red', '#51cf66': 'tag-green', '#22c55e': 'tag-green', '#ffd43b': 'tag-amber', '#f59e0b': 'tag-amber', '#ff922b': 'tag-amber', '#4dabf7': 'tag-blue', '#60a5fa': 'tag-blue', '#a78bfa': 'tag-violet', '#ffd700': 'tag-gold' };
+            return '<span class="tag ' + (m[String(color || '').toLowerCase()] || 'tag-grey') + (dot ? ' tag-dot' : '') + '">' + text + '</span>';
+        }
+        // Statut du compte prestataire : étiquette avec pastille (actif / en attente / désactivé).
+        function partnerStatusTag(p) {
+            if (p.accountStatus === 'deactivated') return '<span class="tag tag-grey tag-dot">Désactivé</span>';
+            if (p.accountStatus === 'pending') return '<span class="tag tag-amber tag-dot">En attente</span>';
+            return '<span class="tag tag-green tag-dot">Actif</span>';
         }
         function partnerCategoryEditorHtml(p) {
             var c = partnerCategoryOf(p), src = p.partner_category_source;
@@ -5313,9 +5338,6 @@
                     var typeLabel = (PARTNER_TYPE_LABELS && PARTNER_TYPE_LABELS[partner.partner_type]) || partner.partner_type || 'N/A';
                     var _pDate = partner.created_at || partner.createdAt || null;
                     var inscritLe = _pDate ? new Date(_pDate).toLocaleDateString('fr-FR') : 'N/A';
-                    var statusColor = partner.accountStatus === 'deactivated' ? '#999' : (partner.accountStatus === 'pending' ? '#ffd43b' : '#51cf66');
-                    var statusTextColor = partner.accountStatus === 'pending' ? 'black' : 'white';
-                    var statusLabel = partner.accountStatus === 'deactivated' ? 'DÉSACTIVÉ' : (partner.accountStatus === 'pending' ? 'EN ATTENTE' : 'ACTIF');
 
                     html += '<div class="client-row" onclick="openPartnerModal(\'' + safeId + '\')">' +
                         '<div class="flex justify-between items-center flex-wrap gap-4">' +
@@ -5325,19 +5347,17 @@
                                 riskDetailHtml(partner, 'partner') +
                                 '<div class="text-xs font-bold opacity-50 mt-1">Inscrit le ' + inscritLe + (partner.telephone ? ' • ' + partner.telephone : '') + '</div>' +
                             '</div>' +
-                            '<div>' +
-                                '<span style="background:var(--genesis-yellow);color:black;padding:4px 10px;border:2px solid black;font-size:11px;font-weight:900;">' + typeLabel.toUpperCase() + '</span>' +
+                            '<div class="tag-row">' +
+                                '<span class="tag tag-gold">' + _escHtml(typeLabel) + '</span>' +
                                 partnerSecondaryBadgesHtml(partner) +
-                            '</div>' +
-                            '<div>' +
-                                '<span style="background:' + statusColor + ';color:' + statusTextColor + ';padding:4px 10px;border:2px solid black;font-size:11px;font-weight:900;">' + statusLabel + '</span>' +
+                                partnerStatusTag(partner) +
                             '</div>' +
                             '<div onclick="event.stopPropagation();" style="display:flex;gap:8px;flex-wrap:wrap;">' +
                                 (partner.verification && partner.verification.status === 'submitted'
-                                    ? '<button onclick="openPartnerModal(\'' + safeId + '\')" class="border-4 border-[#51cf66] bg-[#51cf66] text-black px-4 py-2 text-sm font-black mr-2"><i class="fas fa-id-card mr-1"></i>Examiner le dossier</button>'
+                                    ? '<button onclick="openPartnerModal(\'' + safeId + '\')" class="btn-review px-4 py-2 text-sm"><i class="fas fa-id-card mr-1"></i>Examiner le dossier</button>'
                                     : '') +
                                 '<button onclick="openPartnerModal(\'' + safeId + '\')" class="neo-btn-yellow px-4 py-2 text-sm"><i class="fas fa-folder-open mr-1"></i>Gérer</button>' +
-                                '<button onclick="deletePartner(\'' + safeId + '\')" class="border-4 border-red-600 bg-red-600 text-white px-4 py-2 text-sm font-black"><i class="fas fa-trash mr-1"></i>Supprimer</button>' +
+                                '<button onclick="deletePartner(\'' + safeId + '\')" class="btn-danger-ghost px-4 py-2 text-sm"><i class="fas fa-trash mr-1"></i>Supprimer</button>' +
                             '</div>' +
                         '</div>' +
                     '</div>';
@@ -5387,7 +5407,7 @@
                     '<h2 class="text-3xl font-black italic uppercase text-[var(--genesis-yellow)]">' +
                         '<i class="fas fa-handshake mr-3"></i>' + (partner.prenom || '') + ' ' + (partner.nom || '') +
                     '</h2>' +
-                    '<button onclick="deletePartner(' + "'" + partner.id + "'" + ')" class="border-4 border-red-600 bg-red-600 text-white px-4 py-2 text-xs font-black"><i class="fas fa-trash mr-1"></i>SUPPRIMER</button>' +
+                    '<button onclick="deletePartner(' + "'" + partner.id + "'" + ')" class="btn-danger-ghost px-4 py-2 text-sm"><i class="fas fa-trash mr-1"></i>Supprimer</button>' +
                 '</div>' +
                 '<div class="grid md:grid-cols-2 gap-6 mb-8">' +
                     '<div>' +
@@ -5514,15 +5534,15 @@
         }
         function verifPillHtml(p) {
             var st = (p.verification && p.verification.status) || 'none';
-            var lab = null, col = '#999';
-            if (st === 'submitted') { lab = 'DOSSIER À EXAMINER'; col = '#51cf66'; }
-            else if (st === 'verified') { lab = p.verification.level === 'business' ? 'ENTREPRISE VÉRIFIÉE' : 'IDENTITÉ VÉRIFIÉE'; col = '#FFD700'; }
-            else if (st === 'rejected') { lab = 'JUSTIFICATIFS REFUSÉS'; col = '#ff6b6b'; }
-            else if (p.verification_grandfathered) { lab = 'HISTORIQUE · VÉRIFICATION FACULTATIVE'; col = '#cbd5e1'; }
-            else if (_verifHidden(p)) { lab = 'MASQUÉ (JUSTIFICATIFS EN RETARD)'; col = '#ff6b6b'; }
-            else if (p.verification_deadline) { lab = 'JUSTIFICATIFS ATTENDUS'; col = '#fbbf24'; }
+            var lab = null, cls = 'tag-grey';
+            if (st === 'submitted') { lab = 'Dossier à examiner'; cls = 'tag-green'; }
+            else if (st === 'verified') { lab = p.verification.level === 'business' ? 'Entreprise vérifiée' : 'Identité vérifiée'; cls = 'tag-gold'; }
+            else if (st === 'rejected') { lab = 'Justificatifs refusés'; cls = 'tag-red'; }
+            else if (p.verification_grandfathered) { lab = 'Historique · vérification facultative'; cls = 'tag-grey'; }
+            else if (_verifHidden(p)) { lab = 'Masqué (justificatifs en retard)'; cls = 'tag-red'; }
+            else if (p.verification_deadline) { lab = 'Justificatifs attendus'; cls = 'tag-amber'; }
             if (!lab) return '';
-            return ' <span style="display:inline-block;margin-left:6px;padding:2px 8px;border:1.5px solid ' + col + ';color:' + col + ';font-size:10px;font-weight:900;letter-spacing:.4px;vertical-align:middle;">' + lab + '</span>';
+            return ' <span class="tag ' + cls + '" style="margin-left:6px;">' + lab + '</span>';
         }
 
         // Prestataires historiques (approuvés avant la vérification) : vérification facultative
@@ -6020,8 +6040,6 @@
             allEvents.forEach(function(ev) {
                 var typeLabel = EVENT_TYPE_LABELS[ev.type] || ev.type;
                 var dateStr = ev.date ? new Date(ev.date).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : 'N/A';
-                var statusColor = ev.published ? '#51cf66' : '#999';
-                var statusLabel = ev.published ? 'PUBLIÉ' : 'BROUILLON';
 
                 html += '<div class="client-row">' +
                     '<div class="flex justify-between items-center flex-wrap gap-4">' +
@@ -6029,17 +6047,15 @@
                             '<div class="font-black text-lg">' + (ev.title || '') + '</div>' +
                             '<div class="text-sm font-bold opacity-70">' + dateStr + (ev.location ? ' · ' + ev.location : '') + '</div>' +
                         '</div>' +
-                        '<div>' +
-                            '<span style="background:var(--genesis-yellow);color:black;padding:4px 10px;border:2px solid black;font-size:11px;font-weight:900;">' + typeLabel.toUpperCase() + '</span>' +
-                            (ev.access_level ? ' <span style="background:#7c3aed;color:white;padding:4px 10px;border:2px solid black;font-size:11px;font-weight:900;">' + ({ argent: 'BÂTISSEUR+', or: 'VISIONNAIRE+', elite: 'GÉNÉRATEUR' }[ev.access_level] || '') + '</span>' : '') +
+                        '<div class="tag-row">' +
+                            '<span class="tag tag-gold">' + _escHtml(typeLabel) + '</span>' +
+                            (ev.access_level ? '<span class="tag tag-violet">' + ({ argent: 'Bâtisseur+', or: 'Visionnaire+', elite: 'Générateur' }[ev.access_level] || '') + '</span>' : '') +
+                            (ev.published ? '<span class="tag tag-green tag-dot">Publié</span>' : '<span class="tag tag-grey tag-dot">Brouillon</span>') +
                         '</div>' +
                         '<div>' +
-                            '<span style="background:' + statusColor + ';color:white;padding:4px 10px;border:2px solid black;font-size:11px;font-weight:900;">' + statusLabel + '</span>' +
-                        '</div>' +
-                        '<div>' +
-                            '<button onclick="toggleAttendance(\'' + ev.id + '\')" class="border-4 border-black bg-white text-black px-4 py-2 text-sm font-black mr-2"><i class="fas fa-user-check mr-1"></i>Présence (' + ((ev.attendees || []).length) + ')</button>' +
+                            '<button onclick="toggleAttendance(\'' + ev.id + '\')" class="btn-ghost px-4 py-2 text-sm mr-2"><i class="fas fa-user-check mr-1"></i>Présence (' + ((ev.attendees || []).length) + ')</button>' +
                             '<button onclick="editEvent(\'' + ev.id + '\')" class="neo-btn-yellow px-4 py-2 text-sm mr-2"><i class="fas fa-edit mr-1"></i>Modifier</button>' +
-                            '<button onclick="deleteEvent(\'' + ev.id + '\')" class="border-4 border-black bg-gray-300 text-black px-4 py-2 text-sm font-black"><i class="fas fa-trash mr-1"></i>Supprimer</button>' +
+                            '<button onclick="deleteEvent(\'' + ev.id + '\')" class="btn-danger-ghost px-4 py-2 text-sm"><i class="fas fa-trash mr-1"></i>Supprimer</button>' +
                         '</div>' +
                     '</div>' +
                     '<div id="attendance-' + ev.id + '" style="display:none;margin-top:14px;border-top:2px solid black;padding-top:14px;"></div>' +
@@ -6117,8 +6133,8 @@
                 var all = data.campagnes || [];
                 if (!all.length) { container.innerHTML = '<p class="text-center py-8 opacity-50 font-bold">Aucune campagne ni jeu concours</p>'; return; }
                 container.innerHTML = all.map(function(c) {
-                    var typeLabel = c.type === 'jeu' ? '<span style="background:#FFD700;color:#000;padding:2px 8px;font-size:10px;font-weight:900;border:2px solid #000;">JEU CONCOURS</span>' : '<span style="background:#3b82f6;color:#fff;padding:2px 8px;font-size:10px;font-weight:900;border:2px solid #000;">CAMPAGNE</span>';
-                    var activeLabel = c.active ? '<span style="background:#51cf66;color:#000;padding:2px 8px;font-size:10px;font-weight:900;border:2px solid #000;">ACTIF</span>' : '<span style="background:#999;color:#fff;padding:2px 8px;font-size:10px;font-weight:900;border:2px solid #000;">INACTIF</span>';
+                    var typeLabel = c.type === 'jeu' ? '<span class="tag tag-gold">Jeu concours</span>' : '<span class="tag tag-blue">Campagne</span>';
+                    var activeLabel = c.active ? '<span class="tag tag-green tag-dot">Actif</span>' : '<span class="tag tag-grey tag-dot">Inactif</span>';
                     return '<div class="client-row">'
                         +'<div class="flex justify-between items-center flex-wrap gap-3">'
                         +'<div class="flex-1 min-w-[200px]">'
@@ -6129,7 +6145,7 @@
                         +'<div class="flex gap-2 flex-wrap items-center">'+typeLabel+' '+activeLabel+'</div>'
                         +'<div class="flex gap-2">'
                         +'<button onclick="editCampagne(\''+c.id+'\')" class="neo-btn-yellow px-3 py-2 text-xs"><i class="fas fa-edit mr-1"></i>Modifier</button>'
-                        +'<button onclick="deleteCampagne(\''+c.id+'\')" class="border-4 border-black bg-gray-200 text-black px-3 py-2 text-xs font-black"><i class="fas fa-trash mr-1"></i>Suppr.</button>'
+                        +'<button onclick="deleteCampagne(\''+c.id+'\')" class="btn-danger-ghost px-3 py-2 text-xs"><i class="fas fa-trash mr-1"></i>Supprimer</button>'
                         +'</div></div></div>';
                 }).join('');
             } catch(e) {
@@ -9723,7 +9739,7 @@
                 listEl.innerHTML = '<p class="text-center py-8 opacity-50 font-bold">' + (q ? 'Aucun étudiant ne correspond à cette recherche.' : (students.length ? 'Aucun étudiant dans cette catégorie.' : 'Aucun compte étudiant pour le moment.')) + '</p>';
                 return;
             }
-            var btnBase = 'border:2px solid black;padding:5px 12px;font-size:11px;font-weight:900;cursor:pointer;';
+            var btnBase = 'border:1px solid transparent;border-radius:9px;padding:5px 12px;font-size:11px;font-weight:900;cursor:pointer;';
             var html = '';
             filtered.forEach(function(s) {
                 var st = s.student_status || 'unverified';
@@ -9741,9 +9757,9 @@
                 if (st === 'rejected' && s.student_reject_reason) extra = '<div class="text-xs mt-1 font-bold" style="color:#ef4444;">Motif : ' + _studEsc(s.student_reject_reason) + '</div>';
                 var actions = '';
                 if (s.has_certificate) actions += '<button onclick="adminViewStudentCert(\'' + sid + '\')" style="' + btnBase + 'background:#222;border-color:var(--genesis-yellow);color:var(--genesis-yellow);"><i class="fas fa-file mr-1"></i>Justificatif</button>';
-                if (st !== 'verified') actions += '<button onclick="adminVerifyStudent(\'' + sid + '\',\'' + _studEsc(s.email) + '\',\'verify\')" style="' + btnBase + 'background:#22c55e;color:black;"><i class="fas fa-check mr-1"></i>Valider</button>';
-                if (st === 'pending') actions += '<button onclick="adminVerifyStudent(\'' + sid + '\',\'' + _studEsc(s.email) + '\',\'reject\',' + (s.has_certificate ? 'false' : 'true') + ')" style="' + btnBase + 'background:#ef4444;color:white;"><i class="fas fa-times mr-1"></i>' + (s.has_certificate ? 'Rejeter' : 'Demander un nouveau justificatif') + '</button>';
-                if (st === 'verified') actions += '<button onclick="adminVerifyStudent(\'' + sid + '\',\'' + _studEsc(s.email) + '\',\'revoke\')" style="' + btnBase + 'background:transparent;border-color:#ef4444;color:#ef4444;"><i class="fas fa-ban mr-1"></i>Retirer la vérification</button>';
+                if (st !== 'verified') actions += '<button onclick="adminVerifyStudent(\'' + sid + '\',\'' + _studEsc(s.email) + '\',\'verify\')" style="' + btnBase + 'background:#22c55e;color:#0a0a0a;"><i class="fas fa-check mr-1"></i>Valider</button>';
+                if (st === 'pending') actions += '<button onclick="adminVerifyStudent(\'' + sid + '\',\'' + _studEsc(s.email) + '\',\'reject\',' + (s.has_certificate ? 'false' : 'true') + ')" style="' + btnBase + 'background:transparent;border-color:rgba(239,68,68,.5);color:#f87171;"><i class="fas fa-times mr-1"></i>' + (s.has_certificate ? 'Rejeter' : 'Demander un nouveau justificatif') + '</button>';
+                if (st === 'verified') actions += '<button onclick="adminVerifyStudent(\'' + sid + '\',\'' + _studEsc(s.email) + '\',\'revoke\')" style="' + btnBase + 'background:transparent;border-color:rgba(239,68,68,.5);color:#f87171;"><i class="fas fa-ban mr-1"></i>Retirer la vérification</button>';
                 html += '<div class="admin-card neo-shadow mb-4">'
                     + '<div class="flex justify-between items-center flex-wrap gap-4">'
                         + '<div class="flex-1 min-w-[220px]">'
@@ -9752,7 +9768,7 @@
                             + (s.createdAt ? '<div class="text-xs opacity-50 font-bold mt-1">Inscrit le ' + _studDate(s.createdAt) + '</div>' : '')
                             + certLine + extra
                         + '</div>'
-                        + '<div><span style="background:' + (STUD_STATUS_COLORS[st] || '#9ca3af') + ';color:black;padding:3px 12px;font-size:11px;font-weight:900;border:2px solid black;">' + (STUD_STATUS_LABELS[st] || st) + '</span></div>'
+                        + '<div>' + _tagByColor(STUD_STATUS_COLORS[st], STUD_STATUS_LABELS[st] || st, true) + '</div>'
                         + '<div class="flex gap-2 flex-wrap">' + actions + '</div>'
                     + '</div>'
                 + '</div>';
