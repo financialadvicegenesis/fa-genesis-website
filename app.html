@@ -3336,7 +3336,7 @@ function _genesisVersionFooter(){
             <input class="ptnr-input" id="ptnr-forgot-email" type="email" placeholder="Votre adresse email" style="margin-bottom:8px;">
             <div id="ptnr-forgot-err" style="display:none;color:#ff4444;font-size:12px;margin-bottom:6px;"></div>
             <div id="ptnr-forgot-ok" style="display:none;color:#4caf50;font-size:12px;margin-bottom:6px;line-height:1.5;"></div>
-            <button id="ptnr-forgot-btn" class="ptnr-login-btn" style="margin-top:0;font-size:11px;" onclick="_ptnrDoForgot()">ENVOYER LE LIEN</button>
+            <button id="ptnr-forgot-btn" class="ptnr-login-btn" style="margin-top:0;font-size:11px;" onclick="_ptnrDoForgot()">RECEVOIR UN CODE</button>
           </div>
           <button class="ptnr-link-btn" onclick="_ptnrRegStart()">Pas encore prestataire ? Créer un compte</button>
         </div>
@@ -15128,9 +15128,8 @@ function showLoginSheet(){
   var back=document.getElementById('lo-back-btn'); if(back) back.style.visibility='hidden';
   var fpErr=document.getElementById('lo-fp-err'); if(fpErr) fpErr.classList.remove('on');
   var fpEmail=document.getElementById('lo-fp-email'); if(fpEmail) fpEmail.value='';
-  var fpBtn=document.getElementById('lo-fp-btn'); if(fpBtn){fpBtn.disabled=false;fpBtn.textContent='ENVOYER LE LIEN';}
+  var fpBtn=document.getElementById('lo-fp-btn'); if(fpBtn){fpBtn.disabled=false;fpBtn.textContent='RECEVOIR UN CODE';}
   var emailStep=document.getElementById('lo-fp-email-step'); if(emailStep) emailStep.style.display='';
-  var successStep=document.getElementById('lo-fp-success-step'); if(successStep) successStep.style.display='none';
   var smsInput=document.getElementById('lo-otp-sms-input'); if(smsInput) smsInput.style.display='none';
   var otpMethodErr=document.getElementById('lo-otp-method-err'); if(otpMethodErr) otpMethodErr.classList.remove('on');
   for(var _i=0;_i<6;_i++){var _d=document.getElementById('lo-otp-d'+_i);if(_d){_d.value='';_d.classList.remove('filled');}}
@@ -15163,17 +15162,14 @@ function doForgotPassword(){
     method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({email:email})
   }).then(function(r){return r.json();}).then(function(data){
-    if(btn){btn.disabled=false;btn.textContent='ENVOYER LE LIEN';}
+    if(btn){btn.disabled=false;btn.textContent='RECEVOIR UN CODE';}
     if(data&&(data.ok||data.success)){
-      var emailStep=document.getElementById('lo-fp-email-step');
-      var successStep=document.getElementById('lo-fp-success-step');
-      if(emailStep) emailStep.style.display='none';
-      if(successStep) successStep.style.display='';
+      _loStartResetCode(email,false);
     } else {
       if(errEl){errEl.textContent=(data&&data.error)||'Envoi impossible. Réessayez dans un instant.';errEl.classList.add('on');}
     }
   }).catch(function(){
-    if(btn){btn.disabled=false;btn.textContent='ENVOYER LE LIEN';}
+    if(btn){btn.disabled=false;btn.textContent='RECEVOIR UN CODE';}
     if(errEl){errEl.textContent='Erreur réseau. Vérifiez votre connexion.';errEl.classList.add('on');}
   });
 }
@@ -15183,14 +15179,63 @@ function doForgotPassword(){
 // lien menait à l'ancienne page reset-password.html dans le navigateur, puis à l'ancien login.html.
 // Traité sans attendre la session : la personne qui réinitialise n'est en général pas connectée,
 // et _pendingDeepLinkHash n'est consommé qu'après showApp().
-var _loResetToken=null, _loResetPartner=false, _loResetWait=null;
+var _loResetToken=null, _loResetPartner=false, _loResetWait=null, _loResetEmail='', _loResetCode='';
+// Mot de passe oublié par CODE (2026-12-07) : plus de lien dans l'e-mail (Brevo réécrit les liens,
+// et sur iPhone ils s'ouvraient dans le navigateur). Le code arrive par e-mail, se tape ici.
+function _loStartResetCode(email, partner){
+  _loResetEmail=String(email||'').trim(); _loResetPartner=!!partner; _loResetToken=null; _loResetCode='';
+  var sheet=document.getElementById('login-sheet');
+  if(!sheet || !sheet.classList.contains('up')) showLoginSheet();
+  _loResetPrepare();
+  var em=document.getElementById('lo-rp-email'); if(em) em.textContent=_loResetEmail;
+  _loResetShow('code');
+  setTimeout(function(){ _loPaneTo('reset','forward'); var c=document.getElementById('lo-rp-code'); if(c) setTimeout(function(){ c.focus(); },400); }, 60);
+}
+function _loVerifyResetCode(){
+  var inp=document.getElementById('lo-rp-code'), err=document.getElementById('lo-rp-code-err'), btn=document.getElementById('lo-rp-code-btn');
+  var note=document.getElementById('lo-rp-code-note'); if(note) note.style.display='none';
+  var code=((inp||{}).value||'').replace(/\D/g,'');
+  if(code.length!==6){ if(err){ err.textContent='Le code contient 6 chiffres.'; err.classList.add('on'); } return; }
+  if(btn&&btn.disabled) return;
+  if(err) err.classList.remove('on');
+  if(btn){ btn.disabled=true; btn.textContent='Vérification…'; }
+  fetch((window.FA_GENESIS_API||API)+'/api/auth/reset-code/verify',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({email:_loResetEmail,code:code})
+  }).then(function(r){ return r.json().catch(function(){ return {}; }); }).then(function(res){
+    if(btn){ btn.disabled=false; btn.textContent='VALIDER'; }
+    if(res&&res.ok){
+      _loResetCode=code; _loResetPartner=(res.account==='partner');
+      _loResetShow('form');
+      var p=document.getElementById('lo-rp-pwd'); if(p) setTimeout(function(){ p.focus(); },100);
+      return;
+    }
+    if(inp&&res&&res.code!=='reset_code_invalid') inp.value='';
+    if(err){ err.textContent=(res&&res.error)||'Vérification impossible. Réessayez.'; err.classList.add('on'); }
+  }).catch(function(){
+    if(btn){ btn.disabled=false; btn.textContent='VALIDER'; }
+    if(err){ err.textContent='Erreur réseau. Vérifiez votre connexion.'; err.classList.add('on'); }
+  });
+}
+function _loResendResetCode(){
+  var err=document.getElementById('lo-rp-code-err'), note=document.getElementById('lo-rp-code-note');
+  if(err) err.classList.remove('on'); if(note) note.style.display='none';
+  fetch((window.FA_GENESIS_API||API)+(_loResetPartner?'/api/partner/auth/forgot-password':'/api/auth/forgot-password'),{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({email:_loResetEmail})
+  }).then(function(r){ return r.json().catch(function(){ return {}; }); }).then(function(res){
+    if(res&&res.ok){ var c=document.getElementById('lo-rp-code'); if(c){ c.value=''; c.focus(); } if(note) note.style.display='block'; }
+    else if(err){ err.textContent=(res&&res.error)||'Envoi impossible. Réessayez dans un instant.'; err.classList.add('on'); }
+  }).catch(function(){ if(err){ err.textContent='Erreur réseau. Vérifiez votre connexion.'; err.classList.add('on'); } });
+}
 function _parseResetHash(h){
   var m=/^reset(p?):([a-f0-9]{32,64})$/i.exec(String(h||''));
   return m?{partner:!!m[1],token:m[2].toLowerCase()}:null;
 }
 function _openResetFromLink(hash){
+  if(_openAuthFromLink(hash)) return true;
   var r=_parseResetHash(hash); if(!r) return false;
-  _loResetToken=r.token; _loResetPartner=r.partner;
+  _loResetToken=r.token; _loResetPartner=r.partner; _loResetCode=''; _loResetEmail='';
   if(_loResetWait){ clearInterval(_loResetWait); _loResetWait=null; }
   var t0=Date.now();
   var go=function(){
@@ -15211,9 +15256,11 @@ function _loResetPrepare(){
   var eye=document.getElementById('lo-rp-eye'); if(eye) eye.innerHTML=EYE_OPEN_SVG;
   var err=document.getElementById('lo-rp-err'); if(err) err.classList.remove('on');
   var btn=document.getElementById('lo-rp-btn'); if(btn){ btn.disabled=false; btn.textContent='ENREGISTRER'; }
-  var f=document.getElementById('lo-rp-form-step'); if(f) f.style.display='';
-  var d=document.getElementById('lo-rp-done-step'); if(d) d.style.display='none';
-  var x=document.getElementById('lo-rp-expired-step'); if(x) x.style.display='none';
+  var cd=document.getElementById('lo-rp-code'); if(cd) cd.value='';
+  var ce=document.getElementById('lo-rp-code-err'); if(ce) ce.classList.remove('on');
+  var cn=document.getElementById('lo-rp-code-note'); if(cn) cn.style.display='none';
+  var cb=document.getElementById('lo-rp-code-btn'); if(cb){ cb.disabled=false; cb.textContent='VALIDER'; }
+  _loResetShow('form');
 }
 function _loResetTogglePwd(){
   var a=document.getElementById('lo-rp-pwd'), b=document.getElementById('lo-rp-pwd2'), btn=document.getElementById('lo-rp-eye');
@@ -15222,6 +15269,7 @@ function _loResetTogglePwd(){
   if(btn) btn.innerHTML=t==='password'?EYE_OPEN_SVG:EYE_OFF_SVG;
 }
 function _loResetShow(step){
+  var c=document.getElementById('lo-rp-code-step'); if(c) c.style.display=step==='code'?'':'none';
   var f=document.getElementById('lo-rp-form-step'); if(f) f.style.display=step==='form'?'':'none';
   var d=document.getElementById('lo-rp-done-step'); if(d) d.style.display=step==='done'?'':'none';
   var x=document.getElementById('lo-rp-expired-step'); if(x) x.style.display=step==='expired'?'':'none';
@@ -15231,18 +15279,23 @@ function _loDoReset(){
   var pwd2=((document.getElementById('lo-rp-pwd2')||{}).value||'');
   var err=document.getElementById('lo-rp-err'), btn=document.getElementById('lo-rp-btn');
   var fail=function(t){ if(err){ err.textContent=t; err.classList.add('on'); } };
-  if(!_loResetToken){ _loResetShow('expired'); return; }
+  if(!_loResetToken && !_loResetCode){ _loResetShow('expired'); return; }
   if(pwd.length<8) return fail('Minimum 8 caractères requis.');
   if(pwd!==pwd2) return fail('Les deux mots de passe ne correspondent pas.');
   if(err) err.classList.remove('on');
   if(btn){ btn.disabled=true; btn.textContent='Enregistrement…'; }
   fetch((window.FA_GENESIS_API||API)+(_loResetPartner?'/api/partner/auth/reset-password':'/api/auth/reset-password'),{
     method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({token:_loResetToken,newPassword:pwd})
+    body:JSON.stringify(_loResetCode?{email:_loResetEmail,code:_loResetCode,newPassword:pwd}:{token:_loResetToken,newPassword:pwd})
   }).then(function(r){ return r.json().catch(function(){ return {}; }); }).then(function(res){
     if(btn){ btn.disabled=false; btn.textContent='ENREGISTRER'; }
-    if(res&&res.ok){ _loResetToken=null; _loResetShow('done'); return; }
+    if(res&&res.ok){ _loResetToken=null; _loResetCode=''; if(res.account) _loResetPartner=(res.account==='partner'); _loResetShow('done'); return; }
     var m=(res&&res.error)||'';
+    if(_loResetCode && /^reset_code_/.test((res&&res.code)||'')){
+      _loResetCode=''; _loResetShow('code');
+      var ce=document.getElementById('lo-rp-code-err'); if(ce){ ce.textContent=m; ce.classList.add('on'); }
+      return;
+    }
     if(/invalide ou expir/i.test(m)){ _loResetShow('expired'); return; }
     fail(m||'Enregistrement impossible. Réessayez.');
   }).catch(function(){
@@ -15251,16 +15304,53 @@ function _loDoReset(){
   });
 }
 // Prestataire : connexion dans l'espace prestataire (écran de connexion de l'onglet partenaire).
+// Ouvre l'espace prestataire : si l'app n'est pas encore affichée (accueil / choix du rôle),
+// goPartner() l'affiche d'abord — sinon nav('partner') s'ouvrait derrière ces écrans.
+function _openPartnerSpace(){
+  var appEl=document.getElementById('app');
+  var shown=appEl && appEl.style.display==='flex';
+  if(!shown && typeof goPartner==='function') goPartner(); else if(typeof nav==='function') nav('partner');
+}
+function _langGateUp(){ var lg=document.getElementById('langGate'); return !!lg && getComputedStyle(lg).display!=='none'; }
 function _loResetOpenPartner(showForgot){
   closeLoginSheet();
   setTimeout(function(){
-    var w=document.getElementById('welcome');
-    if(w && w.style.display!=='none' && typeof goPartner==='function') goPartner(); else if(typeof nav==='function') nav('partner');
+    _openPartnerSpace();
     if(showForgot) setTimeout(function(){ var p=document.getElementById('ptnr-forgot-panel'); if(p) p.style.display='block'; }, 500);
   }, 480);
 }
-function _loResetGoLogin(){ if(_loResetPartner) _loResetOpenPartner(false); else _loPaneTo('login','back'); }
+function _loResetGoLogin(){
+  if(_loResetPartner){
+    _loResetOpenPartner(false);
+    if(_loResetEmail) setTimeout(function(){ var pe=document.getElementById('ptnr-email'); if(pe) pe.value=_loResetEmail; }, 1100);
+    return;
+  }
+  var le=document.getElementById('lo-email'); if(le&&_loResetEmail) le.value=_loResetEmail;
+  _loPaneTo('login','back');
+  var lp=document.getElementById('lo-pwd'); if(lp) setTimeout(function(){ lp.focus(); },420);
+}
 function _loResetAskNew(){ if(_loResetPartner) _loResetOpenPartner(true); else _loPaneTo('forgot','forward'); }
+// Anciennes pages login.html / partner-login.html → app.html#connexion / #connexion-prestataire.
+function _openAuthFromLink(hash){
+  if(hash!=='connexion' && hash!=='connexion-prestataire') return false;
+  var t0=Date.now(), iv=null;
+  var go=function(){
+    var sp=document.getElementById('splash');
+    if(sp && sp.style.display!=='none' && Date.now()-t0<8000) return false;
+    if(typeof showLoginSheet!=='function' || !document.getElementById('login-sheet')) return false;
+    // Premier passage : attendre le choix de la langue (l'écran resterait au-dessus).
+    if(typeof _langGateUp==='function' && _langGateUp()) return false;
+    if(iv) clearInterval(iv);
+    if(hash==='connexion-prestataire'){
+      _openPartnerSpace();
+    } else if(!(window.USER && USER._token)){
+      showLoginSheet();
+    }
+    return true;
+  };
+  if(!go()) iv=setInterval(go,300);
+  return true;
+}
 // Lien déposé dans _pendingDeepLinkHash (Android, démarrage à froid : MainActivity l'y écrit)
 // pendant les premières secondes : le prendre ici, sans attendre une session qui n'existe pas.
 (function(){
@@ -16528,11 +16618,14 @@ function _ptnrDoForgot(){
     method:'POST',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({email:email})
-  }).then(function(r){return r.json();}).then(function(){
-    if(btn){btn.disabled=false;btn.textContent='ENVOYER LE LIEN';}
-    if(okEl){okEl.textContent='Si cet email est enregistré, vous allez recevoir un lien de réinitialisation dans quelques minutes.';okEl.style.display='block';}
+  }).then(function(r){return r.json().catch(function(){return {};});}).then(function(data){
+    if(btn){btn.disabled=false;btn.textContent='RECEVOIR UN CODE';}
+    if(data&&data.ok){
+      var panel=document.getElementById('ptnr-forgot-panel'); if(panel) panel.style.display='none';
+      _loStartResetCode(email,true);
+    } else if(errEl){ errEl.textContent=(data&&data.error)||'Envoi impossible. Réessayez dans un instant.'; errEl.style.display='block'; }
   }).catch(function(){
-    if(btn){btn.disabled=false;btn.textContent='ENVOYER LE LIEN';}
+    if(btn){btn.disabled=false;btn.textContent='RECEVOIR UN CODE';}
     if(errEl){errEl.textContent='Erreur réseau. Vérifiez votre connexion.';errEl.style.display='block';}
   });
 }
@@ -20965,25 +21058,33 @@ function regHandleEnter(e, fn){ if(e.key==='Enter'||e.keyCode===13) fn(); }
       <div id="lo-pane-forgot" style="position:absolute;inset:0;overflow-y:auto;padding:24px 24px 32px;transform:translateX(110%);">
         <div id="lo-fp-email-step">
           <div class="reg-title" style="margin-bottom:8px;">Mot de passe<br>oublié ?</div>
-          <div class="reg-sub" style="margin-bottom:24px;">Entrez votre adresse email. Vous recevrez un lien pour créer un nouveau mot de passe.</div>
+          <div class="reg-sub" style="margin-bottom:24px;">Entrez votre adresse email. Vous recevrez un code pour créer un nouveau mot de passe.</div>
           <div class="reg-field">
             <label class="reg-label" for="lo-fp-email">Adresse email</label>
             <input id="lo-fp-email" class="reg-input" type="email" placeholder="votre@email.com" autocomplete="email" onkeydown="if(event.key==='Enter'||event.keyCode===13)doForgotPassword()">
           </div>
           <div class="reg-err" id="lo-fp-err"></div>
           <div class="reg-cta" style="padding-top:8px;">
-            <button class="reg-btn" id="lo-fp-btn" onclick="doForgotPassword()">ENVOYER LE LIEN</button>
+            <button class="reg-btn" id="lo-fp-btn" onclick="doForgotPassword()">RECEVOIR UN CODE</button>
           </div>
-        </div>
-        <div id="lo-fp-success-step" style="display:none;text-align:center;padding-top:24px;">
-          <div style="width:72px;height:72px;border-radius:50%;background:#FFD700;display:flex;align-items:center;justify-content:center;margin:0 auto 24px;font-size:36px;font-weight:900;color:#000;">&#10003;</div>
-          <div class="reg-title" style="margin-bottom:12px;">Vérifiez vos e-mails</div>
-          <div class="reg-sub" style="margin-bottom:28px;">Si un compte existe avec cette adresse, vous allez recevoir un lien pour créer un nouveau mot de passe. Pensez à regarder dans les spams.</div>
-          <button class="reg-btn" onclick="hideForgotPane()">RETOUR À LA CONNEXION</button>
         </div>
       </div>
       <!-- Pane : nouveau mot de passe, ouvert par le lien de l'e-mail (#reset:<jeton>) -->
       <div id="lo-pane-reset" style="position:absolute;inset:0;overflow-y:auto;padding:24px 24px 32px;transform:translateX(110%);">
+        <div id="lo-rp-code-step" style="display:none;">
+          <div class="reg-title" style="margin-bottom:8px;">Entrez le code</div>
+          <div class="reg-sub" style="margin-bottom:24px;">Envoyé à <b id="lo-rp-email" style="color:#fff;"></b>. Pensez à regarder dans les spams.</div>
+          <div class="reg-field">
+            <label class="reg-label" for="lo-rp-code">Code à 6 chiffres</label>
+            <input id="lo-rp-code" class="reg-input" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" style="font-size:26px;font-weight:800;letter-spacing:10px;text-align:center;" oninput="this.value=this.value.replace(/\D/g,'').slice(0,6);if(this.value.length===6)_loVerifyResetCode();" onkeydown="if(event.key==='Enter'||event.keyCode===13)_loVerifyResetCode()">
+          </div>
+          <div class="reg-err" id="lo-rp-code-err"></div>
+          <div id="lo-rp-code-note" style="display:none;color:#FFD700;font-size:13px;margin-top:8px;">Nouveau code envoyé.</div>
+          <div class="reg-cta" style="padding-top:8px;">
+            <button class="reg-btn" id="lo-rp-code-btn" onclick="_loVerifyResetCode()">VALIDER</button>
+          </div>
+          <div class="reg-link-row"><a href="#" onclick="_loResendResetCode();return false;">Renvoyer le code</a></div>
+        </div>
         <div id="lo-rp-form-step">
           <div class="reg-title" style="margin-bottom:24px;">Nouveau<br>mot de passe</div>
           <div class="reg-field">

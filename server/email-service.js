@@ -2492,34 +2492,28 @@ async function sendCwReservationToPartner(reservation, order) {
 }
 
 /**
- * Envoyer l'email de réinitialisation de mot de passe
+ * Mot de passe oublié (2026-12-07) : code à 6 chiffres à saisir dans l'app — aucun lien (Brevo
+ * réécrit les liens, et sur iPhone ils s'ouvraient dans le navigateur au lieu de l'app).
  */
-async function sendPasswordResetEmail(email, prenom, resetLink) {
+async function sendPasswordResetCodeEmail(email, prenom, code) {
     var transport = initializeTransporter();
     if (!transport) {
-        console.warn('[EMAIL] Transport non configuré - email reset non envoyé');
+        console.warn('[EMAIL] Transport non configuré - code de réinitialisation non envoyé');
         return;
     }
-
+    var safeName = String(prenom || 'Client').replace(/[<>&"]/g, '');
     var content = '<h2 style="color:#000;font-size:22px;font-weight:900;margin:0 0 16px;">Réinitialisation de votre mot de passe</h2>'
-        + '<p style="color:#333;font-size:16px;line-height:1.6;margin:0 0 16px;">Bonjour ' + (prenom || 'Client') + ',</p>'
-        + '<p style="color:#333;font-size:15px;line-height:1.6;margin:0 0 24px;">'
-        + 'Vous avez demandé à réinitialiser votre mot de passe FA GENESIS.<br>'
-        + 'Cliquez sur le bouton ci-dessous pour créer un nouveau mot de passe.'
-        + '</p>'
+        + '<p style="color:#333;font-size:16px;line-height:1.6;margin:0 0 16px;">Bonjour ' + safeName + ',</p>'
+        + '<p style="color:#333;font-size:15px;line-height:1.6;margin:0 0 24px;">Saisissez ce code dans l’application GENESIS pour choisir un nouveau mot de passe :</p>'
         + '<div style="text-align:center;margin:32px 0;">'
-        + '<a href="' + resetLink + '" style="display:inline-block;background:#FFD700;color:#000;font-weight:900;font-size:15px;padding:16px 40px;text-decoration:none;text-transform:uppercase;letter-spacing:1px;">'
-        + 'Réinitialiser mon mot de passe</a>'
-        + '</div>'
+        + '<div style="display:inline-block;background:#111;color:#FFD700;font-family:Courier New,monospace;font-size:38px;font-weight:900;letter-spacing:10px;padding:20px 32px;border-radius:12px;border:2px solid #FFD700;">'
+        + code + '</div></div>'
         + '<p style="color:#888;font-size:13px;line-height:1.6;margin:24px 0 0;">'
-        + 'Ce lien est valable <strong>24 heures</strong>. Si vous n\'avez pas fait cette demande, ignorez cet email — votre compte reste sécurisé.'
-        + '</p>'
-        + '<hr style="border:none;border-top:1px solid #eee;margin:24px 0;">'
-        + '<p style="color:#aaa;font-size:12px;">Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :<br>'
-        + '<span style="color:#666;word-break:break-all;">' + resetLink + '</span></p>';
+        + 'Ce code est valable <strong>30 minutes</strong>. Si vous n’avez pas fait cette demande, ignorez cet e-mail : votre mot de passe ne change pas.'
+        + '</p>';
 
     var html = getEmailTemplate(content, 'Réinitialisation mot de passe — FA GENESIS');
-    var subject = 'Réinitialisation de votre mot de passe FA GENESIS';
+    var subject = 'Votre code de réinitialisation FA GENESIS : ' + code;
     var _lang = getUserLanguageAnyRole(email);
     subject = translateServerText(subject, _lang);
     html = translateServerText(html, _lang);
@@ -2531,10 +2525,10 @@ async function sendPasswordResetEmail(email, prenom, resetLink) {
             subject: subject,
             html: html
         });
-        console.log('[EMAIL] Reset password envoyé à: ' + email);
+        console.log('[EMAIL] Code de réinitialisation envoyé à: ' + email);
         return { success: true };
     } catch (e) {
-        console.error('[EMAIL] Erreur reset password:', e.message);
+        console.error('[EMAIL] Erreur code de réinitialisation:', e.message);
         return { success: false, error: e.message };
     }
 }
@@ -2901,7 +2895,7 @@ module.exports = {
     sendUrgentFeedbackNotification,
     sendCwDevisToClient,
     sendCwReservationToPartner,
-    sendPasswordResetEmail,
+    sendPasswordResetCodeEmail,
     sendOtpEmail,
     sendOtpSms,
     sendPartnerServiceOrderConfirmation,

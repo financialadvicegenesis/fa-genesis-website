@@ -12931,71 +12931,100 @@ app.post('/api/auth/logout', (req, res) => {
     }
 });
 
-// Lien de réinitialisation (2026-12-07) : ouvre l'écran « Nouveau mot de passe » de l'app
-// (app.html#reset:<jeton>, #resetp:<jeton> pour un prestataire). À l'envoi, email-service le
-// réécrit en lien relais /o/… qui ouvre l'app installée — l'ancien lien menait à
-// reset-password.html dans le navigateur, puis à l'ancienne page login.html. Jeton de 48
-// caractères : l'écran visé doit tenir dans les 60 caractères acceptés par le relais.
-function passwordResetLink(token, isPartner) {
-    return appOpenWebUrl((isPartner ? 'resetp:' : 'reset:') + token);
+// ── MOT DE PASSE OUBLIÉ = CODE À 6 CHIFFRES SAISI DANS L'APP (2026-12-07) ──────────────────
+// Plus aucun lien dans l'e-mail : Brevo réécrit tous les liens (suivi des clics, non désactivable
+// sur notre formule) et, sur iPhone, un lien passé par Brevo s'ouvre dans le navigateur (Chrome
+// iOS, navigateur de Gmail) au lieu de l'app — la personne devait passer par une page « Ouvrir
+// l'application ». Le code se tape dans l'app, où elle se trouve déjà.
+// Le code n'est JAMAIS écrit sur le compte : plusieurs routes renvoient l'objet compte entier
+// (seul le mot de passe est retiré), un code haché y serait retrouvé en une seconde (10^6 essais).
+// Il vit dans la mémoire du serveur (haché, 30 min, 5 essais) : après un redémarrage, il suffit
+// d'en redemander un. Client OU prestataire, même adresse possible : on vise le compte demandé,
+// avec repli sur l'autre type si l'adresse n'existe pas dans le premier.
+var RESET_CODE_TTL_MS = 30 * 60 * 1000;
+var RESET_CODE_MAX_TRIES = 5;
+var _resetCodes = new Map(); // email → { kind, id, hash, expires, tries }
+function _resetCodeHash(id, code) {
+    return crypto.createHash('sha256').update(String(id) + ':' + String(code)).digest('hex');
 }
-async function sendPartnerPasswordReset(email) {
-    const partners = loadPartners();
-    const i = partners.findIndex(p => String(p.email || '').toLowerCase() === String(email || '').toLowerCase());
-    if (i === -1) return false;
-    const resetToken = crypto.randomBytes(24).toString('hex');
-    partners[i].reset_token = resetToken;
-    partners[i].reset_token_expires = Date.now() + 86400000;
-    savePartners(partners);
-    try {
-        await emailService.sendPasswordResetEmail(partners[i].email, partners[i].prenom || 'Partenaire', passwordResetLink(resetToken, true));
-    } catch (emailErr) {
-        console.error('[PARTNER FORGOT PWD] Erreur email:', emailErr.message);
+function _resetCodeSweep() {
+    var now = Date.now();
+    _resetCodes.forEach(function(v, k) { if (v.expires < now) _resetCodes.delete(k); });
+}
+async function startPasswordResetCode(preferredKind, email) {
+    var key = String(email || '').trim().toLowerCase();
+    if (!key) return false;
+    var order = preferredKind === 'partner' ? ['partner', 'client'] : ['client', 'partner'];
+    for (var o = 0; o < order.length; o++) {
+        var kind = order[o];
+        var list = kind === 'partner' ? loadPartners() : loadUsers();
+        var acc = list.find(function(x) { return String(x.email || '').toLowerCase() === key; });
+        if (!acc) continue;
+        _resetCodeSweep();
+        var code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+        var id = acc.id || acc.email;
+        _resetCodes.set(key, { kind: kind, id: id, hash: _resetCodeHash(id, code), expires: Date.now() + RESET_CODE_TTL_MS, tries: 0 });
+        try {
+            await emailService.sendPasswordResetCodeEmail(acc.email, acc.prenom || (kind === 'partner' ? 'Partenaire' : 'Client'), code);
+        } catch (e) { console.error('[FORGOT PWD] Erreur email:', e.message); }
+        console.log('[FORGOT PWD] Code envoyé (' + kind + '): ' + key);
+        return true;
     }
-    return true;
+    console.log('[FORGOT PWD] Email inconnu (réponse neutre): ' + key);
+    return false;
+}
+// consume=true : le code est effacé (mot de passe changé). Renvoie { ok, kind, id } ou { status, code, error }.
+function checkPasswordResetCode(email, code, consume) {
+    var key = String(email || '').trim().toLowerCase();
+    var c = String(code || '').replace(/\D/g, '');
+    var e = _resetCodes.get(key);
+    if (!e) return { status: 400, code: 'reset_code_expired', error: 'Ce code n’est plus valable. Demandez-en un nouveau.' };
+    if (e.expires < Date.now()) { _resetCodes.delete(key); return { status: 400, code: 'reset_code_expired', error: 'Ce code a expiré. Demandez-en un nouveau.' }; }
+    var given = Buffer.from(_resetCodeHash(e.id, c), 'hex'), want = Buffer.from(e.hash, 'hex');
+    if (c.length !== 6 || !crypto.timingSafeEqual(given, want)) {
+        e.tries++;
+        if (e.tries >= RESET_CODE_MAX_TRIES) { _resetCodes.delete(key); return { status: 400, code: 'reset_code_locked', error: 'Trop d’essais. Demandez un nouveau code.' }; }
+        return { status: 400, code: 'reset_code_invalid', error: 'Code incorrect.' };
+    }
+    if (consume) _resetCodes.delete(key);
+    return { ok: true, kind: e.kind, id: e.id };
+}
+async function _resetPasswordWithCode(req, res) {
+    var b = req.body || {};
+    var pwd = String(b.newPassword || '');
+    if (pwd.length < 8) return res.status(400).json({ error: 'Minimum 8 caractères requis.' });
+    var ip = req.ip || (req.connection && req.connection.remoteAddress) || 'unknown';
+    if (!checkRateLimit(ip, 'reset_code', 30, 3600000)) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans 1 heure.' });
+    var r = checkPasswordResetCode(b.email, b.code, true);
+    if (!r.ok) return res.status(r.status).json({ error: r.error, code: r.code });
+    var isPartner = r.kind === 'partner';
+    var list = isPartner ? loadPartners() : loadUsers();
+    var i = list.findIndex(function(x) { return (x.id || x.email) === r.id; });
+    if (i === -1) return res.status(400).json({ error: 'Compte introuvable.', code: 'reset_code_expired' });
+    var salt = await bcrypt.genSalt(10);
+    list[i].password = await bcrypt.hash(pwd, salt);
+    list[i].reset_token = null;
+    list[i].reset_token_expires = null;
+    list[i].updatedAt = new Date().toISOString();
+    if (isPartner) savePartners(list); else saveUsers(list);
+    console.log('[RESET PWD] Mot de passe mis à jour par code (' + r.kind + '): ' + list[i].email);
+    res.json({ ok: true, account: r.kind });
 }
 
 /**
- * POST /api/auth/forgot-password
- * Génère un token de réinitialisation et envoie l'email
+ * POST /api/auth/forgot-password — envoie un code à 6 chiffres (compte client, sinon prestataire).
+ * Réponse identique que l'adresse existe ou non.
  */
 app.post('/api/auth/forgot-password', async (req, res) => {
     try {
-        const { email } = req.body;
+        const { email } = req.body || {};
         if (!email) return res.status(400).json({ error: 'Email requis' });
-
-        // Rate limiting : max 3 demandes par IP par heure
         const fpIp = req.ip || (req.connection && req.connection.remoteAddress) || 'unknown';
-        if (!checkRateLimit(fpIp, 'forgot_password', 3, 3600000)) {
+        if (!checkRateLimit(fpIp, 'forgot_password', 5, 3600000)) {
             return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans 1 heure.' });
         }
-
-        const users = loadUsers();
-        const userIndex = users.findIndex(u => String(u.email || '').toLowerCase() === String(email).toLowerCase());
-
-        if (userIndex !== -1) {
-            const resetToken = crypto.randomBytes(24).toString('hex');
-            users[userIndex].reset_token = resetToken;
-            users[userIndex].reset_token_expires = Date.now() + 86400000; // 24h
-            saveUsers(users);
-
-            const user = users[userIndex];
-            try {
-                await emailService.sendPasswordResetEmail(user.email, user.prenom || 'Client', passwordResetLink(resetToken, false));
-            } catch (emailErr) {
-                console.error('[FORGOT PWD] Erreur email:', emailErr.message);
-            }
-            console.log('[FORGOT PWD] Token généré: ' + email);
-        } else if (await sendPartnerPasswordReset(email)) {
-            // Adresse d'un compte prestataire saisie dans « Mot de passe oublié » côté client.
-            console.log('[FORGOT PWD] Compte prestataire, lien prestataire envoyé: ' + email);
-        } else {
-            console.log('[FORGOT PWD] Email inconnu (réponse neutre): ' + email);
-        }
-
-        // Toujours répondre succès pour ne pas révéler si l'email existe
+        await startPasswordResetCode('client', email);
         res.json({ ok: true });
-
     } catch (error) {
         console.error('[FORGOT PWD]', error);
         res.status(500).json({ error: 'Erreur serveur' });
@@ -13003,11 +13032,28 @@ app.post('/api/auth/forgot-password', async (req, res) => {
 });
 
 /**
- * POST /api/auth/reset-password
- * Valide le token et met à jour le mot de passe
+ * POST /api/auth/reset-code/verify — { email, code } : le code est-il bon ? (sans le consommer)
+ */
+app.post('/api/auth/reset-code/verify', (req, res) => {
+    try {
+        const ip = req.ip || (req.connection && req.connection.remoteAddress) || 'unknown';
+        if (!checkRateLimit(ip, 'reset_code', 30, 3600000)) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans 1 heure.' });
+        const r = checkPasswordResetCode((req.body || {}).email, (req.body || {}).code, false);
+        if (!r.ok) return res.status(r.status).json({ error: r.error, code: r.code });
+        res.json({ ok: true, account: r.kind });
+    } catch (error) {
+        console.error('[RESET CODE]', error);
+        res.status(500).json({ error: 'Erreur serveur' });
+    }
+});
+
+/**
+ * POST /api/auth/reset-password — { email, code, newPassword } (code reçu par e-mail).
+ * Ancien format { token, newPassword } : liens envoyés avant le 2026-12-07, valables 24 h.
  */
 app.post('/api/auth/reset-password', async (req, res) => {
     try {
+        if ((req.body || {}).code) return await _resetPasswordWithCode(req, res);
         const { token, newPassword } = req.body;
         if (!token || !newPassword) return res.status(400).json({ error: 'Token et nouveau mot de passe requis' });
         if (newPassword.length < 6) return res.status(400).json({ error: 'Le mot de passe doit contenir au moins 6 caractères' });
@@ -13031,7 +13077,7 @@ app.post('/api/auth/reset-password', async (req, res) => {
         saveUsers(users);
 
         console.log('[RESET PWD] Mot de passe mis à jour: ' + users[userIndex].email);
-        res.json({ ok: true });
+        res.json({ ok: true, account: 'client' });
 
     } catch (error) {
         console.error('[RESET PWD]', error);
@@ -13040,27 +13086,18 @@ app.post('/api/auth/reset-password', async (req, res) => {
 });
 
 /**
- * POST /api/partner/auth/forgot-password
- * Génère un token de réinitialisation et envoie un email au partenaire
+ * POST /api/partner/auth/forgot-password — code à 6 chiffres (compte prestataire, sinon client).
  */
 app.post('/api/partner/auth/forgot-password', async (req, res) => {
     try {
-        const { email } = req.body;
+        const { email } = req.body || {};
         if (!email) return res.status(400).json({ error: 'Email requis' });
-
         const fpIp = req.ip || (req.connection && req.connection.remoteAddress) || 'unknown';
-        if (!checkRateLimit(fpIp, 'partner_forgot_password', 3, 3600000)) {
+        if (!checkRateLimit(fpIp, 'partner_forgot_password', 5, 3600000)) {
             return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans 1 heure.' });
         }
-
-        if (await sendPartnerPasswordReset(email)) {
-            console.log('[PARTNER FORGOT PWD] Token généré: ' + email);
-        } else {
-            console.log('[PARTNER FORGOT PWD] Email inconnu (réponse neutre): ' + email);
-        }
-
+        await startPasswordResetCode('partner', email);
         res.json({ ok: true });
-
     } catch (error) {
         console.error('[PARTNER FORGOT PWD]', error);
         res.status(500).json({ error: 'Erreur serveur' });
@@ -13068,11 +13105,11 @@ app.post('/api/partner/auth/forgot-password', async (req, res) => {
 });
 
 /**
- * POST /api/partner/auth/reset-password
- * Valide le token et met à jour le mot de passe du partenaire
+ * POST /api/partner/auth/reset-password — { email, code, newPassword }, ou ancien lien { token }.
  */
 app.post('/api/partner/auth/reset-password', async (req, res) => {
     try {
+        if ((req.body || {}).code) return await _resetPasswordWithCode(req, res);
         const { token, newPassword } = req.body;
         if (!token || !newPassword) return res.status(400).json({ error: 'Token et nouveau mot de passe requis' });
         if (newPassword.length < 6) return res.status(400).json({ error: 'Le mot de passe doit contenir au moins 6 caractères' });
@@ -13096,7 +13133,7 @@ app.post('/api/partner/auth/reset-password', async (req, res) => {
         savePartners(partners);
 
         console.log('[PARTNER RESET PWD] Mot de passe mis à jour: ' + partners[partnerIndex].email);
-        res.json({ ok: true });
+        res.json({ ok: true, account: 'partner' });
 
     } catch (error) {
         console.error('[PARTNER RESET PWD]', error);
