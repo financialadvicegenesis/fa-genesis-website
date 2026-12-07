@@ -4082,6 +4082,8 @@ function _selectFirstAppLanguage(code){
   }
   // sauvegarde + recharge la page ; au retour, _genesisBootApp() voit la langue déjà
   // choisie et affiche directement roleChoice, déjà traduit par AppI18n.initAppLanguage().
+  // Lien en attente (app ouverte par un e-mail) : le garder pour après le rechargement.
+  try{ if(window._pendingDeepLinkHash) sessionStorage.setItem('fa_pending_link', window._pendingDeepLinkHash); }catch(e){}
   AppI18n.setAppLanguage(code);
 }
 // Masquer roleChoice dès que JS démarre (il est visible par défaut pour le fallback CSS)
@@ -4936,7 +4938,10 @@ function _deliverIncomingLink(url){
   if(!h) return;
   if(typeof _openResetFromLink === 'function' && _openResetFromLink(h)) return;
   if(window._navSessionRestored && typeof _handleNotifHash === 'function') _handleNotifHash(h);
-  else window._pendingDeepLinkHash = h;   // consommé par _restoreNavSession() une fois la session prête
+  else {
+    window._pendingDeepLinkHash = h;   // consommé par _restoreNavSession() une fois la session prête
+    if(typeof _promptLoginForPendingLink === 'function') _promptLoginForPendingLink();
+  }
 }
 (function(){
   try{
@@ -4971,6 +4976,7 @@ function _restoreNavSession(){
     if(window._pendingDeepLinkHash){
       var _dlh = window._pendingDeepLinkHash;
       window._pendingDeepLinkHash = null;
+      window._openedFromLink = true;   // le choix du tutoriel attendra la prochaine ouverture (_checkTutoPrompt)
       setTimeout(function(){ _handleNotifHash(_dlh); }, 300);
       return;
     }
@@ -4987,6 +4993,7 @@ function _restoreNavSession(){
           clearInterval(_dlhPoll);
           var _dlh2 = window._pendingDeepLinkHash;
           window._pendingDeepLinkHash = null;
+          window._openedFromLink = true;
           _handleNotifHash(_dlh2);
         } else if(_dlhTries >= 40){
           clearInterval(_dlhPoll);
@@ -15344,12 +15351,44 @@ function _openAuthFromLink(hash){
     if(hash==='connexion-prestataire'){
       _openPartnerSpace();
     } else if(!(window.USER && USER._token)){
-      showLoginSheet();
+      _openClientLoginFromLink();
     }
     return true;
   };
   if(!go()) iv=setInterval(go,300);
   return true;
+}
+// Ouvre la connexion client depuis un lien. Depuis le choix du rôle, passer d'abord par
+// l'écran client (showWelcome) : c'est lui qui fait ouvrir l'app après la connexion.
+function _openClientLoginFromLink(){
+  var rc=document.getElementById('roleChoice');
+  if(rc && getComputedStyle(rc).display!=='none'){
+    showWelcome();
+    setTimeout(function(){ if(!window._navSessionRestored) showLoginSheet(); }, 400);
+  } else showLoginSheet();
+}
+// Lien d'un e-mail / d'une notification reçu sans session : une fois l'écran d'accueil affiché
+// (après le démarrage et le choix de la langue), ouvrir la connexion. Le lien reste dans
+// _pendingDeepLinkHash : après la connexion, _restoreNavSession() ouvre l'écran visé.
+var _plIv=null;
+function _promptLoginForPendingLink(){
+  if(_plIv) return;
+  var n=0;
+  _plIv=setInterval(function(){
+    n++;
+    var h=window._pendingDeepLinkHash;
+    var stop=function(){ clearInterval(_plIv); _plIv=null; };
+    if(!h || window._navSessionRestored || n>300) return stop();
+    if(/^partner:/.test(h) || _parseResetHash(h) || h==='connexion' || h==='connexion-prestataire') return stop();
+    var sp=document.getElementById('splash');
+    if(sp && getComputedStyle(sp).display!=='none') return;
+    if(typeof _langGateUp==='function' && _langGateUp()) return;
+    var rc=document.getElementById('roleChoice'), w=document.getElementById('welcome');
+    var up=(rc && getComputedStyle(rc).display!=='none') || (w && getComputedStyle(w).display!=='none');
+    if(!up) return;
+    stop();
+    _openClientLoginFromLink();
+  }, 400);
 }
 // Lien déposé dans _pendingDeepLinkHash (Android, démarrage à froid : MainActivity l'y écrit)
 // pendant les premières secondes : le prendre ici, sans attendre une session qui n'existe pas.
@@ -15357,6 +15396,7 @@ function _openAuthFromLink(hash){
   var n=0, iv=setInterval(function(){
     n++;
     if(_parseResetHash(window._pendingDeepLinkHash)){ var h=window._pendingDeepLinkHash; window._pendingDeepLinkHash=null; _openResetFromLink(h); }
+    else if(window._pendingDeepLinkHash && !window._navSessionRestored) _promptLoginForPendingLink();
     if(n>=60) clearInterval(iv);
   }, 400);
   // Lien ouvert dans un onglet où l'app est déjà chargée (seule la partie # change, pas de rechargement).
@@ -18960,6 +19000,14 @@ function _adminSubscribePush(){
 function _handleNotifHash(hash, _retryCount){
   if(!hash) return;
   if(typeof _openResetFromLink === 'function' && _openResetFromLink(hash)) return;
+  // Pas encore de session (écran d'accueil, personne non connectée) : un lien client
+  // (ex. « Explorer les prestataires » de l'e-mail de bienvenue) attend la connexion au lieu de
+  // naviguer derrière l'écran d'accueil ; _restoreNavSession() l'ouvrira juste après.
+  if(!window._navSessionRestored && !/^partner:/.test(hash)){
+    window._pendingDeepLinkHash = hash;
+    if(typeof _promptLoginForPendingLink === 'function') _promptLoginForPendingLink();
+    return;
+  }
   if(!_retryCount) console.log('[GENESIS_NOTIFICATION] intent_received');
   // Auto-attente : sur l'app native, ce hash peut être livré par le code natif (tap sur une
   // notification) à un instant fixe qui ne correspond pas forcément au moment où la session
@@ -19253,6 +19301,11 @@ if('serviceWorker' in navigator){
 // race-condition (auth pas encore terminée à DOMContentLoaded+900ms).
 (function(){
   var _initHash = window.location.hash ? window.location.hash.slice(1) : '';
+  // Lien gardé avant le rechargement dû au choix de la langue (_selectFirstAppLanguage).
+  try{
+    var _kept = sessionStorage.getItem('fa_pending_link');
+    if(_kept){ sessionStorage.removeItem('fa_pending_link'); if(!_initHash && /^[A-Za-z0-9:_-]{1,60}$/.test(_kept)) _initHash = _kept; }
+  }catch(e){}
   if(!_initHash) return;
   if(typeof _openResetFromLink === 'function' && _openResetFromLink(_initHash)){
     if(history.replaceState) history.replaceState(null, '', window.location.pathname);
@@ -26874,6 +26927,9 @@ function _checkTutoPrompt(){
   try{
     if(!USER||GUEST) return;
     if(localStorage.getItem(_tutoKey('c_done'))) return;
+    // Ouverture par un lien (e-mail, notification) : la destination du lien passe d'abord ;
+    // le choix du tutoriel sera proposé à la prochaine ouverture (first_login n'est pas posé).
+    if(window._openedFromLink) return;
     // Si l'overlay QG de bienvenue est encore affiché, attendre qu'il soit fermé
     if(document.getElementById('welcome-qg-overlay')) return;
     // Toujours ramener l'utilisateur sur l'accueil avant d'afficher le choix
