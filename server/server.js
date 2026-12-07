@@ -17872,11 +17872,18 @@ app.get('/api/partner/siret-check', async function(req, res) {
 //    com.fagenesis.genesis) — fonctionne avec l'app déjà installée, sans mise à jour, même si
 //    App Links n'est pas vérifié ; l'écran visé passe par l'extra « genesis_deep_link », le même
 //    que les notifications (MainActivity → _handleNotifHash). App absente → l'app web (repli).
-//  • iPhone : page d'ouverture. Avec l'app 1.0.5+ (adresse fagenesis:// déclarée) et la variable
-//    Render IOS_APP_SCHEME=on, ouverture automatique ; sinon bouton « Ouvrir l'application » (lien
-//    universel vers fagenesis.com : depuis ce domaine-ci, iOS ouvre l'app au toucher).
+//  • iPhone : page d'ouverture qui ouvre l'app par l'adresse fagenesis:// (déclarée depuis la
+//    1.0.5 ; 1.0.6 publiée le 2026-12-01) — ACTIVÉE PAR DÉFAUT depuis le 2026-12-07 : le lien
+//    universel seul n'ouvre jamais l'app depuis Chrome iOS ni depuis le navigateur intégré de
+//    Gmail (constaté : le lien de réinitialisation s'ouvrait dans Chrome). IOS_APP_SCHEME=off sur
+//    Render = retour au lien universel seul. Sans l'app, Safari peut afficher « adresse non
+//    valide » : la page propose alors l'App Store et « Continuer sur le site ».
 //  • Ordinateur : l'app web.
 var APP_OPEN_PACKAGE = 'com.fagenesis.genesis';
+var APP_STORE_URL = 'https://apps.apple.com/fr/app/fa-genesis/id6817684357';
+function iosAppSchemeOn() {
+    return !/^(0|off|false|non)$/i.test(String(process.env.IOS_APP_SCHEME || '').trim());
+}
 function appOpenWebUrl(dest) {
     return String(process.env.FRONT_URL || 'https://fagenesis.com').replace(/\/+$/, '') + '/app.html' + (dest ? '#' + dest : '');
 }
@@ -17902,6 +17909,7 @@ function appOpenIosPage(dest, schemeOn) {
         + '<div class="logo">GENESIS</div>'
         + '<p>Ouvrez GENESIS dans l’application pour continuer.</p>'
         + '<a class="btn" id="open" href="' + esc(openHref) + '">Ouvrir l’application GENESIS</a>'
+        + '<a class="lnk" href="' + esc(APP_STORE_URL) + '">Pas encore l’application ? App Store</a>'
         + '<a class="lnk" href="' + esc(web) + '">Continuer sur le site</a>'
         + '</main>'
         + (schemeOn ? '<script>try{location.href=' + JSON.stringify(scheme) + ';}catch(e){}</script>' : '')
@@ -17914,8 +17922,7 @@ app.get(['/o', '/o/:dest'], function(req, res) {
     res.set('Cache-Control', 'no-store');
     if (/Android/i.test(ua)) return res.redirect(302, appOpenIntentUrl(dest));
     if (/iPhone|iPad|iPod/i.test(ua)) {
-        var schemeOn = /^(1|on|true|oui)$/i.test(String(process.env.IOS_APP_SCHEME || ''));
-        return res.type('html').send(appOpenIosPage(dest, schemeOn));
+        return res.type('html').send(appOpenIosPage(dest, iosAppSchemeOn()));
     }
     return res.redirect(302, appOpenWebUrl(dest));
 });
