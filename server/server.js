@@ -12931,6 +12931,30 @@ app.post('/api/auth/logout', (req, res) => {
     }
 });
 
+// Lien de réinitialisation (2026-12-07) : ouvre l'écran « Nouveau mot de passe » de l'app
+// (app.html#reset:<jeton>, #resetp:<jeton> pour un prestataire). À l'envoi, email-service le
+// réécrit en lien relais /o/… qui ouvre l'app installée — l'ancien lien menait à
+// reset-password.html dans le navigateur, puis à l'ancienne page login.html. Jeton de 48
+// caractères : l'écran visé doit tenir dans les 60 caractères acceptés par le relais.
+function passwordResetLink(token, isPartner) {
+    return appOpenWebUrl((isPartner ? 'resetp:' : 'reset:') + token);
+}
+async function sendPartnerPasswordReset(email) {
+    const partners = loadPartners();
+    const i = partners.findIndex(p => String(p.email || '').toLowerCase() === String(email || '').toLowerCase());
+    if (i === -1) return false;
+    const resetToken = crypto.randomBytes(24).toString('hex');
+    partners[i].reset_token = resetToken;
+    partners[i].reset_token_expires = Date.now() + 86400000;
+    savePartners(partners);
+    try {
+        await emailService.sendPasswordResetEmail(partners[i].email, partners[i].prenom || 'Partenaire', passwordResetLink(resetToken, true));
+    } catch (emailErr) {
+        console.error('[PARTNER FORGOT PWD] Erreur email:', emailErr.message);
+    }
+    return true;
+}
+
 /**
  * POST /api/auth/forgot-password
  * Génère un token de réinitialisation et envoie l'email
@@ -12947,22 +12971,24 @@ app.post('/api/auth/forgot-password', async (req, res) => {
         }
 
         const users = loadUsers();
-        const userIndex = users.findIndex(u => u.email.toLowerCase() === email.toLowerCase());
+        const userIndex = users.findIndex(u => String(u.email || '').toLowerCase() === String(email).toLowerCase());
 
         if (userIndex !== -1) {
-            const resetToken = crypto.randomBytes(32).toString('hex');
+            const resetToken = crypto.randomBytes(24).toString('hex');
             users[userIndex].reset_token = resetToken;
             users[userIndex].reset_token_expires = Date.now() + 86400000; // 24h
             saveUsers(users);
 
             const user = users[userIndex];
-            const resetLink = 'https://fagenesis.com/reset-password.html?token=' + resetToken;
             try {
-                await emailService.sendPasswordResetEmail(user.email, user.prenom || 'Client', resetLink);
+                await emailService.sendPasswordResetEmail(user.email, user.prenom || 'Client', passwordResetLink(resetToken, false));
             } catch (emailErr) {
                 console.error('[FORGOT PWD] Erreur email:', emailErr.message);
             }
             console.log('[FORGOT PWD] Token généré: ' + email);
+        } else if (await sendPartnerPasswordReset(email)) {
+            // Adresse d'un compte prestataire saisie dans « Mot de passe oublié » côté client.
+            console.log('[FORGOT PWD] Compte prestataire, lien prestataire envoyé: ' + email);
         } else {
             console.log('[FORGOT PWD] Email inconnu (réponse neutre): ' + email);
         }
@@ -13027,22 +13053,7 @@ app.post('/api/partner/auth/forgot-password', async (req, res) => {
             return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans 1 heure.' });
         }
 
-        const partners = loadPartners();
-        const partnerIndex = partners.findIndex(p => p.email.toLowerCase() === email.toLowerCase());
-
-        if (partnerIndex !== -1) {
-            const resetToken = crypto.randomBytes(32).toString('hex');
-            partners[partnerIndex].reset_token = resetToken;
-            partners[partnerIndex].reset_token_expires = Date.now() + 86400000;
-            savePartners(partners);
-
-            const partner = partners[partnerIndex];
-            const resetLink = 'https://fagenesis.com/reset-password.html?token=' + resetToken + '&type=partner';
-            try {
-                await emailService.sendPasswordResetEmail(partner.email, partner.prenom || 'Partenaire', resetLink);
-            } catch (emailErr) {
-                console.error('[PARTNER FORGOT PWD] Erreur email:', emailErr.message);
-            }
+        if (await sendPartnerPasswordReset(email)) {
             console.log('[PARTNER FORGOT PWD] Token généré: ' + email);
         } else {
             console.log('[PARTNER FORGOT PWD] Email inconnu (réponse neutre): ' + email);

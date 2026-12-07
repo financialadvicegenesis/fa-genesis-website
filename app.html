@@ -4934,6 +4934,7 @@ function _incomingLinkHash(url){
 function _deliverIncomingLink(url){
   var h = _incomingLinkHash(url);
   if(!h) return;
+  if(typeof _openResetFromLink === 'function' && _openResetFromLink(h)) return;
   if(window._navSessionRestored && typeof _handleNotifHash === 'function') _handleNotifHash(h);
   else window._pendingDeepLinkHash = h;   // consommé par _restoreNavSession() une fois la session prête
 }
@@ -15119,7 +15120,7 @@ function showLoginSheet(){
   var err=document.getElementById('lo-err'); if(err) err.classList.remove('on');
   var btn=document.getElementById('lo-btn'); if(btn){btn.disabled=false;btn.textContent='SE CONNECTER';}
   // reset all panes
-  ['lo-pane-login','lo-pane-forgot','lo-pane-otp-method','lo-pane-otp-code'].forEach(function(id,i){
+  ['lo-pane-login','lo-pane-forgot','lo-pane-otp-method','lo-pane-otp-code','lo-pane-reset'].forEach(function(id,i){
     var el=document.getElementById(id); if(el){el.style.transition='none';el.style.transform=i===0?'translateX(0)':'translateX(110%)';}
   });
   _loCurrentPane='login'; _loPendingToken=null;
@@ -15143,7 +15144,7 @@ function showForgotPane(){
 }
 function hideForgotPane(){ _loPaneTo('login','back'); }
 function loBack(){
-  if(_loCurrentPane==='forgot'){_loPaneTo('login','back');return;}
+  if(_loCurrentPane==='forgot'||_loCurrentPane==='reset'){_loPaneTo('login','back');return;}
   if(_loCurrentPane==='otp-method'){_loPaneTo('login','back');return;}
   if(_loCurrentPane==='otp-code'){_loPaneTo('otp-method','back');return;}
   closeLoginSheet();
@@ -15163,19 +15164,118 @@ function doForgotPassword(){
     body:JSON.stringify({email:email})
   }).then(function(r){return r.json();}).then(function(data){
     if(btn){btn.disabled=false;btn.textContent='ENVOYER LE LIEN';}
-    if(data&&data.success){
+    if(data&&(data.ok||data.success)){
       var emailStep=document.getElementById('lo-fp-email-step');
       var successStep=document.getElementById('lo-fp-success-step');
       if(emailStep) emailStep.style.display='none';
       if(successStep) successStep.style.display='';
     } else {
-      if(errEl){errEl.textContent=(data&&data.error)||'Aucun compte trouvé avec cet email.';errEl.classList.add('on');}
+      if(errEl){errEl.textContent=(data&&data.error)||'Envoi impossible. Réessayez dans un instant.';errEl.classList.add('on');}
     }
   }).catch(function(){
     if(btn){btn.disabled=false;btn.textContent='ENVOYER LE LIEN';}
     if(errEl){errEl.textContent='Erreur réseau. Vérifiez votre connexion.';errEl.classList.add('on');}
   });
 }
+// ── Nouveau mot de passe depuis le lien de l'e-mail (2026-12-07) ──────────────────────────
+// Lien envoyé : fagenesis.com/app.html#reset:<jeton> (client) ou #resetp:<jeton> (prestataire),
+// réécrit à l'envoi en lien relais /o/… qui ouvre l'app installée (voir GET /o/:dest). Avant, le
+// lien menait à l'ancienne page reset-password.html dans le navigateur, puis à l'ancien login.html.
+// Traité sans attendre la session : la personne qui réinitialise n'est en général pas connectée,
+// et _pendingDeepLinkHash n'est consommé qu'après showApp().
+var _loResetToken=null, _loResetPartner=false, _loResetWait=null;
+function _parseResetHash(h){
+  var m=/^reset(p?):([a-f0-9]{32,64})$/i.exec(String(h||''));
+  return m?{partner:!!m[1],token:m[2].toLowerCase()}:null;
+}
+function _openResetFromLink(hash){
+  var r=_parseResetHash(hash); if(!r) return false;
+  _loResetToken=r.token; _loResetPartner=r.partner;
+  if(_loResetWait){ clearInterval(_loResetWait); _loResetWait=null; }
+  var t0=Date.now();
+  var go=function(){
+    var sp=document.getElementById('splash');
+    var splashUp=sp && sp.style.display!=='none' && Date.now()-t0<8000;
+    if(splashUp || !document.getElementById('lo-pane-reset') || typeof showLoginSheet!=='function') return false;
+    if(_loResetWait){ clearInterval(_loResetWait); _loResetWait=null; }
+    showLoginSheet();
+    _loResetPrepare();
+    setTimeout(function(){ _loPaneTo('reset','forward'); var i=document.getElementById('lo-rp-pwd'); if(i) setTimeout(function(){ i.focus(); },400); }, 60);
+    return true;
+  };
+  if(!go()) _loResetWait=setInterval(go,300);
+  return true;
+}
+function _loResetPrepare(){
+  ['lo-rp-pwd','lo-rp-pwd2'].forEach(function(id){ var el=document.getElementById(id); if(el){ el.value=''; el.type='password'; } });
+  var eye=document.getElementById('lo-rp-eye'); if(eye) eye.innerHTML=EYE_OPEN_SVG;
+  var err=document.getElementById('lo-rp-err'); if(err) err.classList.remove('on');
+  var btn=document.getElementById('lo-rp-btn'); if(btn){ btn.disabled=false; btn.textContent='ENREGISTRER'; }
+  var f=document.getElementById('lo-rp-form-step'); if(f) f.style.display='';
+  var d=document.getElementById('lo-rp-done-step'); if(d) d.style.display='none';
+  var x=document.getElementById('lo-rp-expired-step'); if(x) x.style.display='none';
+}
+function _loResetTogglePwd(){
+  var a=document.getElementById('lo-rp-pwd'), b=document.getElementById('lo-rp-pwd2'), btn=document.getElementById('lo-rp-eye');
+  if(!a) return;
+  var t=a.type==='password'?'text':'password'; a.type=t; if(b) b.type=t;
+  if(btn) btn.innerHTML=t==='password'?EYE_OPEN_SVG:EYE_OFF_SVG;
+}
+function _loResetShow(step){
+  var f=document.getElementById('lo-rp-form-step'); if(f) f.style.display=step==='form'?'':'none';
+  var d=document.getElementById('lo-rp-done-step'); if(d) d.style.display=step==='done'?'':'none';
+  var x=document.getElementById('lo-rp-expired-step'); if(x) x.style.display=step==='expired'?'':'none';
+}
+function _loDoReset(){
+  var pwd=((document.getElementById('lo-rp-pwd')||{}).value||'');
+  var pwd2=((document.getElementById('lo-rp-pwd2')||{}).value||'');
+  var err=document.getElementById('lo-rp-err'), btn=document.getElementById('lo-rp-btn');
+  var fail=function(t){ if(err){ err.textContent=t; err.classList.add('on'); } };
+  if(!_loResetToken){ _loResetShow('expired'); return; }
+  if(pwd.length<8) return fail('Minimum 8 caractères requis.');
+  if(pwd!==pwd2) return fail('Les deux mots de passe ne correspondent pas.');
+  if(err) err.classList.remove('on');
+  if(btn){ btn.disabled=true; btn.textContent='Enregistrement…'; }
+  fetch((window.FA_GENESIS_API||API)+(_loResetPartner?'/api/partner/auth/reset-password':'/api/auth/reset-password'),{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({token:_loResetToken,newPassword:pwd})
+  }).then(function(r){ return r.json().catch(function(){ return {}; }); }).then(function(res){
+    if(btn){ btn.disabled=false; btn.textContent='ENREGISTRER'; }
+    if(res&&res.ok){ _loResetToken=null; _loResetShow('done'); return; }
+    var m=(res&&res.error)||'';
+    if(/invalide ou expir/i.test(m)){ _loResetShow('expired'); return; }
+    fail(m||'Enregistrement impossible. Réessayez.');
+  }).catch(function(){
+    if(btn){ btn.disabled=false; btn.textContent='ENREGISTRER'; }
+    fail('Erreur réseau. Vérifiez votre connexion.');
+  });
+}
+// Prestataire : connexion dans l'espace prestataire (écran de connexion de l'onglet partenaire).
+function _loResetOpenPartner(showForgot){
+  closeLoginSheet();
+  setTimeout(function(){
+    var w=document.getElementById('welcome');
+    if(w && w.style.display!=='none' && typeof goPartner==='function') goPartner(); else if(typeof nav==='function') nav('partner');
+    if(showForgot) setTimeout(function(){ var p=document.getElementById('ptnr-forgot-panel'); if(p) p.style.display='block'; }, 500);
+  }, 480);
+}
+function _loResetGoLogin(){ if(_loResetPartner) _loResetOpenPartner(false); else _loPaneTo('login','back'); }
+function _loResetAskNew(){ if(_loResetPartner) _loResetOpenPartner(true); else _loPaneTo('forgot','forward'); }
+// Lien déposé dans _pendingDeepLinkHash (Android, démarrage à froid : MainActivity l'y écrit)
+// pendant les premières secondes : le prendre ici, sans attendre une session qui n'existe pas.
+(function(){
+  var n=0, iv=setInterval(function(){
+    n++;
+    if(_parseResetHash(window._pendingDeepLinkHash)){ var h=window._pendingDeepLinkHash; window._pendingDeepLinkHash=null; _openResetFromLink(h); }
+    if(n>=60) clearInterval(iv);
+  }, 400);
+  // Lien ouvert dans un onglet où l'app est déjà chargée (seule la partie # change, pas de rechargement).
+  window.addEventListener('hashchange', function(){
+    var h=(location.hash||'').slice(1);
+    if(_openResetFromLink(h) && history.replaceState) history.replaceState(null, '', location.pathname);
+  });
+})();
+
 function closeLoginSheet(){
   var sheet=document.getElementById('login-sheet'); var overlay=document.getElementById('login-overlay');
   if(!sheet||!overlay) return;
@@ -15188,7 +15288,7 @@ var EYE_OFF_SVG='<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" 
 var _loPendingToken=null, _loCurrentPane='login', _loOtpChannel='email', _loOtpPhone=null, _loMaskedEmail='', _loResendTimer=null;
 function _loGetDeviceToken(){try{return localStorage.getItem('fa_genesis_device_token')||null;}catch(e){return null;}}
 function _loPaneTo(pane,dir){
-  var ids={login:'lo-pane-login',forgot:'lo-pane-forgot','otp-method':'lo-pane-otp-method','otp-code':'lo-pane-otp-code'};
+  var ids={login:'lo-pane-login',forgot:'lo-pane-forgot','otp-method':'lo-pane-otp-method','otp-code':'lo-pane-otp-code',reset:'lo-pane-reset'};
   var curEl=document.getElementById(ids[_loCurrentPane]); var nextEl=document.getElementById(ids[pane]);
   if(!nextEl) return;
   var fromX=(dir==='back')?'-110%':'110%'; var toX=(dir==='back')?'110%':'-110%';
@@ -15198,7 +15298,7 @@ function _loPaneTo(pane,dir){
   nextEl.style.transition=tr; nextEl.style.transform='translateX(0)';
   if(curEl){curEl.style.transition=tr; curEl.style.transform='translateX('+toX+')';}
   _loCurrentPane=pane;
-  var titles={login:'CONNEXION',forgot:'MOT DE PASSE','otp-method':'VÉRIFICATION','otp-code':'VÉRIFICATION'};
+  var titles={login:'CONNEXION',forgot:'MOT DE PASSE','otp-method':'VÉRIFICATION','otp-code':'VÉRIFICATION',reset:'MOT DE PASSE'};
   var hdr=document.getElementById('lo-hdr-title'); if(hdr) hdr.textContent=titles[pane]||'';
   var back=document.getElementById('lo-back-btn'); if(back) back.style.visibility=(pane==='login')?'hidden':'visible';
 }
@@ -18766,6 +18866,7 @@ function _adminSubscribePush(){
 // Appelé quand l'app est déjà ouverte et que l'utilisateur clique sur une notif
 function _handleNotifHash(hash, _retryCount){
   if(!hash) return;
+  if(typeof _openResetFromLink === 'function' && _openResetFromLink(hash)) return;
   if(!_retryCount) console.log('[GENESIS_NOTIFICATION] intent_received');
   // Auto-attente : sur l'app native, ce hash peut être livré par le code natif (tap sur une
   // notification) à un instant fixe qui ne correspond pas forcément au moment où la session
@@ -19060,6 +19161,10 @@ if('serviceWorker' in navigator){
 (function(){
   var _initHash = window.location.hash ? window.location.hash.slice(1) : '';
   if(!_initHash) return;
+  if(typeof _openResetFromLink === 'function' && _openResetFromLink(_initHash)){
+    if(history.replaceState) history.replaceState(null, '', window.location.pathname);
+    return;
+  }
   window._pendingDeepLinkHash = _initHash;
   if(history.replaceState) history.replaceState(null, '', window.location.pathname);
 })();
@@ -20872,9 +20977,40 @@ function regHandleEnter(e, fn){ if(e.key==='Enter'||e.keyCode===13) fn(); }
         </div>
         <div id="lo-fp-success-step" style="display:none;text-align:center;padding-top:24px;">
           <div style="width:72px;height:72px;border-radius:50%;background:#FFD700;display:flex;align-items:center;justify-content:center;margin:0 auto 24px;font-size:36px;font-weight:900;color:#000;">&#10003;</div>
-          <div class="reg-title" style="margin-bottom:12px;">Email envoyé !</div>
-          <div class="reg-sub" style="margin-bottom:28px;">Un lien de réinitialisation vous a été envoyé. Vérifiez aussi vos spams. Le lien est valable 24 heures.</div>
+          <div class="reg-title" style="margin-bottom:12px;">Vérifiez vos e-mails</div>
+          <div class="reg-sub" style="margin-bottom:28px;">Si un compte existe avec cette adresse, vous allez recevoir un lien pour créer un nouveau mot de passe. Pensez à regarder dans les spams.</div>
           <button class="reg-btn" onclick="hideForgotPane()">RETOUR À LA CONNEXION</button>
+        </div>
+      </div>
+      <!-- Pane : nouveau mot de passe, ouvert par le lien de l'e-mail (#reset:<jeton>) -->
+      <div id="lo-pane-reset" style="position:absolute;inset:0;overflow-y:auto;padding:24px 24px 32px;transform:translateX(110%);">
+        <div id="lo-rp-form-step">
+          <div class="reg-title" style="margin-bottom:24px;">Nouveau<br>mot de passe</div>
+          <div class="reg-field">
+            <label class="reg-label" for="lo-rp-pwd">Nouveau mot de passe</label>
+            <div class="reg-pw-wrap">
+              <input id="lo-rp-pwd" class="reg-input" type="password" placeholder="8 caractères minimum" autocomplete="new-password" onkeydown="if(event.key==='Enter'||event.keyCode===13){var n=document.getElementById('lo-rp-pwd2');if(n)n.focus();}">
+              <button class="reg-eye" id="lo-rp-eye" onclick="_loResetTogglePwd()" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+            </div>
+          </div>
+          <div class="reg-field">
+            <label class="reg-label" for="lo-rp-pwd2">Confirmer le mot de passe</label>
+            <input id="lo-rp-pwd2" class="reg-input" type="password" autocomplete="new-password" onkeydown="if(event.key==='Enter'||event.keyCode===13)_loDoReset()">
+          </div>
+          <div class="reg-err" id="lo-rp-err"></div>
+          <div class="reg-cta" style="padding-top:8px;">
+            <button class="reg-btn" id="lo-rp-btn" onclick="_loDoReset()">ENREGISTRER</button>
+          </div>
+        </div>
+        <div id="lo-rp-done-step" style="display:none;text-align:center;padding-top:24px;">
+          <div style="width:72px;height:72px;border-radius:50%;background:#FFD700;display:flex;align-items:center;justify-content:center;margin:0 auto 24px;font-size:36px;font-weight:900;color:#0a0a0a;">&#10003;</div>
+          <div class="reg-title" style="margin-bottom:28px;">Mot de passe modifié</div>
+          <button class="reg-btn" onclick="_loResetGoLogin()">SE CONNECTER</button>
+        </div>
+        <div id="lo-rp-expired-step" style="display:none;text-align:center;padding-top:24px;">
+          <div class="reg-title" style="margin-bottom:12px;">Lien expiré</div>
+          <div class="reg-sub" style="margin-bottom:28px;">Ce lien n’est plus valable. Demandez-en un nouveau.</div>
+          <button class="reg-btn" onclick="_loResetAskNew()">DEMANDER UN NOUVEAU LIEN</button>
         </div>
       </div>
       <!-- Pane 3 : OTP - choix méthode -->
