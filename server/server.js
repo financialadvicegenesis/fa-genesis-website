@@ -14694,12 +14694,23 @@ app.post('/api/messages/avatars', function(req, res) {
         var token = (req.headers.authorization || '').replace('Bearer ', '');
         var user = token && findUserByToken(token);
         if (!user) return res.status(401).json({ error: 'Session invalide' });
-        var emails = _msgAvatarEmails(req, user.email);
+        // 2026-12-07 : une conversation ouverte depuis la fiche d'un prestataire a pour clé son
+        // IDENTIFIANT (l'annuaire ne donne pas son e-mail) → la photo n'était jamais trouvée et
+        // l'en-tête restait sur les initiales. On accepte donc e-mail OU identifiant, et la photo
+        // d'un prestataire visible dans l'annuaire (déjà publique sur sa fiche) est donnée même
+        // avant le premier message. Prestataire non visible : seulement après un échange.
+        var exchanged = {};
+        _msgAvatarEmails({ body: { emails: (req.body && req.body.emails) || [] } }, user.email).forEach(function(e) { exchanged[e] = true; });
+        var asked = Array.isArray(req.body && req.body.emails) ? req.body.emails : [];
         var partners = loadPartners();
-        var avatars = {};
-        emails.forEach(function(e) {
-            var p = partners.find(function(x) { return String(x.email || '').toLowerCase() === e; });
-            avatars[e] = p ? (p.photo || null) : null;
+        var avatars = {}, n = 0;
+        asked.forEach(function(k) {
+            k = String(k || '').toLowerCase();
+            if (!k || (k in avatars) || n >= MSG_AVATARS_MAX) return;
+            n++;
+            var p = partners.find(function(x) { return String(x.email || '').toLowerCase() === k || String(x.id || '').toLowerCase() === k; });
+            var allowed = p && (exchanged[String(p.email || '').toLowerCase()] || partnerIsListed(p));
+            avatars[k] = allowed ? (p.photo || null) : null;
         });
         res.json({ ok: true, avatars: avatars });
     } catch (err) {

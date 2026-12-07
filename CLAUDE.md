@@ -305,6 +305,11 @@ tiers. Verdicts : `blocked` (refus 400 `image_blocked`), `review` → stocké `m
   `POST /api/partner/inbox/avatars` (prestataire), limités aux personnes avec qui l'appelant a
   échangé. Côté app : `_msgAvatarSlot` / `_msgLoadAvatars` (cache par email). Ne JAMAIS mettre les
   photos dans `GET /api/messages` ou `/api/partner/inbox` (pollés en continu, photos en data URI).
+  En-tête d'une conversation ouverte depuis la fiche / les cartes de Jérémie : la clé est
+  l'IDENTIFIANT du prestataire (l'annuaire ne donne pas son e-mail). `/api/messages/avatars`
+  accepte donc e-mail OU identifiant (réponse indexée par la valeur demandée, en minuscules) et
+  donne la photo d'un prestataire visible (`partnerIsListed`, photo déjà publique) même avant le
+  premier message ; sinon seulement après un échange. Test : scratchpad `avatar_test.js` (9).
 
 ## Étudiants : tarifs réservés aux étudiants VÉRIFIÉS + justificatifs persistés
 - `studentPriceBlocked(service, user)` : un compte `etudiant` dont `student_status !== 'verified'`
