@@ -4876,7 +4876,7 @@ app.post('/api/orders/create', (req, res) => {
             for (var _ri = 0; _ri < _ordRefs.length; _ri++) {
                 var _rp = getPartnerById(_ordRefs[_ri].partnerId);
                 var _rs = _rp && (_rp.services || []).find(function(s) { return s.id === _ordRefs[_ri].serviceId; });
-                if (_rs && !serviceVisibleFor(_rs, _ordAud)) {
+                if (_rs && !serviceVisibleFor(_rs, _ordAud, _rp)) {
                     return res.status(403).json({ error: 'Cette prestation est réservée à une autre catégorie de clients. Votre compte donne accès aux offres pour les ' + CLIENT_AUDIENCE_LABELS[_ordAud] + '.', code: 'audience_mismatch' });
                 }
                 if (_rs && studentPriceBlocked(_rs, _ordUser)) {
@@ -17346,7 +17346,7 @@ app.post('/api/coworking/:partnerId/bookings', function(req, res) {
         var ctx = cwPublicContext(req, res); if (!ctx) return;
         var partner = ctx.partner, service = ctx.service, tz = ctx.tz, b = req.body || {};
         var aud = clientAudienceOfUser(user);
-        if (aud && !serviceVisibleFor(service, aud)) return res.status(403).json({ error: 'Cette prestation est réservée à une autre catégorie de clients. Votre compte donne accès aux offres pour les ' + CLIENT_AUDIENCE_LABELS[aud] + '.', code: 'audience_mismatch' });
+        if (aud && !serviceVisibleFor(service, aud, partner)) return res.status(403).json({ error: 'Cette prestation est réservée à une autre catégorie de clients. Votre compte donne accès aux offres pour les ' + CLIENT_AUDIENCE_LABELS[aud] + '.', code: 'audience_mismatch' });
         if (studentPriceBlocked(service, user)) return res.status(403).json({ error: STUDENT_NOT_VERIFIED_MESSAGE, code: 'student_not_verified' });
         var now = Date.now();
         var today = CW.localNow(now, tz).date;
@@ -18975,14 +18975,27 @@ app.put('/api/partner/portfolio', authenticatePartner, async (req, res) => {
 // paramètre envoyé par l'app) ; réservation d'une autre catégorie refusée côté serveur.
 var CLIENT_AUDIENCES = ['etudiant', 'particulier', 'entreprise'];
 var CLIENT_AUDIENCE_LABELS = { etudiant: 'étudiants', particulier: 'particuliers', entreprise: 'entreprises' };
-function serviceAudiences(s) {
-    if (!s) return [];
-    if (Array.isArray(s.audience)) return s.audience;
-    return [s.audience || 'particulier'];
+// EXCEPTION PAR PRESTATAIRE (2026-12-08, décision FA GENESIS) : l'admin peut ouvrir un prestataire
+// à d'autres catégories de clients que celles de ses prestations (`audience_extra`, ex.
+// ['particulier'] pour une conseillère en image dont toutes les offres sont « Entreprise »). Ses
+// prestations deviennent alors visibles ET commandables par ces clients, au même prix. Jamais
+// appliqué aux offres « Étudiant » (tarif réservé aux étudiants vérifiés) ni aux promos. Le réglage
+// vit sur le prestataire, pas sur ses prestations : il survit quand le prestataire les réenregistre.
+function partnerExtraAudiences(p) {
+    if (!p || !Array.isArray(p.audience_extra)) return [];
+    return p.audience_extra.filter(function(a, i, arr) { return CLIENT_AUDIENCES.indexOf(a) !== -1 && arr.indexOf(a) === i; });
 }
-function serviceVisibleFor(s, aud) {
+function serviceAudiences(s, p) {
+    if (!s) return [];
+    var a = Array.isArray(s.audience) ? s.audience.slice() : [s.audience || 'particulier'];
+    if (p && a.indexOf('promo') === -1 && a.indexOf('etudiant') === -1) {
+        partnerExtraAudiences(p).forEach(function(x) { if (a.indexOf(x) === -1) a.push(x); });
+    }
+    return a;
+}
+function serviceVisibleFor(s, aud, p) {
     if (!aud) return true;
-    var a = serviceAudiences(s);
+    var a = serviceAudiences(s, p);
     return a.indexOf(aud) !== -1 || a.indexOf('promo') !== -1;
 }
 // Compte client sans statut (ancien compte, inscription sans choix de profil) : traité comme
@@ -19002,8 +19015,8 @@ function clientAudienceOfUser(user) {
 // valeur envoyée par l'app. Un devis déjà payé est une commande sous contrat : il reste toujours
 // accessible (suivi, livrables, remboursement), quelle que soit la catégorie.
 var REQUEST_AUDIENCES = ['etudiant', 'particulier', 'entreprise', 'promo'];
-function audienceForServiceRequest(service, clientAud) {
-    var a = serviceAudiences(service);
+function audienceForServiceRequest(service, clientAud, partner) {
+    var a = serviceAudiences(service, partner);
     if (a.indexOf('promo') !== -1) return 'promo';
     if (clientAud && a.indexOf(clientAud) !== -1) return clientAud;
     return REQUEST_AUDIENCES.indexOf(a[0]) !== -1 ? a[0] : 'particulier';
@@ -19017,7 +19030,7 @@ function requestAudience(r, requests) {
     }
     var partner = r.partner_id ? getPartnerById(r.partner_id) : null;
     var service = partner && (partner.services || []).find(function(s) { return s && s.id === r.service_id; });
-    return service ? audienceForServiceRequest(service, null) : null;
+    return service ? audienceForServiceRequest(service, null, partner) : null;
 }
 function _requestIsPaid(r) {
     if (!r || !r.order_id) return false;
@@ -19053,9 +19066,27 @@ function clientAudienceOf(req) {
     try { return clientAudienceOfUser(findUserByToken(h.slice(7).trim())); } catch (e) { return null; }
 }
 // Copie du prestataire réduite aux prestations visibles pour cette catégorie (jamais sauvegardée).
+// Exceptions posées UNE fois au démarrage (jamais si l'admin a déjà réglé ce prestataire :
+// `audience_extra_updated_at`), modifiables ensuite dans l'admin (fiche prestataire).
+// 2026-12-08 : conseillère en image, toutes ses offres « Entreprise » → visible des particuliers.
+var AUDIENCE_EXTRA_SEEDS = [{ id: 'PTR-A06D0F6C', audience_extra: ['particulier'] }];
+function seedAudienceExtras() {
+    var partners = loadPartners(), changed = 0;
+    AUDIENCE_EXTRA_SEEDS.forEach(function(seed) {
+        var p = partners.find(function(x) { return x.id === seed.id; });
+        if (!p || p.audience_extra_updated_at) return;
+        p.audience_extra = seed.audience_extra.slice();
+        p.audience_extra_updated_at = new Date().toISOString();
+        changed++;
+    });
+    if (changed) { savePartners(partners); console.log('[AUDIENCE] Exception « visible aussi pour » posée :', changed); }
+    return changed;
+}
 function scopePartnerForAudience(p, aud) {
     if (!aud || !p) return p;
-    return Object.assign({}, p, { services: (p.services || []).filter(function(s) { return s && s.active !== false && serviceVisibleFor(s, aud); }) });
+    return Object.assign({}, p, { services: (p.services || []).filter(function(s) { return s && s.active !== false && serviceVisibleFor(s, aud, p); }).map(function(s) {
+        return serviceVisibleFor(s, aud) ? s : Object.assign({}, s, { audience: aud });
+    }) });
 }
 function scopePartnersForAudience(list, aud) {
     if (!aud) return list;
@@ -21944,7 +21975,7 @@ app.get('/api/partners/promo-services', (req, res) => {
                     .filter(function(s){
                         if (!s || s.active === false) return false;
                         if (s.audience === 'promo') return true;
-                        if (!serviceVisibleFor(s, aud)) return false;
+                        if (!serviceVisibleFor(s, aud, p)) return false;
                         // Remise par prestation OU promotion du prestataire (appliquée au paiement).
                         return serviceDiscountPct(s) > 0 || !!partnerServicePricing(p, s).promotion;
                     })
@@ -22967,7 +22998,7 @@ app.post('/api/partner-requests', function(req, res) {
         var service = (partner.services || []).find(function(s) { return s.id === serviceId && s.active !== false; });
         if (!service) return res.status(404).json({ error: 'Prestation non trouvée' });
         var _reqAud = clientAudienceOfUser(user);
-        if (!serviceVisibleFor(service, _reqAud)) {
+        if (!serviceVisibleFor(service, _reqAud, partner)) {
             return res.status(403).json({ error: 'Cette prestation est réservée à une autre catégorie de clients. Votre compte donne accès aux offres pour les ' + CLIENT_AUDIENCE_LABELS[_reqAud] + '.', code: 'audience_mismatch' });
         }
         if (studentPriceBlocked(service, user)) {
@@ -22991,7 +23022,7 @@ app.post('/api/partner-requests', function(req, res) {
             service_id: serviceId,
             service_label: service.label,
             // Catégorie du devis, figée à la création (voir requestAudience).
-            audience: audienceForServiceRequest(service, _reqAud),
+            audience: audienceForServiceRequest(service, _reqAud, partner),
             price: partnerServicePricing(partner, service).price,
             budget_note: (req.body.budgetNote || '').toString().substring(0, 300),
             desired_date: req.body.desiredDate || null,
@@ -23447,7 +23478,7 @@ function findQuoteTransferCandidates(request, origin, clientUser, category, requ
     return loadPartners().filter(function(p) {
         return p && p.id !== (origin && origin.id) && partnerIsListed(p) && !p.messagingBlocked && !busy[p.id]
             && partnerListedInType(p, category)
-            && (p.services || []).some(function(s) { return s && s.active !== false && serviceVisibleFor(s, aud); });
+            && (p.services || []).some(function(s) { return s && s.active !== false && serviceVisibleFor(s, aud, p); });
     }).map(function(p) {
         var st = partnerQuoteReactivity(p.id, requests);
         var minutes = st.samples ? st.avgMinutes
@@ -25956,9 +25987,12 @@ app.put('/api/admin/partners/:partnerId', (req, res) => {
         if (index === -1) {
             return res.status(404).json({ error: 'Partenaire non trouve' });
         }
-        const { prenom, nom, telephone, partner_type, company, accountStatus, secondary_types, admin_category } = req.body;
+        const { prenom, nom, telephone, partner_type, company, accountStatus, secondary_types, admin_category, audience_extra } = req.body;
         if (admin_category !== undefined && ['particulier', 'entreprise', ''].indexOf(admin_category) === -1) {
             return res.status(400).json({ error: 'Classement inconnu' });
+        }
+        if (audience_extra !== undefined && (!Array.isArray(audience_extra) || audience_extra.some(function(a) { return ['particulier', 'entreprise'].indexOf(a) === -1; }))) {
+            return res.status(400).json({ error: 'Catégorie de clients inconnue' });
         }
         const wasActive = partners[index].accountStatus === 'active';
         if (accountStatus && ['active', 'pending', 'deactivated'].indexOf(accountStatus) === -1) {
@@ -26005,6 +26039,11 @@ app.put('/api/admin/partners/:partnerId', (req, res) => {
             });
         }
         if (company !== undefined) partners[index].company = company;
+        // Exception « visible aussi pour » (voir partnerExtraAudiences).
+        if (audience_extra !== undefined) {
+            partners[index].audience_extra = audience_extra.filter(function(a, i, arr) { return arr.indexOf(a) === i; });
+            partners[index].audience_extra_updated_at = new Date().toISOString();
+        }
         // Classement manuel par l'admin ('' = revenir au statut déclaré par le prestataire).
         if (admin_category !== undefined) {
             if (admin_category) partners[index].admin_category = admin_category;
@@ -29021,6 +29060,7 @@ var httpServer = app.listen(PORT, async () => {
     try { anonymizeOrphanReviews(); } catch (e) { console.error('[PURGE] Avis orphelins:', e.message); }
     try { backfillReferralRewards(); } catch (e) { console.error('[REFERRAL] Rattrapage:', e.message); }
     try { cleanupPartnerContactCities(); } catch (e) { console.error('[PROFIL] Nettoyage des villes:', e.message); }
+    try { seedAudienceExtras(); } catch (e) { console.error('[AUDIENCE] Exception prestataire:', e.message); }
 
     // Comptes de test internes : uniquement en dehors de la production
     if (process.env.NODE_ENV !== 'production') {
