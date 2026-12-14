@@ -2779,7 +2779,7 @@ a.sh-a{display:flex!important;align-items:center;justify-content:center;gap:8px;
 <script src="app-i18n.js?v=20261018c"></script>
 <script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient chargés à chaque
    ouverture de l'app (web et applis natives). Changer de langue recharge la page (AppI18n.setAppLanguage). */
-(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261203a"><\/script>');})();</script>
+(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261214a"><\/script>');})();</script>
 <!-- Détecteur de liens externes / coordonnées : MÊME fichier que le serveur (server/link-guard.js),
      pour que l'app refuse exactement ce que le serveur refuse. Facultatif côté app : s'il ne
      charge pas, le serveur bloque quand même (voir les gardes `window.LinkGuard`). -->
@@ -23449,12 +23449,20 @@ function _ptnrImageFileToCompressedBase64(file, maxDim, quality){
 }
 
 // ── Recadrage manuel des photos (profil, portfolio, prestations) ────────────
-// Demandé explicitement : laisser le prestataire cadrer lui-même sa photo (déplacer/zoomer dans
-// un cadre carré) avant l'envoi, plutôt que subir le recadrage automatique centré de
-// _ptnrImageFileToAvatarBase64()/_ptnrImageFileToCompressedBase64() — celui-ci coupait parfois
-// le visage selon le cadrage original de la photo (même classe de bug que les vignettes client,
-// voir les corrections object-position précédentes). Overlay unique, réutilisé par les 3 écrans.
+// Demandé explicitement : laisser le prestataire cadrer lui-même sa photo avant l'envoi, plutôt que
+// subir le recadrage automatique centré (qui coupait parfois le visage). Overlay unique, réutilisé
+// par les 3 écrans ; sortie carrée (outSize × outSize, JPEG).
+// Refonte 2026-12-14 (demande FA GENESIS, inspirée de Photos d'Apple) : règle graduée « Redresser »
+// de −45 à +45 (négatif à gauche, positif à droite, 0 au centre), zoom 1× à 3× sur la même règle,
+// rotation de 90°, pincement / molette, grille des tiers pendant le geste, « Réinitialiser ».
+// Géométrie : (cx, cy) = point de l'image (px, origine au centre) sous le centre du cadre ; échelle
+// mini = cadre × (|cos|+|sin|) / min(L, H) pour que le cadre tourné reste toujours rempli.
+// Même transformation pour l'affichage (CSS) et pour l'export (canvas) : ce qu'on voit = ce qu'on envoie.
 var _cropState = null;
+var _CROP_DIALS = {
+  angle: { min: -45, max: 45, px: 7, minor: 1, major: 5, label: 15, def: 0, step: 1, snap: 0.6 },
+  zoom:  { min: 1, max: 3, px: 140, minor: 0.05, major: 0.25, label: 0.5, def: 1, step: 0.1, snap: 0.03 }
+};
 function _openCropModal(file, outSize, quality, onDone, onCancel){
   var reader = new FileReader();
   reader.onload = function(e){
@@ -23472,100 +23480,272 @@ function _openCropModal(file, outSize, quality, onDone, onCancel){
   };
   reader.readAsDataURL(file);
 }
+function _cropBuildOverlay(){
+  var ov = document.createElement('div');
+  ov.id = 'crop-overlay';
+  // Au-dessus de la bannière « Mise à jour disponible » (99999), qui masquait Annuler / Valider.
+  ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#000;display:none;flex-direction:column;';
+  ov.innerHTML = '<style>'
+    + '#crop-overlay .crp-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top,0px));flex-shrink:0;}'
+    + '#crop-overlay .crp-hbtn{background:none;border:none;font-size:14px;font-weight:700;padding:8px;cursor:pointer;font-family:inherit;}'
+    + '#crop-overlay .crp-title{color:#fff;font-size:14px;font-weight:800;}'
+    + '#crop-overlay .crp-reset{background:rgba(255,214,0,.12);border:1px solid rgba(255,214,0,.4);color:#FFD600;font-size:11px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;border-radius:999px;padding:6px 12px;cursor:pointer;font-family:inherit;display:none;}'
+    + '#crop-overlay.modified .crp-reset{display:inline-block;}#crop-overlay.modified .crp-title{display:none;}'
+    + '#crop-stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab;}'
+    + '#crop-stage:active{cursor:grabbing;}'
+    + '#crop-img{position:absolute;top:0;left:0;max-width:none;max-height:none;transform-origin:0 0;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;will-change:transform;}'
+    + '#crop-overlay.anim #crop-img{transition:transform .25s ease;}'
+    + '#crop-frame{position:absolute;pointer-events:none;box-shadow:0 0 0 200vmax rgba(0,0,0,.62);outline:1px solid rgba(255,255,255,.8);}'
+    + '#crop-frame .crp-c{position:absolute;width:20px;height:20px;border:0 solid #fff;}'
+    + '#crop-frame .c1{top:-3px;left:-3px;border-top-width:3px;border-left-width:3px;}#crop-frame .c2{top:-3px;right:-3px;border-top-width:3px;border-right-width:3px;}'
+    + '#crop-frame .c3{bottom:-3px;left:-3px;border-bottom-width:3px;border-left-width:3px;}#crop-frame .c4{bottom:-3px;right:-3px;border-bottom-width:3px;border-right-width:3px;}'
+    + '#crop-frame .crp-grid{position:absolute;inset:0;opacity:0;transition:opacity .3s;background-image:repeating-linear-gradient(to right,transparent 0 calc(33.333% - 1px),rgba(255,255,255,.6) calc(33.333% - 1px) 33.333%),repeating-linear-gradient(to bottom,transparent 0 calc(33.333% - 1px),rgba(255,255,255,.6) calc(33.333% - 1px) 33.333%);}'
+    + '#crop-frame.fine .crp-grid{background-image:repeating-linear-gradient(to right,transparent 0 calc(33.333% - 1px),rgba(255,255,255,.6) calc(33.333% - 1px) 33.333%),repeating-linear-gradient(to bottom,transparent 0 calc(33.333% - 1px),rgba(255,255,255,.6) calc(33.333% - 1px) 33.333%),repeating-linear-gradient(to right,transparent 0 calc(11.111% - 1px),rgba(255,255,255,.22) calc(11.111% - 1px) 11.111%),repeating-linear-gradient(to bottom,transparent 0 calc(11.111% - 1px),rgba(255,255,255,.22) calc(11.111% - 1px) 11.111%);}'
+    + '#crop-frame.active .crp-grid{opacity:1;}'
+    + '#crop-overlay .crp-bottom{flex-shrink:0;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:10px;}'
+    + '#crop-overlay .crp-modes{display:flex;align-items:flex-start;justify-content:center;gap:22px;width:100%;max-width:360px;position:relative;}'
+    + '#crop-overlay .crp-rot{position:absolute;left:0;top:4px;width:40px;height:40px;border-radius:50%;background:#1a1a1a;border:1px solid #333;color:#ddd;font-size:15px;cursor:pointer;}'
+    + '#crop-overlay .crp-mode{background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;font-family:inherit;padding:0;}'
+    + '#crop-overlay .crp-ring{--p:0deg;width:48px;height:48px;border-radius:50%;padding:2px;box-sizing:border-box;background:conic-gradient(#FFD600 var(--p),#3a3a3a 0);display:flex;}'
+    + '#crop-overlay .crp-in{flex:1;border-radius:50%;background:#0d0d0d;display:flex;align-items:center;justify-content:center;color:#ddd;font-size:13px;font-weight:900;font-variant-numeric:tabular-nums;}'
+    + '#crop-overlay .crp-mode.on .crp-in{background:#1c1a0d;color:#FFD600;}'
+    + '#crop-overlay .crp-ml{font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#888;}'
+    + '#crop-overlay .crp-mode.on .crp-ml{color:#FFD600;}'
+    + '#crop-overlay .crp-bubble{font-size:13px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;min-height:17px;}'
+    + '#crop-dial{position:relative;width:100%;max-width:360px;height:46px;overflow:hidden;touch-action:none;cursor:ew-resize;outline:none;border-radius:8px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);}'
+    + '#crop-dial:focus-visible{box-shadow:inset 0 0 0 2px rgba(255,214,0,.6);}'
+    + '#crop-dial-track{position:absolute;top:0;bottom:0;left:0;will-change:transform;}'
+    + '#crop-dial .cd-t{position:absolute;bottom:6px;width:1px;height:7px;background:#555;transform:translateX(-50%);}'
+    + '#crop-dial .cd-t.maj{height:11px;background:#888;}#crop-dial .cd-t.lab{height:15px;width:2px;background:#ccc;}#crop-dial .cd-t.z{background:#FFD600;}'
+    + '#crop-dial .cd-n{position:absolute;top:2px;font-size:10px;font-weight:800;color:#999;transform:translateX(-50%);white-space:nowrap;font-variant-numeric:tabular-nums;}'
+    + '#crop-dial .cd-n.z{color:#FFD600;}'
+    + '#crop-dial .cd-needle{position:absolute;left:50%;bottom:2px;width:2px;height:26px;margin-left:-1px;background:#FFD600;border-radius:2px;box-shadow:0 0 8px rgba(255,214,0,.6);}'
+    + '@media (prefers-reduced-motion: reduce){#crop-overlay.anim #crop-img,#crop-frame .crp-grid{transition:none;}}'
+    + '</style>'
+    + '<div class="crp-head">'
+      + '<button id="crop-cancel-btn" class="crp-hbtn" style="color:#aaa;">Annuler</button>'
+      + '<div><span class="crp-title">Recadrer la photo</span><button type="button" class="crp-reset" id="crop-reset-btn">Réinitialiser</button></div>'
+      + '<button id="crop-confirm-btn" class="crp-hbtn" style="color:#FFD700;font-weight:900;">Valider</button>'
+    + '</div>'
+    + '<div id="crop-stage"><img id="crop-img" draggable="false" alt=""><div id="crop-frame"><div class="crp-grid"></div><span class="crp-c c1"></span><span class="crp-c c2"></span><span class="crp-c c3"></span><span class="crp-c c4"></span></div></div>'
+    + '<div class="crp-bottom">'
+      + '<div class="crp-modes">'
+        + '<button type="button" class="crp-rot" id="crop-rot-btn" aria-label="Pivoter de 90°" title="Pivoter de 90°"><i class="fa-solid fa-rotate-left"></i></button>'
+        + '<button type="button" class="crp-mode on" data-m="angle"><span class="crp-ring"><span class="crp-in" data-i18n-skip></span></span><span class="crp-ml">Redresser</span></button>'
+        + '<button type="button" class="crp-mode" data-m="zoom"><span class="crp-ring"><span class="crp-in" data-i18n-skip></span></span><span class="crp-ml">Zoom</span></button>'
+      + '</div>'
+      + '<div class="crp-bubble" id="crop-bubble" data-i18n-skip></div>'
+      + '<div id="crop-dial" role="slider" tabindex="0" aria-label="Redresser"><div id="crop-dial-track" data-i18n-skip></div><div class="cd-needle"></div></div>'
+    + '</div>';
+  document.body.appendChild(ov);
+  document.getElementById('crop-cancel-btn').onclick = _cropCancel;
+  document.getElementById('crop-confirm-btn').onclick = _cropConfirm;
+  document.getElementById('crop-reset-btn').onclick = function(){ _cropReset(); };
+  document.getElementById('crop-rot-btn').onclick = _cropRotate90;
+  [].forEach.call(ov.querySelectorAll('.crp-mode'), function(b){ b.onclick = function(){ _cropSetMode(b.getAttribute('data-m')); }; });
+  _cropAttachStageHandlers(document.getElementById('crop-stage'));
+  _cropAttachDialHandlers(document.getElementById('crop-dial'));
+  window.addEventListener('resize', function(){ if(_cropState) _cropLayout(); });
+  return ov;
+}
 function _cropStartSession(img, outSize, quality, onDone, onCancel){
-  var ov = document.getElementById('crop-overlay');
-  if(!ov){
-    ov = document.createElement('div');
-    ov.id = 'crop-overlay';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:99700;background:#000;display:none;flex-direction:column;';
-    ov.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top,0px));flex-shrink:0;">'
-        + '<button id="crop-cancel-btn" style="background:none;border:none;color:#aaa;font-size:14px;font-weight:700;padding:8px;cursor:pointer;">Annuler</button>'
-        + '<div style="color:#fff;font-size:14px;font-weight:800;">Recadrer la photo</div>'
-        + '<button id="crop-confirm-btn" style="background:none;border:none;color:#FFD700;font-size:14px;font-weight:900;padding:8px;cursor:pointer;">Valider</button>'
-      + '</div>'
-      + '<div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0;">'
-        + '<div id="crop-viewport" style="position:relative;overflow:hidden;border-radius:14px;border:2px solid #FFD700;touch-action:none;background:#111;">'
-          + '<img id="crop-img" style="position:absolute;top:0;left:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;" draggable="false">'
-        + '</div>'
-      + '</div>'
-      + '<div style="padding:18px 24px calc(22px + env(safe-area-inset-bottom,0px));flex-shrink:0;display:flex;align-items:center;gap:10px;">'
-        + '<i class="fa-solid fa-magnifying-glass-minus" style="color:#555;font-size:13px;"></i>'
-        + '<input id="crop-zoom-slider" type="range" min="100" max="300" value="100" style="flex:1;">'
-        + '<i class="fa-solid fa-magnifying-glass-plus" style="color:#555;font-size:13px;"></i>'
-      + '</div>';
-    document.body.appendChild(ov);
-    document.getElementById('crop-cancel-btn').onclick = _cropCancel;
-    document.getElementById('crop-confirm-btn').onclick = _cropConfirm;
-    document.getElementById('crop-zoom-slider').oninput = function(){ _cropApplyZoom(parseFloat(this.value)); };
-    _cropAttachDragHandlers(document.getElementById('crop-viewport'));
-  }
-
-  var vw = Math.min(window.innerWidth, window.innerHeight) * 0.86;
-  vw = Math.min(vw, 460);
-  var viewport = document.getElementById('crop-viewport');
-  viewport.style.width = vw + 'px';
-  viewport.style.height = vw + 'px';
-
+  var ov = document.getElementById('crop-overlay') || _cropBuildOverlay();
   var imgEl = document.getElementById('crop-img');
   imgEl.src = img.src;
-
-  var minScale = vw / Math.min(img.naturalWidth, img.naturalHeight);
+  imgEl.style.width = img.naturalWidth + 'px';
+  imgEl.style.height = img.naturalHeight + 'px';
   _cropState = {
-    img: img, imgEl: imgEl, frameSize: vw,
-    naturalW: img.naturalWidth, naturalH: img.naturalHeight,
-    minScale: minScale, scale: minScale,
-    offsetX: (vw - img.naturalWidth*minScale)/2, offsetY: (vw - img.naturalHeight*minScale)/2,
+    img: img, imgEl: imgEl, naturalW: img.naturalWidth, naturalH: img.naturalHeight,
+    angle: 0, zoom: 1, quarter: 0, cx: 0, cy: 0, mode: 'angle',
+    frameSize: 300, px: 0, py: 0, scale: 1, rad: 0,
     outSize: outSize, quality: quality, onDone: onDone, onCancel: onCancel,
-    dragging: false, lastX: 0, lastY: 0
+    ptrs: {}, pinch: null, activeTimer: null
   };
-  _cropClampOffset();
-  _cropApplyTransform();
-  document.getElementById('crop-zoom-slider').value = 100;
-
   ov.style.display = 'flex';
   document.body.style.overflow = 'hidden';
+  _cropSetMode('angle');
+  _cropLayout();
 }
-function _cropClampOffset(){
+// Taille du cadre selon l'écran (recalculée à la rotation du téléphone) ; l'état est en px d'image.
+function _cropLayout(){
   var s = _cropState; if(!s) return;
-  var minX = s.frameSize - s.naturalW*s.scale, minY = s.frameSize - s.naturalH*s.scale;
-  s.offsetX = Math.min(0, Math.max(minX, s.offsetX));
-  s.offsetY = Math.min(0, Math.max(minY, s.offsetY));
+  var st = document.getElementById('crop-stage');
+  var w = st.clientWidth || window.innerWidth, h = st.clientHeight || (window.innerHeight * 0.6);
+  var F = Math.min(460, Math.min(w, h) - 36, w * 0.9);
+  s.frameSize = Math.max(120, F);
+  s.px = w / 2; s.py = h / 2;
+  var fr = document.getElementById('crop-frame');
+  fr.style.width = s.frameSize + 'px'; fr.style.height = s.frameSize + 'px';
+  fr.style.left = (s.px - s.frameSize / 2) + 'px'; fr.style.top = (s.py - s.frameSize / 2) + 'px';
+  _cropRender();
 }
-function _cropApplyTransform(){
+function _cropRender(){
   var s = _cropState; if(!s) return;
-  s.imgEl.style.width = (s.naturalW*s.scale) + 'px';
-  s.imgEl.style.height = (s.naturalH*s.scale) + 'px';
-  s.imgEl.style.transform = 'translate('+s.offsetX+'px,'+s.offsetY+'px)';
+  var a = (s.quarter * 90 + s.angle) * Math.PI / 180;
+  var c = Math.cos(a), sn = Math.sin(a), k = Math.abs(c) + Math.abs(sn);
+  var F = s.frameSize, W = s.naturalW, H = s.naturalH;
+  var sc = (F * k / Math.min(W, H)) * s.zoom;
+  var hx = Math.max(0, W / 2 - F * k / (2 * sc)), hy = Math.max(0, H / 2 - F * k / (2 * sc));
+  s.cx = Math.max(-hx, Math.min(hx, s.cx));
+  s.cy = Math.max(-hy, Math.min(hy, s.cy));
+  s.scale = sc; s.rad = a;
+  s.imgEl.style.transform = 'translate(' + s.px + 'px,' + s.py + 'px) rotate(' + a + 'rad) scale(' + sc + ') translate(' + (-W / 2 - s.cx) + 'px,' + (-H / 2 - s.cy) + 'px)';
+  _cropRenderControls();
 }
-function _cropApplyZoom(sliderVal){
+function _cropFmt(mode, v, unit){
+  if(mode === 'zoom') return String(Math.round(v * 10) / 10).replace('.', ',') + '×';
+  var r = Math.round(v);
+  return (r > 0 ? '+' + r : (r < 0 ? '−' + (-r) : '0')) + (unit ? '°' : '');
+}
+function _cropRenderControls(){
   var s = _cropState; if(!s) return;
-  // Ancre le zoom sur le centre du cadre pour que l'image ne "saute" pas visuellement au toucher du curseur.
-  var c = s.frameSize/2;
-  var imgX = (c - s.offsetX) / s.scale, imgY = (c - s.offsetY) / s.scale;
-  s.scale = s.minScale * (sliderVal/100);
-  s.offsetX = c - imgX*s.scale;
-  s.offsetY = c - imgY*s.scale;
-  _cropClampOffset();
-  _cropApplyTransform();
+  var ov = document.getElementById('crop-overlay');
+  var modified = Math.round(s.angle) !== 0 || Math.abs(s.zoom - 1) > 0.001 || (((s.quarter % 4) + 4) % 4) !== 0 || Math.abs(s.cx) > 0.5 || Math.abs(s.cy) > 0.5;
+  ov.classList.toggle('modified', modified);
+  [].forEach.call(ov.querySelectorAll('.crp-mode'), function(b){
+    var m = b.getAttribute('data-m'), v = m === 'zoom' ? s.zoom : s.angle, d = _CROP_DIALS[m];
+    b.classList.toggle('on', m === s.mode);
+    var ring = b.querySelector('.crp-ring'), inn = b.querySelector('.crp-in');
+    var frac = m === 'zoom' ? (v - 1) / 2 : Math.abs(v) / 45;
+    ring.style.setProperty('--p', Math.round(frac * 360) + 'deg');
+    var atDef = Math.abs(v - d.def) < (m === 'zoom' ? 0.05 : 0.5);
+    inn.innerHTML = atDef ? '<i class="fa-solid ' + (m === 'zoom' ? 'fa-magnifying-glass-plus' : 'fa-ruler-horizontal') + '"></i>' : _cropFmt(m, v, false);
+  });
+  var d = _CROP_DIALS[s.mode], val = s.mode === 'zoom' ? s.zoom : s.angle;
+  document.getElementById('crop-bubble').textContent = _cropFmt(s.mode, val, true);
+  var dial = document.getElementById('crop-dial'), track = document.getElementById('crop-dial-track');
+  track.style.transform = 'translateX(' + (dial.clientWidth / 2 - (val - d.min) * d.px) + 'px)';
+  dial.setAttribute('aria-valuemin', d.min); dial.setAttribute('aria-valuemax', d.max);
+  dial.setAttribute('aria-valuenow', Math.round(val * 100) / 100);
+  dial.setAttribute('aria-valuetext', _cropFmt(s.mode, val, true));
 }
-function _cropAttachDragHandlers(viewport){
-  viewport.addEventListener('pointerdown', function(e){
+function _cropIsMult(v, m){ var q = v / m; return Math.abs(q - Math.round(q)) < 1e-6; }
+function _cropSetMode(mode){
+  var s = _cropState; if(!s || !_CROP_DIALS[mode]) return;
+  s.mode = mode;
+  var d = _CROP_DIALS[mode], track = document.getElementById('crop-dial-track');
+  var n = Math.round((d.max - d.min) / d.minor), h = '';
+  for(var i = 0; i <= n; i++){
+    var v = d.min + i * d.minor, x = (v - d.min) * d.px, z = Math.abs(v - d.def) < 1e-6;
+    var lab = _cropIsMult(v, d.label), maj = _cropIsMult(v, d.major);
+    h += '<i class="cd-t' + (lab ? ' lab' : (maj ? ' maj' : '')) + (z ? ' z' : '') + '" style="left:' + x + 'px"></i>';
+    if(lab) h += '<span class="cd-n' + (z ? ' z' : '') + '" style="left:' + x + 'px">' + _cropFmt(mode, v, false) + '</span>';
+  }
+  track.style.width = ((d.max - d.min) * d.px) + 'px';
+  track.innerHTML = h;
+  var dial = document.getElementById('crop-dial');
+  dial.setAttribute('aria-label', _tr(mode === 'zoom' ? 'Zoom' : 'Redresser'));
+  _cropRenderControls();
+}
+function _cropSetValue(v){
+  var s = _cropState; if(!s) return;
+  var d = _CROP_DIALS[s.mode];
+  v = Math.max(d.min, Math.min(d.max, v));
+  if(Math.abs(v - d.def) < d.snap) v = d.def; // aimanté sur 0 / 1× comme sur iPhone
+  var old = s.mode === 'zoom' ? s.zoom : s.angle;
+  if(s.mode === 'zoom') s.zoom = v; else s.angle = v;
+  // Petit retour haptique en passant une graduation chiffrée (Android ; ignoré ailleurs).
+  if(Math.floor(old / d.label) !== Math.floor(v / d.label) || (v === d.def && old !== d.def)){
+    try{ if(navigator.vibrate) navigator.vibrate(6); }catch(e){}
+  }
+  _cropRender();
+}
+function _cropActive(on, fine){
+  var s = _cropState; if(!s) return;
+  var fr = document.getElementById('crop-frame');
+  if(s.activeTimer){ clearTimeout(s.activeTimer); s.activeTimer = null; }
+  if(on){ fr.classList.add('active'); fr.classList.toggle('fine', !!fine); }
+  else s.activeTimer = setTimeout(function(){ fr.classList.remove('active'); fr.classList.remove('fine'); }, 450);
+}
+function _cropAnimate(){
+  var ov = document.getElementById('crop-overlay'); if(!ov) return;
+  ov.classList.add('anim');
+  setTimeout(function(){ ov.classList.remove('anim'); }, 280);
+}
+function _cropRotate90(){
+  var s = _cropState; if(!s) return;
+  s.quarter -= 1; // sens inverse des aiguilles d'une montre, comme Photos
+  _cropAnimate(); _cropRender();
+}
+function _cropReset(onlyMode){
+  var s = _cropState; if(!s) return;
+  if(onlyMode){ if(s.mode === 'zoom') s.zoom = 1; else s.angle = 0; }
+  else { s.angle = 0; s.zoom = 1; s.quarter = 0; s.cx = 0; s.cy = 0; }
+  _cropAnimate(); _cropRender();
+}
+function _cropAttachStageHandlers(stage){
+  function pts(){ var s = _cropState; return s ? Object.keys(s.ptrs).map(function(k){ return s.ptrs[k]; }) : []; }
+  function pinchInit(){
+    var s = _cropState, p = pts();
+    s.pinch = p.length >= 2 ? { d0: Math.max(10, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)), z0: s.zoom } : null;
+  }
+  stage.addEventListener('pointerdown', function(e){
     var s = _cropState; if(!s) return;
-    s.dragging = true; s.lastX = e.clientX; s.lastY = e.clientY;
-    try{ viewport.setPointerCapture(e.pointerId); }catch(err){}
+    s.ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+    try{ stage.setPointerCapture(e.pointerId); }catch(err){}
+    pinchInit(); _cropActive(true, false);
+    e.preventDefault();
   });
-  viewport.addEventListener('pointermove', function(e){
-    var s = _cropState; if(!s || !s.dragging) return;
-    var dx = e.clientX - s.lastX, dy = e.clientY - s.lastY;
-    s.lastX = e.clientX; s.lastY = e.clientY;
-    s.offsetX += dx; s.offsetY += dy;
-    _cropClampOffset();
-    _cropApplyTransform();
+  stage.addEventListener('pointermove', function(e){
+    var s = _cropState; if(!s || !s.ptrs[e.pointerId]) return;
+    var pt = s.ptrs[e.pointerId], dx = e.clientX - pt.x, dy = e.clientY - pt.y;
+    pt.x = e.clientX; pt.y = e.clientY;
+    if(s.pinch){
+      var p = pts(), dist = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+      s.zoom = Math.max(1, Math.min(3, s.pinch.z0 * dist / s.pinch.d0));
+    } else {
+      var c = Math.cos(s.rad), sn = Math.sin(s.rad);
+      s.cx -= (dx * c + dy * sn) / s.scale;
+      s.cy -= (-dx * sn + dy * c) / s.scale;
+    }
+    _cropRender();
   });
-  function endDrag(){ var s=_cropState; if(s) s.dragging=false; }
-  viewport.addEventListener('pointerup', endDrag);
-  viewport.addEventListener('pointercancel', endDrag);
-  viewport.addEventListener('pointerleave', endDrag);
+  function end(e){
+    var s = _cropState; if(!s) return;
+    delete s.ptrs[e.pointerId];
+    pinchInit();
+    if(!pts().length) _cropActive(false);
+  }
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', end);
+  stage.addEventListener('wheel', function(e){
+    var s = _cropState; if(!s) return;
+    e.preventDefault();
+    s.zoom = Math.max(1, Math.min(3, s.zoom * Math.exp(-e.deltaY * 0.0015)));
+    _cropActive(true, false); _cropRender(); _cropActive(false);
+  }, { passive: false });
+}
+function _cropAttachDialHandlers(dial){
+  var drag = null, lastTap = 0;
+  dial.addEventListener('pointerdown', function(e){
+    var s = _cropState; if(!s) return;
+    drag = { x: e.clientX, v: s.mode === 'zoom' ? s.zoom : s.angle, moved: false, id: e.pointerId };
+    try{ dial.setPointerCapture(e.pointerId); }catch(err){}
+    _cropActive(true, s.mode === 'angle');
+    e.preventDefault();
+  });
+  dial.addEventListener('pointermove', function(e){
+    var s = _cropState; if(!s || !drag || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.x;
+    if(Math.abs(dx) > 3) drag.moved = true;
+    // Faire glisser la règle vers la gauche amène les valeurs positives sous l'aiguille.
+    _cropSetValue(drag.v - dx / _CROP_DIALS[s.mode].px);
+  });
+  function end(e){
+    if(!drag || e.pointerId !== drag.id) return;
+    var tap = !drag.moved; drag = null;
+    _cropActive(false);
+    if(tap){ var now = Date.now(); if(now - lastTap < 320){ _cropReset(true); lastTap = 0; } else lastTap = now; } // double toucher = remise à zéro
+  }
+  dial.addEventListener('pointerup', end);
+  dial.addEventListener('pointercancel', end);
+  dial.addEventListener('keydown', function(e){
+    var s = _cropState; if(!s) return;
+    var d = _CROP_DIALS[s.mode], v = s.mode === 'zoom' ? s.zoom : s.angle;
+    if(e.key === 'ArrowLeft' || e.key === 'ArrowDown'){ _cropSetValue(v - d.step); e.preventDefault(); }
+    else if(e.key === 'ArrowRight' || e.key === 'ArrowUp'){ _cropSetValue(v + d.step); e.preventDefault(); }
+    else if(e.key === 'Home'){ _cropReset(true); e.preventDefault(); }
+  });
 }
 function _cropCancel(){
   var s = _cropState;
@@ -23576,12 +23756,29 @@ function _cropCancel(){
 function _cropConfirm(){
   var s = _cropState; if(!s) return;
   try{
+    _cropRender();
+    var O = s.outSize, W = s.naturalW, H = s.naturalH;
+    var k = s.scale * O / s.frameSize; // px de sortie par px d'image
+    var src = s.img, r = 1;
+    // Forte réduction : passage intermédiaire pour éviter le crénelage.
+    if(k < 0.5){
+      r = Math.min(1, k * 2);
+      var tmp = document.createElement('canvas');
+      tmp.width = Math.max(1, Math.round(W * r)); tmp.height = Math.max(1, Math.round(H * r));
+      var tctx = tmp.getContext('2d'); tctx.imageSmoothingQuality = 'high';
+      tctx.drawImage(s.img, 0, 0, tmp.width, tmp.height);
+      src = tmp; r = tmp.width / W;
+    }
     var canvas = document.createElement('canvas');
-    canvas.width = s.outSize; canvas.height = s.outSize;
+    canvas.width = O; canvas.height = O;
     var ctx = canvas.getContext('2d');
-    var sx = -s.offsetX / s.scale, sy = -s.offsetY / s.scale;
-    var sSize = s.frameSize / s.scale;
-    ctx.drawImage(s.img, sx, sy, sSize, sSize, 0, 0, s.outSize, s.outSize);
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, O, O);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.translate(O / 2, O / 2);
+    ctx.rotate(s.rad);
+    ctx.scale(k / r, k / r);
+    ctx.translate(-(W / 2 + s.cx) * r, -(H / 2 + s.cy) * r);
+    ctx.drawImage(src, 0, 0);
     var out = canvas.toDataURL('image/jpeg', s.quality);
     _cropCloseOverlay();
     var onDone = s.onDone;
@@ -25972,6 +26169,9 @@ function _updateGreeting(){
 .cwo-price{font-family:'Unbounded',sans-serif;font-weight:900;font-style:italic;font-size:34px;line-height:1;margin-top:22px;text-shadow:0 2px 10px rgba(0,0,0,.55);font-variant-numeric:tabular-nums;}
 .cwo-old{font-size:12px;color:#ddd;text-decoration:line-through;margin-top:4px;}
 .cwo-unit{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;margin-top:8px;text-shadow:0 1px 6px rgba(0,0,0,.6);}
+.cwo-cap{display:flex;gap:8px;align-items:center;font-size:12px;font-weight:800;margin-top:7px;text-shadow:0 1px 6px rgba(0,0,0,.7);font-variant-numeric:tabular-nums;}
+.cwo-cap i{width:14px;text-align:center;color:#FFD600;font-size:11px;}
+.cwo-cap + .cwo-cap{margin-top:4px;}
 .cwo-sep{height:1px;background:rgba(255,255,255,.75);margin:18px 0 16px;}
 .cwo-feat{display:flex;gap:7px;align-items:flex-start;font-size:12.5px;font-weight:800;text-transform:uppercase;line-height:1.35;margin-bottom:9px;text-shadow:0 1px 6px rgba(0,0,0,.7);}
 .cwo-check{flex-shrink:0;}
@@ -26048,6 +26248,24 @@ function _cwUnitLabel(s){
   if(s.cw_unit==='half_day') return priv ? 'format 4h' : 'format 4h / poste';
   return priv ? 'par heure' : '/ poste / heure';
 }
+// Capacité (demande FA GENESIS 2026-12-14) : visible par le client sur chaque offre.
+// Salle privatisée avec dispositions : « Réunion : 20 pers. » / « Conférence / théâtre : 60 pers. ».
+var _CW_LAYOUTS = [['meeting','Réunion','fa-people-group'], ['theatre','Conférence / théâtre','fa-chalkboard-user']];
+function _cwLayoutLabel(k){ for(var i=0;i<_CW_LAYOUTS.length;i++){ if(_CW_LAYOUTS[i][0]===k) return _CW_LAYOUTS[i][1]; } return ''; }
+function _cwLayoutsOf(s){
+  var L = s && s.cw_mode==='private' && s.cw_layouts, out=[];
+  if(!L) return out;
+  _CW_LAYOUTS.forEach(function(d){ var n=parseInt(L[d[0]],10); if(n>=1) out.push({key:d[0], label:d[1], icon:d[2], max:n}); });
+  return out;
+}
+function _cwCapacityHtml(s){
+  if(!_cwIsSlot(s)) return '';
+  var lay=_cwLayoutsOf(s);
+  if(lay.length) return lay.map(function(l){ return '<div class="cwo-cap"><i class="fa-solid '+l.icon+'"></i><span><span>'+l.label+'</span><span data-i18n-skip>&nbsp;: '+l.max+'</span> <span>pers.</span></span></div>'; }).join('');
+  var n=parseInt(s.cw_seats,10)||1;
+  if(s.cw_mode==='private') return '<div class="cwo-cap"><i class="fa-solid fa-users"></i><span><span>Jusqu’à</span> <span data-i18n-skip>'+n+'</span> <span>'+(n>1?'personnes':'personne')+'</span></span></div>';
+  return '<div class="cwo-cap"><i class="fa-solid fa-chair"></i><span><span data-i18n-skip>'+n+'</span> <span>'+(n>1?'postes':'poste')+'</span></span></div>';
+}
 function _cwPriceSuffixHtml(s){
   if(!_cwIsSlot(s)) return '';
   return ' <span class="cw-unit">'+_cwUnitLabel(s)+'</span>';
@@ -26070,7 +26288,7 @@ function _cwOfferCardHtml(s, p){
     : '<button class="cwo-btn" onclick="event.stopPropagation();openServiceDetail(\''+p.id+'\',\''+s.id+'\')">Voir</button>';
   return '<div class="cwo-card'+(s.image?'':' no-img')+'" style="'+bg+'" onclick="openServiceDetail(\''+p.id+'\',\''+s.id+'\')">'
     + '<div class="cwo-title" data-i18n-skip>'+_escHtml(s.label)+'</div>'
-    + price + unit
+    + price + unit + _cwCapacityHtml(s)
     + '<div class="cwo-sep"></div>'
     + feats
     + action
@@ -26099,6 +26317,7 @@ function openCoworkingBooking(partnerId, serviceId){
       if(!res.ok||!res.d.success){ _cwb.err=(res.d&&res.d.error)||'Réservation indisponible pour le moment.'; _cwbRender(); return; }
       _cwb.info=res.d.service; _cwb.days=res.d.days||[];
       _cwb.hours=_cwb.info.cw_min_hours||1;
+      var _lay=_cwLayoutsOf(_cwb.info); _cwb.layout=_lay.length?_lay[0].key:null;
       var first=_cwb.days.find(function(x){ return x.open; });
       // Ouverture : premier jour qui a encore des places (le soir, aujourd'hui est souvent terminé).
       _cwb.autoPick = 7;
@@ -26179,7 +26398,15 @@ function _cwbAutoStart(){
     if(!(_cwb.end!==null && ends.some(function(x){ return x.t===_cwb.end && x.ok; }))) _cwb.end = _cwb.start!==null ? _cwbDefaultEnd() : null;
   }
 }
-function _cwbSetPersons(n){ if(!_cwb) return; var max=_cwb.info.cw_seats||1; _cwb.persons=Math.max(1,Math.min(max,n)); _cwbAutoStart(); _cwbRender(); }
+// Plafond de personnes : capacité de la disposition choisie, sinon capacité de l'offre.
+function _cwbMaxPersons(){
+  var info=_cwb&&_cwb.info; if(!info) return 1;
+  var lay=_cwLayoutsOf(info);
+  for(var i=0;i<lay.length;i++){ if(lay[i].key===_cwb.layout) return lay[i].max; }
+  return info.cw_seats||1;
+}
+function _cwbSetPersons(n){ if(!_cwb) return; var max=_cwbMaxPersons(); _cwb.persons=Math.max(1,Math.min(max,n)); _cwbAutoStart(); _cwbRender(); }
+function _cwbSetLayout(k){ if(!_cwb) return; _cwb.layout=k; _cwb.persons=Math.min(_cwb.persons,_cwbMaxPersons()); _cwbRender(); }
 function _cwbSetHours(h){ if(!_cwb) return; _cwb.hours=h; _cwbAutoStart(); _cwbRender(); }
 function _cwbSetStart(t){ if(!_cwb) return; _cwb.start=t; _cwb.end=null; _cwbAutoStart(); _cwbRender(); }
 function _cwbSetEnd(t){ if(!_cwb) return; _cwb.end=t; _cwbRender(); }
@@ -26201,7 +26428,14 @@ function _cwbRender(){
   }
   if(_cwb.step==='recap'){ sh.innerHTML=h+_cwbRecapHtml(); return; }
   h+='<div style="font-size:13px;color:#ddd;font-weight:800;"><span data-i18n-skip>'+_cwEur(info.unit_price)+'</span>'+_cwPriceSuffixHtml(info)
-    +'</div><div class="cw-sub">'+(info.cw_mode==='private'?'<span>Espace privatisé</span> · <span>jusqu’à</span> <span data-i18n-skip>'+info.cw_seats+'</span> <span>personnes</span>':'<span data-i18n-skip>'+info.cw_seats+'</span> <span>places</span>')+'</div>';
+    +'</div><div class="cw-sub">'+(info.cw_mode==='private'?(_cwLayoutsOf(info).length?'<span>Espace privatisé</span>':'<span>Espace privatisé</span> · <span>jusqu’à</span> <span data-i18n-skip>'+info.cw_seats+'</span> <span>personnes</span>'):'<span data-i18n-skip>'+info.cw_seats+'</span> <span>places</span>')+'</div>';
+  // Disposition de la salle (réunion / conférence-théâtre) : fixe le nombre maximum de personnes.
+  var lays=_cwLayoutsOf(info);
+  if(lays.length){
+    h+='<div class="cw-lbl">Disposition de la salle</div><div class="cw-chips">';
+    lays.forEach(function(l){ h+='<button class="cw-chip'+(l.key===_cwb.layout?' on':'')+'" onclick="_cwbSetLayout(\''+l.key+'\')"><i class="fa-solid '+l.icon+'" style="margin-right:5px;"></i><span>'+l.label+'</span> <span data-i18n-skip>· '+l.max+'</span> <span>pers.</span></button>'; });
+    h+='</div>';
+  }
   // Dates
   h+='<div class="cw-lbl">Date</div><div class="cw-days" id="cwb-days">';
   if(!_cwb.days.some(function(x){ return x.open; })) h+='<div class="cw-empty">Aucun jour d’ouverture dans les 60 prochains jours.</div>';
@@ -26213,7 +26447,7 @@ function _cwbRender(){
   });
   h+='</div>';
   // Personnes
-  var max=info.cw_seats||1;
+  var max=_cwbMaxPersons();
   if(max>1){
     h+='<div class="cw-lbl">Nombre de personnes</div><div class="cw-step"><button onclick="_cwbSetPersons('+(_cwb.persons-1)+')" aria-label="Moins">−</button><span data-i18n-skip>'+_cwb.persons+'</span><button onclick="_cwbSetPersons('+(_cwb.persons+1)+')" aria-label="Plus">+</button></div>';
   }
@@ -26255,6 +26489,7 @@ function _cwbRender(){
     h+='<div class="cw-sum"><div><strong data-i18n-skip>'+_escHtml(_cwDateLong(_cwb.date))+'</strong></div>'
       +'<div data-i18n-skip>'+_cwHm(_cwb.start)+' – '+_cwHm(end)+'</div>'
       +'<div><span data-i18n-skip>'+_cwb.persons+'</span> <span>'+(_cwb.persons>1?'personnes':'personne')+'</span></div>'
+      +(_cwb.layout?'<div><span>'+_cwLayoutLabel(_cwb.layout)+'</span></div>':'')
       +(info.cw_unit==='half_day' && _cwbDur()>240 ? '<div data-i18n-skip>'+Math.round(_cwbDur()/240)+' × <span>format 4h</span></div>' : '')
       +'<div class="cw-total"><span>Total</span><b data-i18n-skip>'+_cwEur(_cwbTotal())+'</b></div></div>';
   }
@@ -26270,7 +26505,7 @@ function _cwbContinue(){
   _cwb.busy=true; _cwb.err=''; _cwbRender();
   fetch(_cwApi()+'/api/coworking/'+encodeURIComponent(_cwb.partner.id)+'/bookings',{
     method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+USER._token},
-    body:JSON.stringify({service_id:_cwb.service.id, date:_cwb.date, start:_cwHm(_cwb.start), end:(_cwbUsesEnd()&&_cwb.end!==null)?_cwHm(_cwb.end):undefined, hours:_cwb.hours, persons:_cwb.persons})
+    body:JSON.stringify({service_id:_cwb.service.id, date:_cwb.date, start:_cwHm(_cwb.start), end:(_cwbUsesEnd()&&_cwb.end!==null)?_cwHm(_cwb.end):undefined, hours:_cwb.hours, persons:_cwb.persons, layout:_cwb.layout||undefined})
   }).then(function(r){ return r.json().then(function(d){ return {ok:r.ok,d:d}; }); })
   .then(function(res){
     if(!_cwb) return;
@@ -26287,6 +26522,7 @@ function _cwbRecapHtml(){
   var h='<div class="cw-sum" style="margin-top:4px;"><div><strong data-i18n-skip>'+_escHtml(_cwDateLong(_cwb.date))+'</strong></div>'
     +'<div data-i18n-skip>'+_cwHm(_cwb.start)+' – '+_cwHm(end)+'</div>'
     +'<div><span data-i18n-skip>'+_cwb.persons+'</span> <span>'+(_cwb.persons>1?'personnes':'personne')+'</span></div>'
+    +(_cwb.layout?'<div><span>'+_cwLayoutLabel(_cwb.layout)+'</span></div>':'')
     +'<div class="cw-total"><span>Total</span><b data-i18n-skip>'+_cwEur(b.total_amount)+'</b></div></div>';
   if(b.payment_mode==='deposit_balance' && b.balance_amount>0){
     h+='<div class="cw-note"><i class="fa-solid fa-coins"></i><div><span>Acompte à payer aujourd’hui :</span> <strong data-i18n-skip>'+_cwEur(b.deposit_amount)+'</strong><span>. Reste :</span> <strong data-i18n-skip>'+_cwEur(b.balance_amount)+'</strong><span>, à régler depuis votre Wallet GENESIS.</span></div></div>';
@@ -26345,7 +26581,7 @@ function _cwBookingCard(b){
     +'<span class="resa-status '+stt[1]+'">'+stt[0]+'</span></div>'
     +'<div class="resa-date"><i class="fa-solid fa-user"></i> <span data-i18n-skip>'+_escHtml(b.partner_name)+'</span></div>'
     +'<div class="resa-date"><i class="fa-solid fa-calendar-days"></i> <span data-i18n-skip>'+_escHtml(_cwDateLong(b.date))+' · '+b.start+' – '+b.end+'</span></div>'
-    +'<div class="resa-date"><i class="fa-solid fa-users"></i> <span data-i18n-skip>'+b.persons+'</span> <span>'+(b.persons>1?'personnes':'personne')+'</span></div>'
+    +'<div class="resa-date"><i class="fa-solid fa-users"></i> <span data-i18n-skip>'+b.persons+'</span> <span>'+(b.persons>1?'personnes':'personne')+'</span>'+(b.layout&&_cwLayoutLabel(b.layout)?' · <span>'+_cwLayoutLabel(b.layout)+'</span>':'')+'</div>'
     +'<div class="resa-price" data-i18n-skip>'+_cwEur(b.total)+'</div>';
   if(b.status==='cancelled'){
     h+='<div class="cw-line"><i class="fa-solid fa-rotate-left"></i><span>'+(b.cancelled_by==='partner'?'Annulée par l’espace.':'Annulée.')+' '+(b.refund_success===false?'Remboursement en cours de traitement par notre équipe.':'Vous avez été remboursé intégralement.')+'</span></div>';
@@ -26483,7 +26719,7 @@ function _cwpRender(){
     var chip={confirmed:['Confirmée','#4ade80'],checked_in:['Client arrivé','#60a5fa'],ended:['Terminée','#888'],problem:['Problème signalé','#f59e0b'],cancelled:['Annulée','#f87171']}[b.status]||['','#888'];
     h+='<div class="cwp-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">'
       +'<div><div style="font-size:14px;font-weight:900;color:#fff;" data-i18n-skip>'+b.start+' – '+b.end+'</div>'
-      +'<div style="font-size:11px;color:#bbb;margin-top:2px;"><span data-i18n-skip>'+_escHtml(b.service_label)+' · '+_escHtml(b.client_first_name)+' · '+b.persons+'</span> <span>pers.</span></div></div>'
+      +'<div style="font-size:11px;color:#bbb;margin-top:2px;"><span data-i18n-skip>'+_escHtml(b.service_label)+' · '+_escHtml(b.client_first_name)+' · '+b.persons+'</span> <span>pers.</span>'+(b.layout&&_cwLayoutLabel(b.layout)?' · <span>'+_cwLayoutLabel(b.layout)+'</span>':'')+'</div></div>'
       +'<span class="cwp-chip" style="background:'+chip[1]+'1f;color:'+chip[1]+';border:1px solid '+chip[1]+'55;">'+chip[0]+'</span></div>';
     if(b.can_checkin){
       h+='<div style="display:flex;gap:6px;margin-top:10px;"><input class="cwp-in" id="cwp-code-'+b.order_id+'" inputmode="numeric" maxlength="4" placeholder="Code d’arrivée" style="flex:1;letter-spacing:3px;font-weight:900;"><button class="cwp-btn" onclick="_cwpCheckin(\''+b.order_id+'\')">Valider l’arrivée</button></div>';
@@ -26638,6 +26874,8 @@ function _cwSvcEditorHtml(service, isQuote){
   // « Par poste / journée », « Par journée » (espace entier), « Format 4h ». Valeur = unité:mode,
   // dans un champ caché lu par _cwSvcCollect. Une nouvelle prestation démarre en « Par poste / journée ».
   var u=service.cw_unit||'', seats=service.cw_seats||1, mode=service.cw_mode||'per_person', minH=service.cw_min_hours||1;
+  var lay=(mode==='private' && service.cw_layouts) || {};
+  var hasLay=!!(lay.meeting||lay.theatre);
   var cur = u ? (u+':'+mode) : '';
   var fmts = [['day:per_person','Par poste / journée','open space'], ['day:private','Par journée','espace entier'], ['half_day:private','Format 4h','salle, événement']];
   var legacy = cur && !fmts.some(function(o){ return o[0]===cur; });
@@ -26655,8 +26893,14 @@ function _cwSvcEditorHtml(service, isQuote){
     +'<button type="button" class="cwf-none'+(cur?'':' on')+'" data-v="" onclick="_cwSvcPickFormat(this)">'+(cur?'':'✓ ')+'Pas de réservation par créneau</button>'
     +'<div class="ptnr-svc-cw-more" style="display:'+(u?'block':'none')+';">'
       +'<div class="cwf-preview-line">'+(u ? '<span>Les clients verront :</span> <strong data-i18n-skip>'+(Number(service.price)>0 ? ((Number(service.price)%1?Number(service.price).toFixed(2).replace('.',','):Number(service.price))+' €') : '… €')+'</strong> <strong>'+_cwUnitLabel(service)+'</strong>' : '')+'</div>'
-      +'<div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;"><span class="ptnr-svc-cw-seats-lbl" style="font-size:10px;color:#aaa;">'+(mode==='private'?'Personnes max':'Postes disponibles')+'</span><input type="number" class="ptnr-svc-cw-seats cwp-in" min="1" max="500" value="'+seats+'" style="width:64px;">'
+      +'<div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;"><span class="ptnr-svc-cw-seats-lbl" style="font-size:10px;color:#aaa;">'+(mode==='private'?'Personnes max':'Postes disponibles')+'</span><input type="number" class="ptnr-svc-cw-seats cwp-in" min="1" max="500" value="'+seats+'" style="width:64px;"'+(hasLay?' readonly':'')+'>'
       +'<span class="ptnr-svc-cw-minh-wrap" style="display:'+(u==='hour'?'inline-flex':'none')+';gap:6px;align-items:center;"><span style="font-size:10px;color:#aaa;">Minimum</span><select class="ptnr-svc-cw-minh cwp-in">'+[1,2,3,4].map(function(n){ return '<option value="'+n+'"'+(n===minH?' selected':'')+'>'+n+' h</option>'; }).join('')+'</select></span></div>'
+      +'<div class="ptnr-svc-cw-layouts" style="display:'+(u && mode==='private'?'block':'none')+';margin-top:10px;">'
+        +'<div style="font-size:10px;color:#aaa;font-weight:800;margin-bottom:6px;">Capacité selon la disposition (facultatif)</div>'
+        +'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">'
+          +'<span style="font-size:10px;color:#aaa;"><i class="fa-solid fa-people-group"></i> <span>Réunion</span></span><input type="number" class="ptnr-svc-cw-lay cwp-in" data-k="meeting" min="1" max="500" value="'+(lay.meeting||'')+'" placeholder="—" style="width:64px;">'
+          +'<span style="font-size:10px;color:#aaa;margin-left:4px;"><i class="fa-solid fa-chalkboard-user"></i> <span>Conférence / théâtre</span></span><input type="number" class="ptnr-svc-cw-lay cwp-in" data-k="theatre" min="1" max="500" value="'+(lay.theatre||'')+'" placeholder="—" style="width:64px;">'
+        +'</div></div>'
       +'<div class="cwp-hint">Créez cette offre dans chaque onglet (Étudiant, Particulier, Entreprise) avec son prix.</div>'
       +'<button type="button" class="cwf-apercu" onclick="_cwSvcPreview(this)"><i class="fa-regular fa-eye"></i> <span>Voir l’aperçu client</span></button>'
     +'</div></div>';
@@ -26675,6 +26919,8 @@ function _cwSvcUnitChanged(sel){
   var more=card.querySelector('.ptnr-svc-cw-more'); if(more) more.style.display=unit?'block':'none';
   var mh=card.querySelector('.ptnr-svc-cw-minh-wrap'); if(mh) mh.style.display=unit==='hour'?'inline-flex':'none';
   var lbl=card.querySelector('.ptnr-svc-cw-seats-lbl'); if(lbl) lbl.textContent = mode==='private' ? 'Personnes max' : 'Postes disponibles';
+  var lw=card.querySelector('.ptnr-svc-cw-layouts'); if(lw) lw.style.display=(unit && mode==='private')?'block':'none';
+  _cwSvcSyncSeats(card);
   // Format 4h (Événement / soirée) : 1 fois, acompte + reste ou plusieurs fois, comme les autres prestations.
   var pm=card.querySelector('.ptnr-svc-paymode-wrap'); if(pm) pm.style.display=(unit && unit!=='half_day')?'none':'block';
   _cwSvcRefreshLine(card);
@@ -26687,6 +26933,21 @@ function _cwSvcRefreshLine(card){
   var pr=parseFloat((card.querySelector('.ptnr-svc-price')||{}).value);
   line.innerHTML='<span>Les clients verront :</span> <strong data-i18n-skip>'+(pr>0?((pr%1?pr.toFixed(2).replace('.',','):pr)+' €'):'… €')+'</strong> <strong>'+lab+'</strong>';
 }
+// Dispositions saisies (salle privatisée seulement) ; null si aucune.
+function _cwSvcLayouts(card){
+  var f=((card.querySelector('.ptnr-svc-cw-format')||{}).value||'').split(':');
+  if(f[1]!=='private') return null;
+  var out={}, any=false;
+  [].forEach.call(card.querySelectorAll('.ptnr-svc-cw-lay'),function(i){ var n=parseInt(i.value,10); if(n>=1){ out[i.getAttribute('data-k')]=Math.min(500,n); any=true; } });
+  return any?out:null;
+}
+// Avec des dispositions, « Personnes max » = la plus grande (calculée, non modifiable).
+function _cwSvcSyncSeats(card){
+  var seats=card&&card.querySelector('.ptnr-svc-cw-seats'); if(!seats) return;
+  var L=_cwSvcLayouts(card);
+  if(L){ seats.value=Math.max(L.meeting||0, L.theatre||0); seats.readOnly=true; }
+  else seats.readOnly=false;
+}
 function _cwSvcCardData(card){
   var f=((card.querySelector('.ptnr-svc-cw-format')||{}).value||'').split(':');
   var img=card.getAttribute('data-service-image')||'';
@@ -26694,6 +26955,7 @@ function _cwSvcCardData(card){
     id:'apercu', label:((card.querySelector('.ptnr-svc-label')||{}).value||'').trim()||'Nom de l’offre',
     price:parseFloat((card.querySelector('.ptnr-svc-price')||{}).value)||0, pricing_type:'fixed',
     cw_unit:f[0]||null, cw_mode:f[1]||'per_person',
+    cw_seats:parseInt((card.querySelector('.ptnr-svc-cw-seats')||{}).value,10)||1, cw_layouts:_cwSvcLayouts(card),
     features:[].map.call(card.querySelectorAll('.ptnr-svc-feature-input'),function(i){ return i.value.trim(); }).filter(Boolean),
     image: img ? decodeURIComponent(img) : ''
   };
@@ -26716,6 +26978,7 @@ function _cwSvcPreview(btn){
 document.addEventListener('input', function(e){
   var t=e.target; if(!t || !t.classList || !t.closest) return;
   if(t.classList.contains('ptnr-svc-price')){ var c=t.closest('.ptnr-svc-card'); if(c && c.querySelector('.ptnr-svc-cw')) _cwSvcRefreshLine(c); }
+  if(t.classList.contains('ptnr-svc-cw-lay')) _cwSvcSyncSeats(t.closest('.ptnr-svc-card'));
 }, true);
 function _cwSvcCollect(card){
   var f=card.querySelector('.ptnr-svc-cw-format'); if(!f||!f.value) return {cw_unit:null};
@@ -26724,7 +26987,8 @@ function _cwSvcCollect(card){
     cw_unit:parts[0],
     cw_mode:parts[1]||'per_person',
     cw_seats:parseInt((card.querySelector('.ptnr-svc-cw-seats')||{}).value,10)||1,
-    cw_min_hours:parseInt((card.querySelector('.ptnr-svc-cw-minh')||{}).value,10)||1
+    cw_min_hours:parseInt((card.querySelector('.ptnr-svc-cw-minh')||{}).value,10)||1,
+    cw_layouts:_cwSvcLayouts(card)
   };
 }
 </script>

@@ -17134,7 +17134,7 @@ function cwPartnerBookingView(o, now) {
     var status = cancelled ? 'cancelled' : (cwHasOpenDispute(o.id) ? 'problem' : (c.checked_in_at ? 'checked_in' : (now >= end ? 'ended' : 'confirmed')));
     return {
         order_id: o.id, service_id: c.service_id, service_label: c.service_label, date: c.date, start: c.start, end: c.end,
-        persons: c.persons, client_first_name: (o.client_info && o.client_info.first_name) || 'Client',
+        persons: c.persons, layout: c.layout || null, client_first_name: (o.client_info && o.client_info.first_name) || 'Client',
         total: o.total_amount, status: status, checked_in_at: c.checked_in_at || null, cancelled_by: c.cancelled_by || null,
         can_checkin: !cancelled && !c.checked_in_at && now >= start - 3600000 && now <= end,
         can_cancel: !cancelled && !c.checked_in_at && now < start
@@ -17157,7 +17157,7 @@ app.get('/api/coworking/partner/settings', authenticatePartner, function(req, re
             success: true, enabled: COWORKING_BOOKING_ENABLED, tz: tz, today: CW.localNow(now, tz).date,
             settings: { hours: s.hours, closures: s.closures, blocks: s.blocks, address: s.address, access: s.access },
             services: (p.services || []).filter(function(sv) { return sv.active !== false && CW.isSlotService(sv); })
-                .map(function(sv) { return { id: sv.id, label: sv.label, cw_unit: sv.cw_unit, cw_seats: sv.cw_seats, cw_mode: sv.cw_mode }; }),
+                .map(function(sv) { return { id: sv.id, label: sv.label, cw_unit: sv.cw_unit, cw_seats: sv.cw_seats, cw_mode: sv.cw_mode, cw_layouts: sv.cw_layouts || null }; }),
             bookings: bookings
         });
     } catch (e) { console.error('[COWORKING] settings GET:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
@@ -17324,7 +17324,8 @@ app.get('/api/coworking/:partnerId/calendar', function(req, res) {
         }
         var unitPrice = partnerServicePricing(ctx.partner, ctx.service).price;
         res.json({ success: true, today: today, days: days, service: { id: ctx.service.id, label: ctx.service.label, cw_unit: ctx.service.cw_unit,
-            cw_seats: ctx.service.cw_seats, cw_mode: ctx.service.cw_mode, cw_min_hours: ctx.service.cw_min_hours, unit_price: unitPrice } });
+            cw_seats: ctx.service.cw_seats, cw_mode: ctx.service.cw_mode, cw_min_hours: ctx.service.cw_min_hours,
+            cw_layouts: ctx.service.cw_mode === 'private' ? (ctx.service.cw_layouts || null) : null, unit_price: unitPrice } });
     } catch (e) { console.error('[COWORKING] calendar:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
 });
 
@@ -17356,8 +17357,17 @@ app.post('/api/coworking/:partnerId/bookings', function(req, res) {
         var startAt = CW.zonedToUtc(b.date, CW.fromMin(iv.start), tz);
         var endAt = CW.zonedToUtc(b.date, CW.fromMin(iv.end), tz);
         if (startAt < now + CW.MIN_LEAD_MIN * 60000) return res.status(400).json({ error: 'Ce créneau commence trop tôt ou est déjà passé.' });
+        // Salle à dispositions (Réunion / Conférence-théâtre) : le client en choisit une.
+        var layouts = service.cw_mode === 'private' ? CW.cleanLayouts(service.cw_layouts) : null;
+        var layout = null;
+        if (layouts) {
+            var _lk = Object.keys(layouts);
+            layout = layouts[b.layout] ? String(b.layout) : (_lk.length === 1 ? _lk[0] : null);
+            if (!layout) return res.status(400).json({ error: 'Choisissez la disposition de la salle.', code: 'layout_required' });
+        }
+        var maxPersons = CW.layoutMax(service, layout);
         var persons = parseInt(b.persons, 10);
-        if (!(persons >= 1) || persons > (service.cw_seats || 1)) return res.status(400).json({ error: 'Nombre de personnes invalide (maximum ' + (service.cw_seats || 1) + ').' });
+        if (!(persons >= 1) || persons > maxPersons) return res.status(400).json({ error: 'Nombre de personnes invalide (maximum ' + maxPersons + ').' });
         var seatsUsed = CW.seatsNeeded(service, persons);
         var slot = { date: b.date, start: CW.fromMin(iv.start), end: CW.fromMin(iv.end), seats_used: seatsUsed };
         var email = String(user.email || '').toLowerCase();
@@ -17368,7 +17378,7 @@ app.post('/api/coworking/:partnerId/bookings', function(req, res) {
             if (!o.coworking || o.deposit_paid || o.deposit_authorized || o.status !== 'pending_deposit') return;
             if (!o.client_info || String(o.client_info.email || '').toLowerCase() !== email) return;
             var c = o.coworking;
-            if (!reuse && c.partner_id === partner.id && c.service_id === service.id && c.date === slot.date && c.start === slot.start && c.end === slot.end && c.persons === persons) { reuse = o; return; }
+            if (!reuse && c.partner_id === partner.id && c.service_id === service.id && c.date === slot.date && c.start === slot.start && c.end === slot.end && c.persons === persons && (c.layout || null) === layout) { reuse = o; return; }
             o.status = 'cancelled'; o.cancelled_reason = 'coworking_hold_replaced'; o.updated_at = new Date().toISOString(); changed = true;
         });
         if (changed) saveOrders(orders);
@@ -17428,7 +17438,7 @@ app.post('/api/coworking/:partnerId/bookings', function(req, res) {
             created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
             coworking: {
                 partner_id: partner.id, service_id: service.id, service_label: service.label,
-                unit: service.cw_unit, units: iv.units, persons: persons, seats_used: seatsUsed, mode: service.cw_mode,
+                unit: service.cw_unit, units: iv.units, persons: persons, seats_used: seatsUsed, mode: service.cw_mode, layout: layout,
                 unit_price: pricing.price, date: slot.date, start: slot.start, end: slot.end, tz: tz,
                 start_at: new Date(startAt).toISOString(), end_at: new Date(endAt).toISOString(),
                 free_cancel_until: freeCancelUntil > now ? new Date(freeCancelUntil).toISOString() : null,
@@ -17462,7 +17472,7 @@ app.get('/api/coworking/bookings/mine', function(req, res) {
             var status = cancelled ? 'cancelled' : (dispute ? 'problem' : (now >= end ? 'ended' : (now >= start ? 'ongoing' : 'confirmed')));
             return {
                 order_id: o.id, dispatch_id: disp ? disp.id : null, partner_id: c.partner_id, partner_name: cwPartnerName(partner),
-                service_label: c.service_label, date: c.date, start: c.start, end: c.end, persons: c.persons, total: o.total_amount,
+                service_label: c.service_label, date: c.date, start: c.start, end: c.end, persons: c.persons, layout: c.layout || null, total: o.total_amount,
                 status: status, cancelled_by: c.cancelled_by || null, refund_success: cancelled ? o.refund_success !== false : null,
                 checkin_code: cancelled ? null : c.checkin_code, checked_in: !!c.checked_in_at,
                 address: cancelled ? null : (s.address || null), access: cancelled ? null : (s.access || null),
@@ -20258,7 +20268,7 @@ function buildClientSpaceGuide() {
     g.push('FAVORIS ET AVIS : coeur sur une carte ou une fiche -> Profil > Mes favoris (filtre "Deja travaille avec vous"). Apres une prestation terminee, le client recoit une demande d\'avis (note de 1 a 5 et commentaire) ; chaque avis rapporte +30 QG et le prestataire le voit dans son espace.');
     g.push('JEREMIE IA : poser une question ou decrire un besoin ; Jeremie propose de vrais prestataires de GENESIS (cartes a faire defiler a partir du niveau Createur). Dans la conversation : la corbeille sous une reponse efface cet echange, la corbeille en haut efface toute la conversation ; le bouton haut-parleur lit les reponses a voix haute ; le bouton d\'agrandissement passe en plein ecran.');
     if (COWORKING_BOOKING_ENABLED) {
-        g.push('RESERVER UN ESPACE COWORKING : onglet Prestataires > Espaces Coworking, ouvrir la fiche de l\'espace : ses offres en grandes cartes photo ("Par poste / journee", "Par journee", "Format 4h"), bouton "Reserver". Choisir le jour, l\'heure d\'arrivee et de depart (dans les horaires d\'ouverture), le nombre de personnes, puis payer (Evenement / soiree en Format 4h : 1 fois, Acompte + reste ou Plusieurs fois selon l\'espace). Dans Mes reservations : code d\'arrivee a 4 chiffres, adresse et instructions d\'acces (visibles seulement apres le paiement), reste a payer avec "Regler depuis mon Wallet". Annulation gratuite et remboursement complet jusqu\'a 24 h avant le creneau ("Annuler la reservation"), plus apres. A l\'arrivee, donner le code a l\'accueil : une fois le code valide par l\'espace, la reservation est reglee. Sans code valide, le client peut "Signaler un probleme" pendant le creneau et jusqu\'a 24 h apres. L\'avis n\'est possible que si le code d\'arrivee a ete valide. Si l\'espace annule, le client est rembourse integralement.');
+        g.push('RESERVER UN ESPACE COWORKING : onglet Prestataires > Espaces Coworking, ouvrir la fiche de l\'espace : ses offres en grandes cartes photo ("Par poste / journee", "Par journee", "Format 4h"), bouton "Reserver" ; chaque carte indique la capacite ("N postes", "Jusqu\'a N personnes", ou pour une salle "Reunion : 20 pers." et "Conference / theatre : 60 pers."). Pour une salle a dispositions, choisir d\'abord la "Disposition de la salle" (elle fixe le nombre maximum de personnes). Choisir le jour, l\'heure d\'arrivee et de depart (dans les horaires d\'ouverture), le nombre de personnes, puis payer (Evenement / soiree en Format 4h : 1 fois, Acompte + reste ou Plusieurs fois selon l\'espace). Dans Mes reservations : code d\'arrivee a 4 chiffres, adresse et instructions d\'acces (visibles seulement apres le paiement), reste a payer avec "Regler depuis mon Wallet". Annulation gratuite et remboursement complet jusqu\'a 24 h avant le creneau ("Annuler la reservation"), plus apres. A l\'arrivee, donner le code a l\'accueil : une fois le code valide par l\'espace, la reservation est reglee. Sans code valide, le client peut "Signaler un probleme" pendant le creneau et jusqu\'a 24 h apres. L\'avis n\'est possible que si le code d\'arrivee a ete valide. Si l\'espace annule, le client est rembourse integralement.');
     }
     g.push('PARRAINAGE CLIENT : le code est en bas du Profil ("Copier" ou partager). Le filleul s\'inscrit avec ce code et recoit 90 QG au lieu de 40. Le parrain gagne ses QG via les missions de parrainage quand ses filleuls terminent leur premiere prestation. Aucune reduction, jamais.');
     return g.join('\n');
@@ -20288,7 +20298,7 @@ function buildPartnerSpaceGuide() {
     g.push('MON PORTFOLIO : jusqu\'a 5 medias (photos ou videos MP4/MOV de 95 Mo maximum, environ 1 minute en 1080p, Wi-Fi conseille), verifies automatiquement avant publication ; aucun lien externe (YouTube, Instagram...). Toucher "Enregistrer le portfolio".');
     g.push('FACTURES ET CONTRATS : voir DOCUMENTS ci-dessus ; tout est dans Profil > Mes livrables.');
     if (COWORKING_BOOKING_ENABLED) {
-        g.push('ESPACES COWORKING (prestataires de categorie Espace Coworking uniquement) : dans Mes tarifs & prestations, chaque espace peut etre en "Reservation par creneau" avec un format : "Par poste / journee" (prix par personne, open space), "Par journee" (espace entier : bureau, salle) ou "Format 4h" (espace entier : salle, evenement), plus le nombre de postes ou de personnes max. On cree la meme offre dans chaque onglet (Etudiant, Particulier, Entreprise) avec son propre prix. Cote client, les offres s\'affichent en grandes cartes photo a faire defiler (titre, prix, format, avantages, bouton RESERVER) : soigner la photo et les "details" (ex. cafe offert, Wi-Fi inclus). A la reservation, le client choisit son heure d\'arrivee ET son heure de depart : en "Par poste / journee" et "Par journee", librement dans les horaires d\'ouverture, au prix d\'une journee (la place n\'est occupee que sur ces heures, le reste redevient reservable) ; en "Format 4h", depart 4 h, 8 h... apres l\'arrivee, prix multiplie par le nombre de tranches de 4 h (ex. 2 x format 4h). Seul le "Format 4h" (evenement / soiree) peut se payer comme les autres prestations : 1 fois, Acompte + reste (acompte a la reservation, reste depuis le Wallet du client) ou Plusieurs fois (mensualites) ; les autres formats se paient en 1 fois. Profil > Mes disponibilites : horaires par jour, fermetures et horaires speciaux, adresse et instructions d\'acces (visibles par le client seulement apres paiement, sans telephone ni lien), "Bloquer un creneau", planning des reservations. A l\'arrivee, le client donne son code d\'arrivee a 4 chiffres : le saisir puis "Valider l\'arrivee" (preuve de presence ; sans code valide, le client ne peut pas laisser d\'avis). Le client peut annuler gratuitement jusqu\'a 24 h avant ; ensuite non. Des que l\'espace valide le code d\'arrivee du client, le paiement est encaisse et verse sur son Wallet (moins 5 %), et le client ne peut plus signaler de probleme. Sans code valide, la reservation se termine a la fin du creneau et le paiement est verse 24 h apres, sauf probleme signale. Si l\'espace annule, le client est rembourse integralement.');
+        g.push('ESPACES COWORKING (prestataires de categorie Espace Coworking uniquement) : dans Mes tarifs & prestations, chaque espace peut etre en "Reservation par creneau" avec un format : "Par poste / journee" (prix par personne, open space), "Par journee" (espace entier : bureau, salle) ou "Format 4h" (espace entier : salle, evenement), plus le nombre de postes ou de personnes max. Pour une salle ("Par journee" ou "Format 4h"), "Capacite selon la disposition (facultatif)" : "Reunion" et "Conference / theatre" (ex. 20 et 60 personnes) ; "Personnes max" devient alors la plus grande des deux. Le client voit la capacite sur la carte de l\'offre ("Reunion : 20 pers.", "Conference / theatre : 60 pers.", sinon "Jusqu\'a N personnes" ou "N postes") et choisit la disposition a la reservation (nombre de personnes limite a cette disposition) ; elle apparait dans le planning des reservations. On cree la meme offre dans chaque onglet (Etudiant, Particulier, Entreprise) avec son propre prix. Cote client, les offres s\'affichent en grandes cartes photo a faire defiler (titre, prix, format, avantages, bouton RESERVER) : soigner la photo et les "details" (ex. cafe offert, Wi-Fi inclus). A la reservation, le client choisit son heure d\'arrivee ET son heure de depart : en "Par poste / journee" et "Par journee", librement dans les horaires d\'ouverture, au prix d\'une journee (la place n\'est occupee que sur ces heures, le reste redevient reservable) ; en "Format 4h", depart 4 h, 8 h... apres l\'arrivee, prix multiplie par le nombre de tranches de 4 h (ex. 2 x format 4h). Seul le "Format 4h" (evenement / soiree) peut se payer comme les autres prestations : 1 fois, Acompte + reste (acompte a la reservation, reste depuis le Wallet du client) ou Plusieurs fois (mensualites) ; les autres formats se paient en 1 fois. Profil > Mes disponibilites : horaires par jour, fermetures et horaires speciaux, adresse et instructions d\'acces (visibles par le client seulement apres paiement, sans telephone ni lien), "Bloquer un creneau", planning des reservations. A l\'arrivee, le client donne son code d\'arrivee a 4 chiffres : le saisir puis "Valider l\'arrivee" (preuve de presence ; sans code valide, le client ne peut pas laisser d\'avis). Le client peut annuler gratuitement jusqu\'a 24 h avant ; ensuite non. Des que l\'espace valide le code d\'arrivee du client, le paiement est encaisse et verse sur son Wallet (moins 5 %), et le client ne peut plus signaler de probleme. Sans code valide, la reservation se termine a la fin du creneau et le paiement est verse 24 h apres, sauf probleme signale. Si l\'espace annule, le client est rembourse integralement.');
     }
     return g.join('\n');
 }
@@ -20350,7 +20360,7 @@ function buildJeremieSystemPrompt(person, personType, language) {
         'categories de clients : Etudiant (visible uniquement par les etudiants verifies), Particulier (tarif par defaut), ' +
         'Entreprise (clients professionnels), Promo (offre limitee mise en avant dans Offres Promo de l\'annuaire). Il doit ' +
         'toujours toucher "Enregistrer mes prestations" apres un ajout ou une modification, sinon rien n\'est sauvegarde. ' +
-        'Il peut recadrer lui-meme ses photos (profil, portfolio, prestations) au moment de l\'envoi. Sur une prestation ' +
+        'Il peut recadrer lui-meme ses photos (profil, portfolio, prestations) au moment de l\'envoi : deplacer avec le doigt, "Redresser" (regle de -45 a +45, negatif a gauche, positif a droite ; double toucher sur la regle = 0), "Zoom" (1x a 3x, ou pincer), bouton de rotation de 90 degres, "Reinitialiser", puis "Valider". Sur une prestation ' +
         'a prix fixe Etudiant, Particulier ou Entreprise, il peut aussi activer une remise (de 5 a 90 %, avec une date de ' +
         'fin facultative) sans creer d\'offre Promo : le client voit le prix barre, paie le prix remise, et la prestation ' +
         'apparait dans les Offres promotionnelles. C\'est le prestataire qui finance sa remise. Evenements GENESIS ' +
@@ -21702,7 +21712,7 @@ app.get('/api/partners/:id/reviews', (req, res) => {
                 var sPr = isValidPrice ? partnerServicePricing(partner, s, _fichePromos) : null;
                 var sPromo = sPr && sPr.promotion;
                 if (sPromo) sDisc = Math.max(1, Math.round((1 - sPr.price / sPrice) * 100));
-                return { id: s.id, category: serviceCategoryOf(s, partner), label: publicText(s.label) || 'Prestation', description: publicText(s.description || ''), price: isValidPrice ? (sPromo ? sPr.price : (sDisc ? serviceCurrentPrice(s) : sPrice)) : null, price_before_discount: sDisc ? sPrice : null, discount_pct: sDisc || null, discount_ends_at: sPromo ? sPromo.end_date : (sDisc ? (s.discount_ends_at || null) : null), discount_label: sPromo ? promoDiscountLabel(sPromo) : null, promotion_title: sPromo ? sPromo.title : null, promotion_perks: sPr && sPr.perks.length ? sPr.perks.map(function(p) { return { title: p.title, perk_label: p.perk_label }; }) : [], pricing_type: pricingType, features: Array.isArray(s.features) ? s.features.map(publicText).filter(Boolean) : [], audience: s.audience || 'particulier', image: imageIsPublic(s.image_moderation) ? (s.image || '') : '', payment_mode: s.payment_mode || null, deposit_pct: s.deposit_pct || null, installment_count: s.installment_count || null, max_installments: (s.payment_mode === 'installments' && s.installment_count) ? s.installment_count : 1, cw_unit: (COWORKING_BOOKING_ENABLED && cwIsPartner(partner) && CW.isSlotService(s)) ? s.cw_unit : null, cw_seats: s.cw_seats || null, cw_mode: s.cw_mode || null, cw_min_hours: s.cw_min_hours || null };
+                return { id: s.id, category: serviceCategoryOf(s, partner), label: publicText(s.label) || 'Prestation', description: publicText(s.description || ''), price: isValidPrice ? (sPromo ? sPr.price : (sDisc ? serviceCurrentPrice(s) : sPrice)) : null, price_before_discount: sDisc ? sPrice : null, discount_pct: sDisc || null, discount_ends_at: sPromo ? sPromo.end_date : (sDisc ? (s.discount_ends_at || null) : null), discount_label: sPromo ? promoDiscountLabel(sPromo) : null, promotion_title: sPromo ? sPromo.title : null, promotion_perks: sPr && sPr.perks.length ? sPr.perks.map(function(p) { return { title: p.title, perk_label: p.perk_label }; }) : [], pricing_type: pricingType, features: Array.isArray(s.features) ? s.features.map(publicText).filter(Boolean) : [], audience: s.audience || 'particulier', image: imageIsPublic(s.image_moderation) ? (s.image || '') : '', payment_mode: s.payment_mode || null, deposit_pct: s.deposit_pct || null, installment_count: s.installment_count || null, max_installments: (s.payment_mode === 'installments' && s.installment_count) ? s.installment_count : 1, cw_unit: (COWORKING_BOOKING_ENABLED && cwIsPartner(partner) && CW.isSlotService(s)) ? s.cw_unit : null, cw_seats: s.cw_seats || null, cw_mode: s.cw_mode || null, cw_min_hours: s.cw_min_hours || null, cw_layouts: s.cw_mode === 'private' ? (s.cw_layouts || null) : null };
             });
         // Liens externes et images non validées retirés D'ABORD, puis 5 médias max : un
         // prestataire dont les 5 premiers éléments sont d'anciens liens doit quand même voir ses

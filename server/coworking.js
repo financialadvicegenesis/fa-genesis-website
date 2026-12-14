@@ -147,10 +147,30 @@ function sanitizeSettings(input, prev, todayDate) {
     return { settings: out };
 }
 
+// Dispositions d'une salle privatisée (2026-12-14, demande FA GENESIS) : capacité différente selon
+// l'installation, ex. 20 personnes en réunion, 60 en conférence / théâtre. Facultatif ; le client
+// choisit la disposition à la réservation et le nombre de personnes est limité par elle.
+var LAYOUTS = ['meeting', 'theatre'];
+var LAYOUT_LABELS = { meeting: 'Réunion', theatre: 'Conférence / théâtre' };
+function cleanLayouts(raw) {
+    var out = {}, any = false;
+    LAYOUTS.forEach(function(k) {
+        var n = parseInt(raw && raw[k], 10);
+        if (n >= 1) { out[k] = Math.min(500, n); any = true; }
+    });
+    return any ? out : null;
+}
+// Capacité maximale d'une prestation pour une disposition (sans disposition : places / personnes max).
+function layoutMax(service, layout) {
+    var l = service && service.cw_layouts;
+    if (l && layout && l[layout]) return l[layout];
+    return (service && service.cw_seats) || 1;
+}
+
 // Champs coworking d'une prestation (prix à l'heure / demi-journée / journée, places, mode).
 function sanitizeServiceCw(s) {
     var unit = s && s.cw_unit;
-    if (!UNITS[unit]) return { cw_unit: null, cw_seats: null, cw_mode: null, cw_min_hours: null };
+    if (!UNITS[unit]) return { cw_unit: null, cw_seats: null, cw_mode: null, cw_min_hours: null, cw_layouts: null };
     var seats = parseInt(s.cw_seats, 10);
     if (!(seats >= 1)) seats = 1;
     if (seats > 500) seats = 500;
@@ -158,7 +178,10 @@ function sanitizeServiceCw(s) {
     var minH = parseInt(s.cw_min_hours, 10);
     if (!(minH >= 1)) minH = 1;
     if (minH > 12) minH = 12;
-    return { cw_unit: unit, cw_seats: seats, cw_mode: mode, cw_min_hours: unit === 'hour' ? minH : null };
+    // Dispositions : salle privatisée seulement ; la capacité affichée devient la plus grande.
+    var layouts = mode === 'private' ? cleanLayouts(s.cw_layouts) : null;
+    if (layouts) seats = Math.max.apply(null, Object.keys(layouts).map(function(k) { return layouts[k]; }));
+    return { cw_unit: unit, cw_seats: seats, cw_mode: mode, cw_min_hours: unit === 'hour' ? minH : null, cw_layouts: layouts };
 }
 function isSlotService(service) { return !!(service && UNITS[service.cw_unit] && service.pricing_type !== 'quote'); }
 
@@ -261,6 +284,7 @@ module.exports = {
     tzFor: tzFor, toMin: toMin, fromMin: fromMin, validDate: validDate, dowOf: dowOf, addDays: addDays,
     tzOffsetMs: tzOffsetMs, zonedToUtc: zonedToUtc, localNow: localNow,
     emptySettings: emptySettings, sanitizeSettings: sanitizeSettings, sanitizeServiceCw: sanitizeServiceCw,
+    LAYOUTS: LAYOUTS, LAYOUT_LABELS: LAYOUT_LABELS, cleanLayouts: cleanLayouts, layoutMax: layoutMax,
     isSlotService: isSlotService, dayWindow: dayWindow, bookingInterval: bookingInterval,
     maxUsed: maxUsed, seatsNeeded: seatsNeeded, dayBlocks: dayBlocks, priceFor: priceFor,
     bookingIsActive: bookingIsActive, round2: round2
