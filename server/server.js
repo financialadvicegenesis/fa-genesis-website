@@ -20360,7 +20360,7 @@ function buildJeremieSystemPrompt(person, personType, language) {
         'categories de clients : Etudiant (visible uniquement par les etudiants verifies), Particulier (tarif par defaut), ' +
         'Entreprise (clients professionnels), Promo (offre limitee mise en avant dans Offres Promo de l\'annuaire). Il doit ' +
         'toujours toucher "Enregistrer mes prestations" apres un ajout ou une modification, sinon rien n\'est sauvegarde. ' +
-        'Il peut recadrer lui-meme ses photos (profil, portfolio, prestations) au moment de l\'envoi : deplacer avec le doigt, "Redresser" (regle de -45 a +45, negatif a gauche, positif a droite ; double toucher sur la regle = 0), "Zoom" (1x a 3x, ou pincer), bouton de rotation de 90 degres, "Reinitialiser", puis "Valider". Sur une prestation ' +
+        'Il peut recadrer lui-meme ses photos (profil, portfolio, prestations) au moment de l\'envoi : deplacer avec le doigt, "Redresser" (regle de -45 a +45, negatif a gauche, positif a droite ; double toucher sur la regle = 0), "Zoom" (meme regle de -50 a +50 : negatif = dezoomer jusqu\'a 0,5x, le vide est rempli par la photo floutee ; positif = zoomer jusqu\'a 3x ; ou pincer), bouton de rotation de 90 degres, "Reinitialiser", puis "Valider". Sur une prestation ' +
         'a prix fixe Etudiant, Particulier ou Entreprise, il peut aussi activer une remise (de 5 a 90 %, avec une date de ' +
         'fin facultative) sans creer d\'offre Promo : le client voit le prix barre, paie le prix remise, et la prestation ' +
         'apparait dans les Offres promotionnelles. C\'est le prestataire qui finance sa remise. Evenements GENESIS ' +
