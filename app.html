@@ -23463,22 +23463,50 @@ var _CROP_DIALS = {
   angle: { min: -45, max: 45, px: 7, minor: 1, major: 5, label: 15, def: 0, step: 1, snap: 0.6 },
   zoom:  { min: 1, max: 3, px: 140, minor: 0.05, major: 0.25, label: 0.5, def: 1, step: 0.1, snap: 0.03 }
 };
+// MÉMOIRE (iPhone, bug du 2026-12-15 : l'app redémarrait en zoomant) : une photo d'iPhone fait
+// 12 à 48 Mpx. Ne JAMAIS l'afficher en taille réelle réduite par un transform CSS (la WebView
+// alloue alors une texture géante à chaque zoom et iOS tue la page). L'original est réduit UNE fois
+// dans une image de travail (côté long ≤ 4 × la sortie, 4096 px max : sous la limite de 16,7 Mpx des
+// canvas iOS), puis libéré ; l'écran est un <canvas> de la taille de la zone, redessiné à chaque geste
+// à partir d'un aperçu ≤ 2048 px. L'export part de l'image de travail.
 function _openCropModal(file, outSize, quality, onDone, onCancel){
-  var reader = new FileReader();
-  reader.onload = function(e){
+  function fail(t, m){ showToast(t, m, 'warning'); if(onCancel) onCancel(); }
+  var url = null;
+  try{ url = (window.URL && URL.createObjectURL) ? URL.createObjectURL(file) : null; }catch(e){ url = null; }
+  function load(src){
     var img = new Image();
-    img.onload = function(){ _cropStartSession(img, outSize, quality, onDone, onCancel); };
-    img.onerror = function(){
-      showToast('Image invalide', 'Ce fichier ne peut pas être ouvert.', 'warning');
-      if(onCancel) onCancel();
+    img.onload = function(){
+      var prep = null;
+      try{ prep = _cropPrepare(img, outSize); }catch(e){ prep = null; }
+      if(url){ try{ URL.revokeObjectURL(url); }catch(e){} }
+      if(!prep){ fail('Image invalide', 'Ce fichier ne peut pas être ouvert.'); return; }
+      try{ img.src = ''; }catch(e){}
+      _cropStartSession(prep, outSize, quality, onDone, onCancel);
     };
-    img.src = e.target.result;
-  };
-  reader.onerror = function(){
-    showToast('Erreur de lecture', 'Impossible de lire ce fichier.', 'warning');
-    if(onCancel) onCancel();
-  };
+    img.onerror = function(){ if(url){ try{ URL.revokeObjectURL(url); }catch(e){} } fail('Image invalide', 'Ce fichier ne peut pas être ouvert.'); };
+    img.src = src;
+  }
+  if(url){ load(url); return; }
+  var reader = new FileReader();
+  reader.onload = function(e){ load(e.target.result); };
+  reader.onerror = function(){ fail('Erreur de lecture', 'Impossible de lire ce fichier.'); };
   reader.readAsDataURL(file);
+}
+function _cropScaled(src, w, h, max){
+  var r = Math.min(1, max / Math.max(w, h));
+  var c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * r)); c.height = Math.max(1, Math.round(h * r));
+  var x = c.getContext('2d');
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  x.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+function _cropPrepare(img, outSize){
+  var W = img.naturalWidth, H = img.naturalHeight;
+  if(!(W > 0 && H > 0)) return null;
+  var work = _cropScaled(img, W, H, Math.min(4096, Math.max(1600, (outSize || 800) * 4)));
+  var prev = Math.max(work.width, work.height) > 2048 ? _cropScaled(work, work.width, work.height, 2048) : work;
+  return { work: work, preview: prev, w: work.width, h: work.height };
 }
 function _cropBuildOverlay(){
   var ov = document.createElement('div');
@@ -23493,8 +23521,7 @@ function _cropBuildOverlay(){
     + '#crop-overlay.modified .crp-reset{display:inline-block;}#crop-overlay.modified .crp-title{display:none;}'
     + '#crop-stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab;}'
     + '#crop-stage:active{cursor:grabbing;}'
-    + '#crop-img{position:absolute;top:0;left:0;max-width:none;max-height:none;transform-origin:0 0;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;will-change:transform;}'
-    + '#crop-overlay.anim #crop-img{transition:transform .25s ease;}'
+    + '#crop-canvas{position:absolute;top:0;left:0;display:block;}'
     + '#crop-frame{position:absolute;pointer-events:none;box-shadow:0 0 0 200vmax rgba(0,0,0,.62);outline:1px solid rgba(255,255,255,.8);}'
     + '#crop-frame .crp-c{position:absolute;width:20px;height:20px;border:0 solid #fff;}'
     + '#crop-frame .c1{top:-3px;left:-3px;border-top-width:3px;border-left-width:3px;}#crop-frame .c2{top:-3px;right:-3px;border-top-width:3px;border-right-width:3px;}'
@@ -23520,14 +23547,14 @@ function _cropBuildOverlay(){
     + '#crop-dial .cd-n{position:absolute;top:2px;font-size:10px;font-weight:800;color:#999;transform:translateX(-50%);white-space:nowrap;font-variant-numeric:tabular-nums;}'
     + '#crop-dial .cd-n.z{color:#FFD600;}'
     + '#crop-dial .cd-needle{position:absolute;left:50%;bottom:2px;width:2px;height:26px;margin-left:-1px;background:#FFD600;border-radius:2px;box-shadow:0 0 8px rgba(255,214,0,.6);}'
-    + '@media (prefers-reduced-motion: reduce){#crop-overlay.anim #crop-img,#crop-frame .crp-grid{transition:none;}}'
+    + '@media (prefers-reduced-motion: reduce){#crop-frame .crp-grid{transition:none;}}'
     + '</style>'
     + '<div class="crp-head">'
       + '<button id="crop-cancel-btn" class="crp-hbtn" style="color:#aaa;">Annuler</button>'
       + '<div><span class="crp-title">Recadrer la photo</span><button type="button" class="crp-reset" id="crop-reset-btn">Réinitialiser</button></div>'
       + '<button id="crop-confirm-btn" class="crp-hbtn" style="color:#FFD700;font-weight:900;">Valider</button>'
     + '</div>'
-    + '<div id="crop-stage"><img id="crop-img" draggable="false" alt=""><div id="crop-frame"><div class="crp-grid"></div><span class="crp-c c1"></span><span class="crp-c c2"></span><span class="crp-c c3"></span><span class="crp-c c4"></span></div></div>'
+    + '<div id="crop-stage"><canvas id="crop-canvas"></canvas><div id="crop-frame"><div class="crp-grid"></div><span class="crp-c c1"></span><span class="crp-c c2"></span><span class="crp-c c3"></span><span class="crp-c c4"></span></div></div>'
     + '<div class="crp-bottom">'
       + '<div class="crp-modes">'
         + '<button type="button" class="crp-rot" id="crop-rot-btn" aria-label="Pivoter de 90°" title="Pivoter de 90°"><i class="fa-solid fa-rotate-left"></i></button>'
@@ -23546,16 +23573,15 @@ function _cropBuildOverlay(){
   _cropAttachStageHandlers(document.getElementById('crop-stage'));
   _cropAttachDialHandlers(document.getElementById('crop-dial'));
   window.addEventListener('resize', function(){ if(_cropState) _cropLayout(); });
+  // iOS : le pincement ne doit pas zoomer toute la page en même temps.
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function(t){ ov.addEventListener(t, function(e){ e.preventDefault(); }, { passive: false }); });
   return ov;
 }
-function _cropStartSession(img, outSize, quality, onDone, onCancel){
+function _cropStartSession(prep, outSize, quality, onDone, onCancel){
   var ov = document.getElementById('crop-overlay') || _cropBuildOverlay();
-  var imgEl = document.getElementById('crop-img');
-  imgEl.src = img.src;
-  imgEl.style.width = img.naturalWidth + 'px';
-  imgEl.style.height = img.naturalHeight + 'px';
   _cropState = {
-    img: img, imgEl: imgEl, naturalW: img.naturalWidth, naturalH: img.naturalHeight,
+    work: prep.work, preview: prep.preview, naturalW: prep.w, naturalH: prep.h,
+    canvas: document.getElementById('crop-canvas'), raf: 0, anim: null, dpr: 1,
     angle: 0, zoom: 1, quarter: 0, cx: 0, cy: 0, mode: 'angle',
     frameSize: 300, px: 0, py: 0, scale: 1, rad: 0,
     outSize: outSize, quality: quality, onDone: onDone, onCancel: onCancel,
@@ -23577,6 +23603,9 @@ function _cropLayout(){
   var fr = document.getElementById('crop-frame');
   fr.style.width = s.frameSize + 'px'; fr.style.height = s.frameSize + 'px';
   fr.style.left = (s.px - s.frameSize / 2) + 'px'; fr.style.top = (s.py - s.frameSize / 2) + 'px';
+  s.dpr = Math.min(2, window.devicePixelRatio || 1);
+  s.canvas.width = Math.round(w * s.dpr); s.canvas.height = Math.round(h * s.dpr);
+  s.canvas.style.width = w + 'px'; s.canvas.style.height = h + 'px';
   _cropRender();
 }
 function _cropRender(){
@@ -23589,8 +23618,37 @@ function _cropRender(){
   s.cx = Math.max(-hx, Math.min(hx, s.cx));
   s.cy = Math.max(-hy, Math.min(hy, s.cy));
   s.scale = sc; s.rad = a;
-  s.imgEl.style.transform = 'translate(' + s.px + 'px,' + s.py + 'px) rotate(' + a + 'rad) scale(' + sc + ') translate(' + (-W / 2 - s.cx) + 'px,' + (-H / 2 - s.cy) + 'px)';
+  _cropQueueDraw();
   _cropRenderControls();
+}
+function _cropQueueDraw(){
+  var s = _cropState; if(!s || s.raf) return;
+  var raf = window.requestAnimationFrame || function(f){ return setTimeout(f, 16); };
+  s.raf = raf(_cropDraw);
+}
+function _cropDraw(){
+  var s = _cropState; if(!s) return;
+  s.raf = 0;
+  var a = s.rad, sc = s.scale, cx = s.cx, cy = s.cy;
+  if(s.anim){
+    var t = (Date.now() - s.anim.t0) / 250;
+    if(t >= 1) s.anim = null;
+    else {
+      var e = 1 - Math.pow(1 - t, 3), f = s.anim.from;
+      a = f.a + (a - f.a) * e; sc = f.sc + (sc - f.sc) * e; cx = f.cx + (cx - f.cx) * e; cy = f.cy + (cy - f.cy) * e;
+    }
+  }
+  var cv = s.canvas, ctx = cv.getContext('2d'), pv = s.preview, pr = pv.width / s.naturalW;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
+  ctx.translate(s.px, s.py);
+  ctx.rotate(a);
+  ctx.scale(sc / pr, sc / pr);
+  ctx.translate(-(s.naturalW / 2 + cx) * pr, -(s.naturalH / 2 + cy) * pr);
+  ctx.drawImage(pv, 0, 0);
+  if(s.anim) _cropQueueDraw();
 }
 function _cropFmt(mode, v, unit){
   if(mode === 'zoom') return String(Math.round(v * 10) / 10).replace('.', ',') + '×';
@@ -23657,21 +23715,24 @@ function _cropActive(on, fine){
   if(on){ fr.classList.add('active'); fr.classList.toggle('fine', !!fine); }
   else s.activeTimer = setTimeout(function(){ fr.classList.remove('active'); fr.classList.remove('fine'); }, 450);
 }
+// À appeler AVANT de modifier l'état : la transition part de ce qui est affiché.
 function _cropAnimate(){
-  var ov = document.getElementById('crop-overlay'); if(!ov) return;
-  ov.classList.add('anim');
-  setTimeout(function(){ ov.classList.remove('anim'); }, 280);
+  var s = _cropState; if(!s) return;
+  try{ if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return; }catch(e){}
+  s.anim = { t0: Date.now(), from: { a: s.rad, sc: s.scale, cx: s.cx, cy: s.cy } };
 }
 function _cropRotate90(){
   var s = _cropState; if(!s) return;
+  _cropAnimate();
   s.quarter -= 1; // sens inverse des aiguilles d'une montre, comme Photos
-  _cropAnimate(); _cropRender();
+  _cropRender();
 }
 function _cropReset(onlyMode){
   var s = _cropState; if(!s) return;
+  _cropAnimate();
   if(onlyMode){ if(s.mode === 'zoom') s.zoom = 1; else s.angle = 0; }
   else { s.angle = 0; s.zoom = 1; s.quarter = 0; s.cx = 0; s.cy = 0; }
-  _cropAnimate(); _cropRender();
+  _cropRender();
 }
 function _cropAttachStageHandlers(stage){
   function pts(){ var s = _cropState; return s ? Object.keys(s.ptrs).map(function(k){ return s.ptrs[k]; }) : []; }
@@ -23759,14 +23820,14 @@ function _cropConfirm(){
     _cropRender();
     var O = s.outSize, W = s.naturalW, H = s.naturalH;
     var k = s.scale * O / s.frameSize; // px de sortie par px d'image
-    var src = s.img, r = 1;
+    var src = s.work, r = 1;
     // Forte réduction : passage intermédiaire pour éviter le crénelage.
     if(k < 0.5){
       r = Math.min(1, k * 2);
       var tmp = document.createElement('canvas');
       tmp.width = Math.max(1, Math.round(W * r)); tmp.height = Math.max(1, Math.round(H * r));
       var tctx = tmp.getContext('2d'); tctx.imageSmoothingQuality = 'high';
-      tctx.drawImage(s.img, 0, 0, tmp.width, tmp.height);
+      tctx.drawImage(s.work, 0, 0, tmp.width, tmp.height);
       src = tmp; r = tmp.width / W;
     }
     var canvas = document.createElement('canvas');
@@ -23794,6 +23855,14 @@ function _cropCloseOverlay(){
   var ov = document.getElementById('crop-overlay');
   if(ov) ov.style.display = 'none';
   document.body.style.overflow = '';
+  // Libère la mémoire tout de suite (iOS compte aussi les canvas conservés).
+  var s = _cropState;
+  if(s){
+    try{ if(s.preview && s.preview !== s.work){ s.preview.width = 0; s.preview.height = 0; } }catch(e){}
+    try{ if(s.work){ s.work.width = 0; s.work.height = 0; } }catch(e){}
+  }
+  var cv = document.getElementById('crop-canvas');
+  if(cv){ cv.width = 0; cv.height = 0; }
 }
 
 // ── PROMOTIONS PARTENAIRE ──────────────────────────────────────────────────
