@@ -7014,7 +7014,7 @@ function openEventDetail(eventId){
   if(USER && !GUEST){
     if(!canAccess){
       rsvpHtml = '<button class="detail-cta" disabled style="opacity:.5;cursor:not-allowed;"><i class="fa-solid fa-lock"></i> '+_tr(EV_ACCESS_REQUIRED[ev.access_level])+'</button>'
-        +'<button class="detail-close-btn" onclick="closeDetail();nav(\'profil\');setTimeout(function(){ if(typeof showClientLevels===\'function\') showClientLevels(); },400);"><i class="fa-solid fa-crown"></i> '+_tr('Voir mes niveaux')+'</button>';
+        +'<button class="detail-close-btn" onclick="closeDetail(true);nav(\'profil\');setTimeout(function(){ if(typeof showClientLevels===\'function\') showClientLevels(); },400);"><i class="fa-solid fa-crown"></i> '+_tr('Voir mes niveaux')+'</button>';
     } else if(isFull && !isVisionnaire){
       rsvpHtml = '<button class="detail-cta" disabled style="opacity:.4;cursor:not-allowed;"><i class="fa-solid fa-circle-xmark"></i> Complet</button>';
     } else {
@@ -7441,7 +7441,7 @@ function _ptnrDetailSwitchAudience(aud, el){
   var p = _dirPartnerCache[_partnerDetailId];
   if(grid && p) grid.innerHTML = _ptnrRenderProfileSvcCards(p.services||[], aud, p);
 }
-function openPartnerDetail(partnerId){
+function openPartnerDetail(partnerId, onShown){
   _gvAction('provider_profile');
   var _opdHeaders = (USER && !GUEST && USER._token) ? {'Authorization':'Bearer '+USER._token} : {};
   // ?view=1 : fiche choisie par le visiteur → comptée dans l'intérêt par métier (admin → Croissance)
@@ -7472,7 +7472,7 @@ function openPartnerDetail(partnerId){
           + '<div style="display:flex;gap:8px;">'
             + '<button class="pf-hero-btn" onclick="sharePartnerProfile(\''+p.id+'\',\''+(p.prenom||'')+' '+(p.nom||'')+'\')"><i class="fas fa-share-nodes"></i></button>'
             + '<button class="pf-hero-btn'+(isFavPartner?' fav-on':'')+'" data-fav-id="'+p.id+'" onclick="event.stopPropagation();toggleFavorite(\''+p.id+'\')">'+(isFavPartner?'<i class="fa-solid fa-heart"></i>':'<i class="fa-regular fa-heart"></i>')+'</button>'
-          + '<button class="pf-hero-btn" onclick="event.stopPropagation();if(USER&&!GUEST){closeDetail();_startMsgWithPartner(\''+p.id+'\',\''+((p.prenom||'')+' '+(p.nom||'')).trim().replace(/\'/g,'')+'\',' +(p.email?'\''+p.email+'\''  :'null')+ ');}else{closeDetail();showLoginSheet();}" title="Envoyer un message"><i class="fa-solid fa-comment-dots"></i></button>'
+          + '<button class="pf-hero-btn" onclick="event.stopPropagation();if(USER&&!GUEST){closeDetail(true);_startMsgWithPartner(\''+p.id+'\',\''+((p.prenom||'')+' '+(p.nom||'')).trim().replace(/\'/g,'')+'\',' +(p.email?'\''+p.email+'\''  :'null')+ ');}else{closeDetail(true);showLoginSheet();}" title="Envoyer un message"><i class="fa-solid fa-comment-dots"></i></button>'
           + '</div>'
         + '</div>'
         + '<div class="pf-hero-id">'
@@ -7589,6 +7589,7 @@ function openPartnerDetail(partnerId){
           + '<ul class="pf-reviews">'+reviewsHtml+'</ul>'
         + '</div>';
       sheetEl.className='on';
+      if(typeof onShown==='function'){ try{ onShown(); }catch(_e){} }
     }).catch(function(e){
       var t = document.getElementById('toast-stack');
       if(t){ var d=document.createElement('div'); d.className='toast toast-err'; d.textContent='Impossible de charger ce profil.'; t.appendChild(d); setTimeout(function(){ d.remove(); }, 4000); }
@@ -7733,10 +7734,13 @@ function _cartPayPartnerService(idx){
   }, 400);
 }
 
-function closeDetail(){
+function closeDetail(leaving){
   document.getElementById('detail-sheet').className='';
-  // Profil ouvert depuis la découverte des professionnels : on y revient, à la même carte.
-  if(typeof _jdResumeAfterProfile==='function') _jdResumeAfterProfile();
+  // Profil ouvert depuis la découverte des professionnels : fermé par l’utilisateur (×, fond), on y
+  // revient à la même carte ; quitté vers un autre écran (message, connexion, onglet), la découverte
+  // se ferme pour ne pas recouvrir cet écran.
+  if(leaving===true){ if(typeof _jdSuspended!=='undefined' && _jdSuspended && typeof _jdClose==='function') _jdClose(); }
+  else if(typeof _jdResumeAfterProfile==='function') _jdResumeAfterProfile();
 }
 
 // ── RÉSERVATIONS (créneaux coworking + places événements) ──────
@@ -12676,7 +12680,11 @@ function _jerOfferDiscovery(disc, msgs){
 // Jérémie, restée ouverte dessous, se ferme aussi (sinon elle masquerait l’écran visé).
 function _jdLeaveChat(){
   var ov = document.getElementById('jeremie-overlay');
-  if(ov && ov.classList.contains('open') && typeof closeJeremieChat === 'function'){ _jerPendingDiscovery = null; closeJeremieChat(); }
+  if(ov && ov.classList.contains('open') && typeof closeJeremieChat === 'function'){
+    _jerPendingDiscovery = null; closeJeremieChat();
+    // Sans attendre la fin de l’animation : l’écran visé est déjà affiché dessous (2026-12-17).
+    ov.classList.remove('open');
+  }
 }
 function _jerDiscoveryReminder(){
   var d = _jerPendingDiscovery; if(!d) return;
@@ -12866,12 +12874,19 @@ function _jdBack(){
 function _jdRestart(){ if(!_jd) return; _jd.idx = 0; _jd.history = []; _jdRender(); }
 function _jdCurrent(){ return (_jd && _jd.idx < _jd.cards.length) ? _jd.cards[_jd.idx] : null; }
 // Profil complet par-dessus la découverte : la découverte reprend à la même carte à la fermeture.
+var _jdOpening = false;
 function _jdProfile(){
-  var p = _jdCurrent(); if(!p) return;
-  _jdSuspended = true;
-  _jdLeaveChat();
-  var el = _jdEl(); if(el) el.classList.remove('on');
-  openPartnerDetail(p.id);
+  var p = _jdCurrent(); if(!p || _jdOpening) return;
+  // La fiche se charge sous les cartes, qui restent affichées : rien d’autre n’apparaît entre les deux.
+  _jdOpening = true;
+  var guard = setTimeout(function(){ _jdOpening = false; }, 8000);
+  openPartnerDetail(p.id, function(){
+    clearTimeout(guard); _jdOpening = false;
+    if(!_jd) return;
+    _jdSuspended = true;
+    _jdLeaveChat();
+    var el = _jdEl(); if(el) el.classList.remove('on');
+  });
 }
 function _jdResumeAfterProfile(){
   if(!_jd || !_jdSuspended) return;
@@ -12881,16 +12896,16 @@ function _jdResumeAfterProfile(){
 function _jdContact(){
   var p = _jdCurrent(); if(!p) return;
   var name = ((p.prenom || '') + ' ' + (p.nom || '')).trim();
-  _jdLeaveChat();
-  _jdClose();
+  // Conversation ouverte d’abord sous les cartes (onglet Messages + fil), puis on les retire.
   _startMsgWithPartner(p.id, name);
+  setTimeout(function(){ _jdLeaveChat(); _jdClose(); }, 140);
 }
 function _jdQuote(){
   var p = _jdCurrent(); if(!p) return;
   var svc = _jdQuoteService(p); if(!svc){ _jdProfile(); return; }
+  openPartnerRequest(p.id, svc.id);
   _jdLeaveChat();
   _jdClose();
-  openPartnerRequest(p.id, svc.id);
 }
 // Demande déjà transmise et acceptée : on retient CE prestataire sur la même demande (aucune nouvelle).
 function _jdChoose(){
@@ -19757,7 +19772,7 @@ function openPartnerCartRequest(){
   _openPartnerRequestModal(p, selectedServices);
 }
 function _openPartnerRequestModal(p, services){
-  if(!USER||GUEST){ closeDetail(); showLoginSheet(); return; }
+  if(!USER||GUEST){ closeDetail(true); showLoginSheet(); return; }
   _pbPartner = p; _pbServices = services; _pbMode = 'request';
 
   var overlay=document.getElementById('pb-overlay'); var sheet=document.getElementById('pb-sheet');
