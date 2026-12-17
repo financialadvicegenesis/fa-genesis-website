@@ -42,8 +42,43 @@ function config(env) {
     };
 }
 
+// Abréviations d'unités → mots, dans la langue de la réponse (2026-12-17 : « Shooting 1H » était lu
+// « un H »). Durées seulement (heures, minutes, jours) : « 1H » → « 1 heure », « 2h30 » → « 2 heures
+// 30 », « 45 min » → « 45 minutes », « 24h/24 » → « 24 heures sur 24 », « 7j/7 » → « 7 jours sur 7 ».
+// Ce qui est AFFICHÉ ne change pas : seul le texte envoyé à la voix est réécrit.
+var SPEECH_UNITS = {
+    fr: { h: ['heure', 'heures'], m: ['minute', 'minutes'], d: ['jour', 'jours'], per: 'sur', plural: function (n) { return n >= 2; } },
+    en: { h: ['hour', 'hours'], m: ['minute', 'minutes'], d: ['day', 'days'], per: 'out of', plural: function (n) { return n !== 1; } },
+    es: { h: ['hora', 'horas'], m: ['minuto', 'minutos'], d: ['día', 'días'], per: 'de', plural: function (n) { return n !== 1; } },
+    pt: { h: ['hora', 'horas'], m: ['minuto', 'minutos'], d: ['dia', 'dias'], per: 'de', plural: function (n) { return n >= 2; } },
+    it: { h: ['ora', 'ore'], m: ['minuto', 'minuti'], d: ['giorno', 'giorni'], per: 'su', plural: function (n) { return n !== 1; } },
+    de: { h: ['Stunde', 'Stunden'], m: ['Minute', 'Minuten'], d: ['Tag', 'Tage'], per: 'von', plural: function (n) { return n !== 1; } }
+};
+var _NOT_LETTER = '(?![0-9A-Za-z\\u00C0-\\u024F])';
+function speakUnits(text, lang) {
+    var u = SPEECH_UNITS[String(lang || 'fr').slice(0, 2).toLowerCase()];
+    if (!u) return text;
+    function word(pair, num) {
+        var n = parseFloat(String(num).replace(',', '.'));
+        return pair[u.plural(n) ? 1 : 0];
+    }
+    var t = String(text);
+    // 24h/24, 7j/7
+    t = t.replace(new RegExp('(\\d{1,2})\\s?[hH]\\s?\\/\\s?(\\d{1,2})' + _NOT_LETTER, 'g'), function (_, a, b) { return a + ' ' + word(u.h, a) + ' ' + u.per + ' ' + b; });
+    t = t.replace(new RegExp('(\\d{1,2})\\s?[jJ]\\s?\\/\\s?(\\d{1,2})' + _NOT_LETTER, 'g'), function (_, a, b) { return a + ' ' + word(u.d, a) + ' ' + u.per + ' ' + b; });
+    // 2h30, 14h05
+    t = t.replace(new RegExp('(\\d{1,2})\\s?[hH]\\s?(\\d{2})' + _NOT_LETTER, 'g'), function (_, a, b) { return a + ' ' + word(u.h, a) + ' ' + b; });
+    // 1H, 2 h, 1,5h
+    t = t.replace(new RegExp('(\\d+(?:[.,]\\d+)?)\\s?[hH]' + _NOT_LETTER, 'g'), function (_, a) { return a + ' ' + word(u.h, a); });
+    // 45 min, 30mn, 45 min.
+    t = t.replace(new RegExp('(\\d+)\\s?(?:min|mn|mins)' + _NOT_LETTER + '\\.?', 'g'), function (_, a) { return a + ' ' + word(u.m, a); });
+    // 3j, 10 j (français seulement : « j » n'est une abréviation de jour qu'en français)
+    if (u === SPEECH_UNITS.fr) t = t.replace(new RegExp('(\\d+)\\s?[jJ]' + _NOT_LETTER, 'g'), function (_, a) { return a + ' ' + word(u.d, a); });
+    return t;
+}
+
 // Texte → ce qui doit être prononcé : pas de markdown, de liens, d'émojis ni de symboles lus à voix haute.
-function cleanForSpeech(text) {
+function cleanForSpeech(text, lang) {
     var t = String(text || '');
     t = t.replace(/```[\s\S]*?```/g, ' ');
     t = t.replace(/\[([^\]]+)\]\((?:[^)]+)\)/g, '$1');          // [texte](lien) → texte
@@ -52,6 +87,7 @@ function cleanForSpeech(text) {
     t = t.replace(/[*_`#>~|]+/g, ' ');
     t = t.replace(/^\s*[-•▪◦–]\s+/gm, '');                       // puces
     try { t = t.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]/gu, ' '); } catch (e) {}
+    t = speakUnits(t, lang);
     t = t.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').replace(/\n{2,}/g, '\n').trim();
     if (t.length > MAX_CHARS) {
         var cut = t.slice(0, MAX_CHARS);
@@ -87,11 +123,11 @@ function createVoice(opts) {
 
     function isEnabled() { return config(env).enabled; }
 
-    // who = { kind: 'account'|'guest', id }. Renvoie un ticket, ou null (voix coupée, texte vide, plafond atteint).
+    // who = { kind: 'account'|'guest', id, lang }. Renvoie un ticket, ou null (voix coupée, texte vide, plafond atteint).
     function issueTicket(reply, who) {
         var cfg = config(env);
         if (!cfg.enabled) return null;
-        var text = cleanForSpeech(reply);
+        var text = cleanForSpeech(reply, who && who.lang);
         if (!text) return null;
         _purge();
         var guest = !who || who.kind !== 'account';
@@ -162,4 +198,4 @@ function createVoice(opts) {
     return { isEnabled: isEnabled, issueTicket: issueTicket, audioForTicket: audioForTicket, _tickets: tickets, _usage: usage };
 }
 
-module.exports = { createVoice: createVoice, cleanForSpeech: cleanForSpeech, config: config, MAX_CHARS: MAX_CHARS };
+module.exports = { createVoice: createVoice, cleanForSpeech: cleanForSpeech, speakUnits: speakUnits, config: config, MAX_CHARS: MAX_CHARS };

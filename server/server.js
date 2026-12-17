@@ -21062,7 +21062,7 @@ app.post('/api/jeremie/chat', function(req, res) {
                 if (!result.success) {
                     return res.status(503).json({ error: result.error || 'Jeremie est momentanement indisponible.' });
                 }
-                var _gVoice = (req.body && req.body.voice === true) ? jeremieVoice.issueTicket(result.reply, { kind: 'guest', id: jeremieClientIp }) : null;
+                var _gVoice = (req.body && req.body.voice === true) ? jeremieVoice.issueTicket(result.reply, { kind: 'guest', id: jeremieClientIp, lang: guestLang }) : null;
                 res.json({ success: true, reply: result.reply, voice: _gVoice || undefined });
             }).catch(function(err) {
                 console.error('[JEREMIE] Erreur askJeremie (invite):', err);
@@ -21131,7 +21131,7 @@ app.post('/api/jeremie/chat', function(req, res) {
             // Découverte interactive : uniquement de vrais prestataires du métier demandé.
             var _disc = (_jerCards && _jerDiscovery.matched && _jerDiscovery.ids && _jerDiscovery.ids.length)
                 ? { partner_ids: _jerDiscovery.ids, label: _jerDiscovery.label || '' } : null;
-            var _aVoice = (req.body && req.body.voice === true) ? jeremieVoice.issueTicket(result.reply, { kind: 'account', id: personType + ':' + person.id }) : null;
+            var _aVoice = (req.body && req.body.voice === true) ? jeremieVoice.issueTicket(result.reply, { kind: 'account', id: personType + ':' + person.id, lang: person.language || (req.body && req.body.language) || 'fr' }) : null;
             res.json({ success: true, reply: result.reply, discovery: _disc, pair: _pair, voice: _aVoice || undefined });
         }).catch(function(err) {
             console.error('[JEREMIE] Erreur askJeremie:', err);

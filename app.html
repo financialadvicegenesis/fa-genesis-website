@@ -11980,12 +11980,12 @@ function _jeremieInitAvatars(){
 // ── GESTE DE RÉFLEXION (2026-12-17, vidéo fournie par FA GENESIS) ─────────────
 // Pendant que Jérémie prépare sa réponse, son icône porte la main au menton et regarde autour de
 // lui ; à la réponse, il a son « déclic » et redevient normal. Images recadrées comme l'avatar
-// (assets/images/jeremie-think/tNN.webp, 192 px, 12 images/s) : t00→t09 = la main monte,
-// t09↔t45 = réflexion (aller-retour tant que la réponse n'est pas là), t45→t65 = déclic et retour.
+// (assets/images/jeremie-think/tNN.webp, 192 px, 12 images/s) : t00→t10 = la main monte,
+// t10↔t48 = réflexion (aller-retour tant que la réponse n’est pas là), t48→t70 = déclic et retour (3 premières et 3 dernières images fondues avec l’icône fixe).
 // Réponse arrivée pendant que la main monte : elle redescend. Rien sous « réduire les animations »
 // (l'émoji 🤔 reste alors le signe de réflexion). Images chargées à l'ouverture de la conversation.
-var JEREMIE_THINK_V = '20261217b';
-var JT_INTRO_END = 9, JT_LOOP_END = 45, JT_LAST = 65;
+var JEREMIE_THINK_V = '20261217c';
+var JT_INTRO_END = 10, JT_LOOP_END = 48, JT_LAST = 70;
 var _jtFrames = null, _jtState = 'idle', _jtIdx = 0, _jtDir = 1, _jtTimer = null, _jtStopReq = false;
 function _jtSrc(i){ return 'assets/images/jeremie-think/t'+(i < 10 ? '0' : '')+i+'.webp?v='+JEREMIE_THINK_V; }
 function _jtReducedMotion(){ try{ return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
@@ -12145,8 +12145,23 @@ function _jeremieSpeak(text, ticket){
   }
   _jeremieSpeakDevice(text);
 }
+// « 1H » → « 1 heure », « 2h30 » → « 2 heures 30 », « 45 min » → « 45 minutes » (même règle que
+// speakUnits de server/jeremie-voice.js, pour la voix du téléphone qui parle français).
+function _jerSpeakUnits(t){
+  var NL='(?![0-9A-Za-z\\u00C0-\\u024F])';
+  function w(n,s,p){ return parseFloat(String(n).replace(',','.'))>=2 ? p : s; }
+  t=String(t||'');
+  t=t.replace(new RegExp('(\\d{1,2})\\s?[hH]\\s?\\/\\s?(\\d{1,2})'+NL,'g'),function(_,a,b){ return a+' '+w(a,'heure','heures')+' sur '+b; });
+  t=t.replace(new RegExp('(\\d{1,2})\\s?[jJ]\\s?\\/\\s?(\\d{1,2})'+NL,'g'),function(_,a,b){ return a+' '+w(a,'jour','jours')+' sur '+b; });
+  t=t.replace(new RegExp('(\\d{1,2})\\s?[hH]\\s?(\\d{2})'+NL,'g'),function(_,a,b){ return a+' '+w(a,'heure','heures')+' '+b; });
+  t=t.replace(new RegExp('(\\d+(?:[.,]\\d+)?)\\s?[hH]'+NL,'g'),function(_,a){ return a+' '+w(a,'heure','heures'); });
+  t=t.replace(new RegExp('(\\d+)\\s?(?:min|mn|mins)'+NL+'\\.?','g'),function(_,a){ return a+' '+w(a,'minute','minutes'); });
+  t=t.replace(new RegExp('(\\d+)\\s?[jJ]'+NL,'g'),function(_,a){ return a+' '+w(a,'jour','jours'); });
+  return t;
+}
 function _jeremieSpeakDevice(text){
   if(!text) return;
+  text=_jerSpeakUnits(text);
   if(_jeremieUseNativeVoiceOutput){
     if(window.FAGMobile && typeof window.FAGMobile.speak==='function') window.FAGMobile.speak(text,'fr-FR');
     return;
