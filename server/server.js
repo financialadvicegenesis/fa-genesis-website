@@ -33,6 +33,8 @@ const aiService = require('./services/aiService');
 // Voix de Jérémie (ElevenLabs) : tickets pour les vraies réponses seulement, voir jeremie-voice.js
 const JerVoice = require('./jeremie-voice');
 const jeremieVoice = JerVoice.createVoice();
+// Comptes vitrine (marketing) : niveau maximal sans fausse activité, voir showcase.js
+const Showcase = require('./showcase');
 const mps = require('./services/marketplace-payment-service');
 const scp = require('./services/stripe-connect-provider');
 const payoutRouting = require('./services/payout-routing-service');
@@ -14475,6 +14477,56 @@ app.post('/api/admin/test-accounts', function(req, res) {
         res.status(500).json({ ok: false, error: 'Erreur serveur' });
     }
 });
+// ── COMPTES VITRINE (marketing, 2026-12-17) ── voir server/showcase.js
+// GET : état des 3 comptes (jamais de mot de passe). POST { keys? } : crée les comptes manquants ou
+// génère un NOUVEAU mot de passe pour ceux demandés ; les identifiants ne sont renvoyés qu'ici, une fois.
+function _showcaseRow(def, u) {
+    var pts = 0, badge = null;
+    if (u) { try { pts = getClientGenesisPoints(u); badge = getClientQGBadge(pts); } catch (e) {} }
+    return { key: def.key, label: def.label, email: def.email, exists: !!u, id: u ? u.id : null,
+             points: pts, level: badge ? (CLIENT_LEVEL_NAMES[badge] || badge) : null,
+             student_verified: !!(u && def.key === 'etudiant' && ClientCo.isStudentVerified(u)),
+             company: u && u.company ? u.company.name : null, last_login: u ? (u.lastLogin || null) : null };
+}
+app.get('/api/admin/showcase-accounts', function(req, res) {
+    try {
+        var users = loadUsers();
+        res.json({ ok: true, accounts: Showcase.ACCOUNTS.map(function(def) {
+            return _showcaseRow(def, users.find(function(u) { return String(u.email || '').toLowerCase() === def.email; }));
+        }) });
+    } catch (e) {
+        console.error('[VITRINE] Erreur:', e);
+        res.status(500).json({ ok: false, error: 'Erreur serveur' });
+    }
+});
+app.post('/api/admin/showcase-accounts', async function(req, res) {
+    try {
+        var want = Array.isArray((req.body || {}).keys) ? req.body.keys : null;
+        var users = loadUsers(), nowIso = new Date().toISOString(), out = [];
+        for (var i = 0; i < Showcase.ACCOUNTS.length; i++) {
+            var def = Showcase.ACCOUNTS[i];
+            var u = users.find(function(x) { return String(x.email || '').toLowerCase() === def.email; });
+            if (u && (!want || want.indexOf(def.key) === -1)) continue;   // compte existant non demandé : inchangé (sans keys = seulement les manquants)
+            var pwd = Showcase.generatePassword();
+            var hash = await bcrypt.hash(pwd, await bcrypt.genSalt(10));
+            if (u) {
+                u.password = hash;
+                Showcase.applyShowcase(u, def, nowIso, ClientCo.studentValidUntil);
+            } else {
+                u = Showcase.newUser(def, 'USR-' + uuidv4().split('-')[0].toUpperCase(), hash, nowIso, ClientCo.studentValidUntil, WELCOME_BONUS_QG);
+                users.push(u);
+            }
+            out.push(Object.assign(_showcaseRow(def, u), { password: pwd }));
+        }
+        saveUsers(users);
+        console.log('[VITRINE] ' + out.length + ' compte(s) vitrine créé(s) ou réinitialisé(s) par ' + ((req.admin && req.admin.email) || 'admin'));
+        res.set('Cache-Control', 'no-store');
+        res.json({ ok: true, accounts: out });
+    } catch (e) {
+        console.error('[VITRINE] Erreur:', e);
+        res.status(500).json({ ok: false, error: 'Erreur serveur' });
+    }
+});
 // Trois modes de l'expert marketing (2026-12-01) : weekly = 3 actions de la semaine ; content = plan
 // de contenu réseaux sociaux (5 contenus scénarisés) ; question = conseil sur une question libre.
 var GROWTH_KINDS = ['weekly', 'content', 'question'];
@@ -20089,7 +20141,8 @@ function getClientGenesisPoints(user, completedOrders) {
         + (mb.ref5  ? GENESIS_POINT_VALUES.missionRef5  : 0)
         + (mb.ref10 ? GENESIS_POINT_VALUES.missionRef10 : 0)
         + (mb.ref25 ? GENESIS_POINT_VALUES.missionRef25 : 0)
-        + (mb.ref50 ? GENESIS_POINT_VALUES.missionRef50 : 0);
+        + (mb.ref50 ? GENESIS_POINT_VALUES.missionRef50 : 0)
+        + Showcase.bonusFor(user);   // comptes vitrine créés par l'admin (marketing), jamais un vrai client
 }
 
 function getEventAttendanceCount(personId) {

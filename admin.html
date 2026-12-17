@@ -2137,6 +2137,7 @@
                 </div>
 
                 <div id="grTestsPanel" class="mx-panel" style="display:none;">
+                    <div id="growthShowcase" class="ta-card" style="margin-bottom:14px;"></div>
                     <div id="growthTestAccounts" class="ta-card"></div>
                 </div>
             </div>
@@ -2873,7 +2874,7 @@
             if (tab === 'indicateurs') _whenDefined('loadGrowth', function() { loadGrowth(); });
             else if (tab === 'visiteurs') _whenDefined('loadGuestVisits', function() { loadGuestVisits(); });
             else if (tab === 'expert') _whenDefined('loadGrowthAnalysis', function() { loadGrowthAnalysis(); });
-            else if (tab === 'tests') _whenDefined('loadTestAccounts', function() { loadTestAccounts(); });
+            else if (tab === 'tests') { _whenDefined('loadTestAccounts', function() { loadTestAccounts(); }); _whenDefined('loadShowcaseAccounts', function() { loadShowcaseAccounts(); }); }
         }
 
         // Communication : Actualités, Événements, Annonces dans l'app, Notifications d'offres, Campagnes
@@ -9315,6 +9316,61 @@
                     if (_gaLastError && _gaKind === 'question') _gaQuestionDraft = body.question;
                     loadGrowthAnalysis();
                 }).catch(function() { _gaLastError = 'Erreur réseau. Réessayez.'; loadGrowthAnalysis(); });
+        }
+
+        // ── COMPTES VITRINE (marketing, 2026-12-17) ───────────────────
+        // 3 comptes clients (étudiant, particulier, entreprise) au niveau Générateur pour les contenus
+        // des réseaux sociaux. Mots de passe générés par le serveur et montrés UNE seule fois ici.
+        var _scRows = [], _scCreds = null, _scBusy = false, _scErr = '';
+        function loadShowcaseAccounts() {
+            fetch(API_BASE_URL + '/api/admin/showcase-accounts', { headers: { 'Authorization': 'Bearer ' + _gaTok() } })
+                .then(function(r) { return r.json(); })
+                .then(function(d) { _scRows = (d && d.accounts) || []; _scRender(); })
+                .catch(function() { _scErr = 'Impossible de charger les comptes vitrine.'; _scRender(); });
+        }
+        function _scRender() {
+            var el = document.getElementById('growthShowcase'); if (!el) return;
+            var all = _scRows.length && _scRows.every(function(x) { return x.exists; });
+            var h = '<div class="ta-sum"><i class="fas fa-star" aria-hidden="true" style="color:var(--c-gold);margin-right:6px;"></i><b>Comptes vitrine</b> — 3 comptes clients au niveau Générateur pour montrer l’application sur les réseaux sociaux.</div>'
+                + '<div class="ga-sub" style="margin-top:6px;max-width:820px;">Toutes les fonctionnalités clients sont ouvertes, sans aucune fausse commande ni faux avis. Ces comptes sont exclus des chiffres. Les mots de passe ne s’affichent qu’une fois : copiez-les dans un endroit sûr.</div>';
+            h += '<div class="ta-list" style="margin-top:10px;">' + _scRows.map(function(x) {
+                var c = _scCreds && _scCreds[x.key];
+                return '<div class="ta-row" style="cursor:default;align-items:flex-start;">'
+                    + '<span class="ta-who"><b>' + _escHtml(x.label) + '</b> <span class="gv-chip">' + (x.exists ? _escHtml(x.level || '—') + ' · ' + x.points + ' QG' : 'Pas encore créé') + '</span>'
+                    + '<small>' + _escHtml(x.email) + (x.company ? ' · ' + _escHtml(x.company) : '') + (x.key === 'etudiant' && x.exists ? (x.student_verified ? ' · étudiant vérifié' : ' · étudiant NON vérifié') : '') + '</small>'
+                    + (c ? '<em style="font-style:normal;margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><i class="fas fa-key" aria-hidden="true"></i> Mot de passe : <code style="font-size:14px;color:#fff;background:#1a1a1a;padding:3px 8px;border-radius:6px;user-select:all;">' + _escHtml(c) + '</code>'
+                        + '<button type="button" class="btn-ghost" style="padding:4px 10px;" onclick="_scCopy(\'' + x.key + '\')">Copier e-mail + mot de passe</button></em>' : '')
+                    + '</span>'
+                    + '<span class="ta-right">' + (x.exists ? '<button type="button" class="btn-ghost" style="padding:4px 10px;" onclick="createShowcaseAccounts([\'' + x.key + '\'])"' + (_scBusy ? ' disabled' : '') + '>Nouveau mot de passe</button>' : '') + '</span>'
+                    + '</div>';
+            }).join('') + '</div>';
+            h += '<div class="ta-tools" style="margin-top:10px;">'
+                + (all ? '' : '<button type="button" class="neo-btn-yellow" onclick="createShowcaseAccounts(null)"' + (_scBusy ? ' disabled' : '') + '><i class="fas fa-user-plus" aria-hidden="true"></i> ' + (_scRows.some(function(x) { return x.exists; }) ? 'Créer les comptes manquants' : 'Créer les 3 comptes vitrine') + '</button>')
+                + (_scErr ? '<span class="ga-err">' + _escHtml(_scErr) + '</span>' : '') + '</div>';
+            el.innerHTML = h;
+        }
+        function createShowcaseAccounts(keys) {
+            if (keys && !confirm('Générer un nouveau mot de passe pour ce compte ? L’ancien ne fonctionnera plus.')) return;
+            _scBusy = true; _scErr = ''; _scRender();
+            var body = keys ? { keys: keys } : {};
+            fetch(API_BASE_URL + '/api/admin/showcase-accounts', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + _gaTok() }, body: JSON.stringify(body) })
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    _scBusy = false;
+                    if (!d || !d.ok) { _scErr = (d && d.error) || 'Création impossible.'; _scRender(); return; }
+                    _scCreds = _scCreds || {};
+                    (d.accounts || []).forEach(function(a) { _scCreds[a.key] = a.password; });
+                    loadShowcaseAccounts(); if (typeof loadTestAccounts === 'function') loadTestAccounts();
+                })
+                .catch(function() { _scBusy = false; _scErr = 'Erreur réseau. Réessayez.'; _scRender(); });
+        }
+        function _scCopy(key) {
+            var x = _scRows.find(function(r) { return r.key === key; }), c = _scCreds && _scCreds[key];
+            if (!x || !c) return;
+            var txt = 'GENESIS — compte vitrine ' + x.label + '\nE-mail : ' + x.email + '\nMot de passe : ' + c;
+            (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(txt) : Promise.reject())
+                .then(function() { alert('Copié.'); })
+                .catch(function() { prompt('Copiez ces identifiants :', txt.replace(/\n/g, ' · ')); });
         }
 
         // ── COMPTES DE TEST (2026-12-01) ───────────────────────────────
