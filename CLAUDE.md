@@ -323,13 +323,13 @@ tiers. Verdicts : `blocked` (refus 400 `image_blocked`), `review` → stocké `m
 - Admin → Étudiants : `reject` sert aussi à « Demander un nouveau justificatif » et « Retirer la
   vérification » (motif envoyé à l'étudiant).
 
-## Admin → Prospects = recrutement de PRESTATAIRES (plus d'entreprises clientes)
-- Recherche Google Places par métier GENESIS (`PROSPECT_TYPE_QUERIES`, clés = PARTNER_TYPES),
-  score de recrutement /9 (`prospectRecruitScore`), établissements fermés ignorés.
-- `findPartnerForProspect` (e-mail, téléphone, site) : un prospect inscrit passe en `converted`
-  (« Inscrit sur GENESIS ») à chaque GET. `prospects` est persisté dans MongoDB.
-- Messages d'invitation (e-mail + message court à copier pour Instagram/TikTok) : 5 %, sans
-  abonnement, inscription gratuite, lien partner-register.html, mention « STOP ».
+## Admin → Prospects = trouver des CLIENTS et des PRESTATAIRES (refonte du 2026-12-17)
+- Trois onglets de public (`server/prospecting.js`, logique pure) : Clients entreprises (secteurs : restaurants, commerces, beauté, sport, hôtels, lieux de réception, immobilier, cabinets, start-up, formation, artisans), Clients particuliers, Prestataires (métiers de `PARTNER_TYPES`, profil Tous / Freelances / Entreprises = requête Google différente). Catégories rangées par domaine (`CATEGORIES`, `domain`) ; les requêtes Google ne sortent jamais du serveur (`publicCategories`).
+- PARTICULIERS : jamais démarchés directement par e-mail (accord préalable obligatoire, CNIL / art. L.34-5 CPCE ; Google Maps ne liste d'ailleurs pas de particuliers). L'onglet cherche les STRUCTURES qui les réunissent (BDE, écoles, résidences étudiantes, associations, tiers-lieux, wedding planners) et le message propose un partenariat. Ne pas ajouter de source de contacts personnels.
+- UNE RECHERCHE REMPLACE LES RÉSULTATS DU MÊME PUBLIC (demande FA GENESIS) : `Prospecting.applySearch` supprime les prospects non suivis du public et retire les suivis de l'affichage (`in_results:false`). « Suivi » (`isTracked` : statut ≠ new, note, contact, désinscription) n'est JAMAIS effacé par une recherche, sinon on recontacterait quelqu'un ou on perdrait une désinscription. Anciennes fiches sans `segment` = prestataires.
+- E-MAILS : `POST /api/admin/prospects/mailing` (10 ids max par appel, l'admin envoie par lots ; `{nom}` personnalisé) et `/:id/send-email`. Règles dans `mailBlockReason` : jamais un désinscrit ni une adresse désinscrite sur une autre fiche, jamais un inscrit, jamais deux fois dans un envoi groupé (un e-mail individuel peut relancer). Lien de désinscription + en-tête `List-Unsubscribe` ajoutés par le SERVEUR à chaque envoi (`optout_token` aléatoire, jamais renvoyé à l'admin) → `GET /api/prospects/optout/:token` (public) : `optout:true`, écarté, impossible de le remettre « À contacter » ou de le supprimer (409). Plafond `PROSPECT_DAILY_MAX` (150/jour par défaut, compté dans `contacts[]`) pour protéger la réputation d'envoi. `sendViaBrevo` transmet `headers`.
+- `findPartnerForProspect` (prestataires) / `findUserForProspect` (clients) : un prospect inscrit passe en `converted`. Liens d'inscription : prestataires `partner-register.html?src=invitation`, entreprises `register.html?src=prospection_entreprise`, structures `/?src=prospection_relais` (tous comptés « Invitation (prospection) » dans Croissance).
+- Textes des modèles (admin.html : `prospectEmailText`, `prospectEmailSubject`, `prospectDmText`) : aucune réduction, aucun chiffre, aucune promesse invérifiable ; le paiement est décrit « contrat pour chaque prestation + paiement sécurisé (GENESIS SAFE™) », jamais « argent bloqué jusqu'à la validation » (faux pour l'acompte). Tests : scratchpad `prospect_test.js` (41) + `zoom/prospects_admin_check.js` (navigateur).
 
 ## Notifications d'offres (nouveaux prestataires + promos) — accord obligatoire, plafonds
 - `runDiscoveryPushes` (server.js) : 1 passage/jour entre 18 h 30 et 21 h (heure de Paris), verrou

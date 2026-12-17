@@ -612,7 +612,7 @@ function buildAnalysisSystemPrompt() {
         '',
         'CE QUE L’ÉQUIPE PEUT FAIRE (channel) :',
         '- reseaux_sociaux : publication Instagram, TikTok, LinkedIn ou Facebook (draft_kind post).',
-        '- prospection : inviter des professionnels d’un métier via l’onglet Prospects de l’admin (draft_kind message_prive ou email ; recruit_type = le métier visé, sinon chaîne vide).',
+        '- prospection : onglet Prospects de l’admin, trois publics — entreprises clientes (par secteur), structures qui réunissent des particuliers (associations étudiantes, écoles, résidences, associations ; JAMAIS un particulier démarché directement par e-mail) ou professionnels d’un métier à inviter (draft_kind message_prive ou email ; recruit_type = le métier visé pour un prestataire, sinon chaîne vide). E-mail de prospection = toujours une possibilité de refus (« STOP » ; lien de désinscription ajouté par le serveur).',
         '- evenement : créer un événement GENESIS (atelier, soirée, webinaire) dans l’onglet Événements.',
         '- annonce_app : annonce dans l’application (onglet Nouvelles fonctionnalités) — envoyée en notification seulement aux personnes qui ont accepté « Nouveautés et promos ».',
         '- parrainage : encourager les clients ou prestataires actuels à parrainer (points QG uniquement).',

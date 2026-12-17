@@ -137,6 +137,7 @@ async function sendViaBrevo(mailOptions) {
         const replyEmail = typeof mailOptions.replyTo === 'string' ? mailOptions.replyTo : mailOptions.replyTo.address;
         body.replyTo = { email: replyEmail };
     }
+    if (mailOptions.headers && typeof mailOptions.headers === 'object') body.headers = mailOptions.headers;
 
     console.log(`[EMAIL] Brevo API -> ${body.to[0].email} | Sujet: ${body.subject}`);
 
@@ -2590,7 +2591,9 @@ async function sendOtpSms(phone, otpCode) {
 /**
  * Envoi d'un email de prospection B2B depuis l'admin vers un prospect repéré.
  */
-async function sendProspectContactEmail(prospect, subject, bodyText) {
+// opts.unsubscribeUrl : lien de désinscription (obligatoire pour la prospection, ajouté par le serveur).
+async function sendProspectContactEmail(prospect, subject, bodyText, opts) {
+    opts = opts || {};
     try {
         if (!transporter) {
             initializeTransporter();
@@ -2598,6 +2601,8 @@ async function sendProspectContactEmail(prospect, subject, bodyText) {
         }
         var bodyHtml = String(bodyText).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g, '<br>');
         var content = '<p style="color:#333333;font-size:15px;line-height:1.8;">' + bodyHtml + '</p>';
+        var unsub = /^https:\/\/[^\s"<>]+$/.test(String(opts.unsubscribeUrl || '')) ? String(opts.unsubscribeUrl) : '';
+        if (unsub) content += '<p style="color:#888888;font-size:12px;line-height:1.6;margin-top:24px;">Vous ne souhaitez plus recevoir nos messages ? <a href="' + unsub + '" style="color:#888888;">Se désinscrire</a></p>';
         var html = getEmailTemplate(content, subject);
         var adminEmail = process.env.EMAIL_ADMIN_ADDRESS || process.env.EMAIL_FROM_ADDRESS || process.env.SMTP_USER;
         var mailOptions = {
@@ -2607,6 +2612,7 @@ async function sendProspectContactEmail(prospect, subject, bodyText) {
             subject: subject,
             html: html
         };
+        if (unsub) mailOptions.headers = { 'List-Unsubscribe': '<' + unsub + '>' };
         var result = await transporter.sendMail(mailOptions);
         console.log('[EMAIL] Prospect contacté : ' + prospect.email + ' | sujet : ' + subject);
         return { success: true, messageId: result.messageId };

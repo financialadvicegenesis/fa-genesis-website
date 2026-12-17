@@ -35,6 +35,7 @@ const JerVoice = require('./jeremie-voice');
 const jeremieVoice = JerVoice.createVoice();
 // Comptes vitrine (marketing) : niveau maximal sans fausse activité, voir showcase.js
 const Showcase = require('./showcase');
+const Prospecting = require('./prospecting');
 const mps = require('./services/marketplace-payment-service');
 const scp = require('./services/stripe-connect-provider');
 const payoutRouting = require('./services/payout-routing-service');
@@ -26881,7 +26882,7 @@ app.post('/api/admin/payouts/:id/mark-sent', (req, res) => {
 });
 
 // ============================================================
-// PROSPECTS — Outil de repérage B2B Montpellier
+// PROSPECTS — clients (entreprises, particuliers via structures) et prestataires
 // ============================================================
 
 async function extractEmailFromWebsite(websiteUrl) {
@@ -26931,36 +26932,11 @@ async function extractEmailFromWebsite(websiteUrl) {
     return null;
 }
 
-// Prospection de PRESTATAIRES à inviter sur GENESIS (photographes, vidéastes, marketeurs…), plus
-// d'entreprises clientes : la recherche porte sur les métiers de l'annuaire (PARTNER_TYPES).
-// Requêtes Google Places par métier (le libellé seul donne de mauvais résultats pour certains).
-var PROSPECT_TYPE_QUERIES = {
-    photographer: 'photographe',
-    videographer: 'vidéaste réalisateur vidéo',
-    marketer: 'agence marketing digital',
-    media: 'agence de communication',
-    community_manager: 'community manager',
-    graphiste: 'graphiste',
-    developpeur_web: 'création site internet développeur web',
-    pilote_drone: 'pilote drone prise de vue',
-    consultant: 'consultant en stratégie entreprise',
-    coworking: 'espace coworking',
-    animateur_evenementiel: 'animateur événementiel DJ',
-    influencer: 'agence influenceurs créateurs de contenu'
-};
-var PROSPECT_SCORE_MAX = 9;
-// Score de recrutement /9 : un bon candidat est un professionnel actif, bien noté, avec des
-// réalisations visibles, et qui gagnerait à recevoir plus de clients (pas une grande enseigne).
-function prospectRecruitScore(pl) {
-    var rating = pl.rating || 0, reviews = pl.userRatingCount || 0, photos = pl.photos ? pl.photos.length : 0;
-    var score = 0;
-    if (!rating) score += 1; else if (rating >= 4.5) score += 3; else if (rating >= 4) score += 2; else if (rating >= 3.5) score += 1;
-    if (reviews <= 50) score += 2; else if (reviews <= 150) score += 1;
-    if (photos >= 5) score += 2; else if (photos >= 1) score += 1;
-    if (pl.websiteUri) score += 1;
-    if (pl.nationalPhoneNumber || pl.internationalPhoneNumber) score += 1;
-    return Math.min(score, PROSPECT_SCORE_MAX);
-}
+// Prospection (2026-12-17, demande FA GENESIS) : trois publics — Clients entreprises, Clients
+// particuliers (via les structures qui les réunissent : jamais de démarchage direct d'un
+// particulier par e-mail, CNIL), Prestataires (freelances ou entreprises). Catégories, requêtes
+// Google et score : server/prospecting.js. Une nouvelle recherche REMPLACE les résultats du même
+// public ; les prospects suivis (statut, note, contact, désinscription) restent dans « Suivi ».
 function _prospectDigits(v) { var d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; }
 function _prospectDomain(u) {
     try { return String(u || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0].toLowerCase(); } catch (e) { return ''; }
@@ -26976,28 +26952,58 @@ function findPartnerForProspect(pr, partners) {
         return false;
     }) || null;
 }
+// Prospect client déjà inscrit comme client (même e-mail ou même téléphone) ?
+function findUserForProspect(pr, users) {
+    var email = (pr.email || '').toLowerCase(), tel = _prospectDigits(pr.phone);
+    if (!email && !tel) return null;
+    return (users || []).find(function(u) {
+        if (email && (u.email || '').toLowerCase() === email) return true;
+        if (tel && (_prospectDigits(u.telephone) === tel || _prospectDigits(u.phone) === tel)) return true;
+        return false;
+    }) || null;
+}
+function _prospectMatch(pr, partners, users) {
+    if (Prospecting.segmentOf(pr) === 'provider') {
+        var p = findPartnerForProspect(pr, partners);
+        return p ? { kind: 'partner', id: p.id, name: ((p.prenom || '') + ' ' + (p.nom || '')).trim(), status: p.accountStatus || null } : null;
+    }
+    var u = findUserForProspect(pr, users);
+    return u ? { kind: 'client', id: u.id, name: ((u.prenom || '') + ' ' + (u.nom || '')).trim(), status: null } : null;
+}
 
 /**
  * GET /api/admin/prospects
- * Chaque prospect est rapproché des prestataires inscrits : un prospect qui s'est inscrit passe
- * automatiquement en « Inscrit sur GENESIS » (statut converted).
+ * Tous les prospects (résultats en cours + suivi), rapprochés des comptes inscrits : un prospect
+ * inscrit passe en « Inscrit sur GENESIS » (converted).
  */
 app.get('/api/admin/prospects', (req, res) => {
     try {
         var prospects = loadProspects();
         var partners = loadPartners();
+        var users = loadUsers();
         var changed = false;
         prospects.forEach(function(pr) {
-            var match = findPartnerForProspect(pr, partners);
-            var pid = match ? match.id : null;
+            if (!pr.segment) { pr.segment = 'provider'; changed = true; }
+            var m = _prospectMatch(pr, partners, users);
+            var pid = m && m.kind === 'partner' ? m.id : null;
+            var uid = m && m.kind === 'client' ? m.id : null;
             if ((pr.partner_id || null) !== pid) { pr.partner_id = pid; changed = true; }
-            if (match && pr.status !== 'converted' && pr.status !== 'dismissed') { pr.status = 'converted'; pr.converted_at = new Date().toISOString(); changed = true; }
-            pr.partner_name = match ? ((match.prenom || '') + ' ' + (match.nom || '')).trim() : null;
-            pr.partner_status = match ? (match.accountStatus || null) : null;
+            if ((pr.client_user_id || null) !== uid) { pr.client_user_id = uid; changed = true; }
+            if (m && pr.status !== 'converted' && pr.status !== 'dismissed') { pr.status = 'converted'; pr.converted_at = new Date().toISOString(); changed = true; }
+            pr.partner_name = m ? m.name : null;
+            pr.partner_status = m ? m.status : null;
         });
         if (changed) saveProspects(prospects);
         prospects.sort(function(a, b) { return (b.score || 0) - (a.score || 0); });
-        res.json({ success: true, prospects: prospects, score_max: PROSPECT_SCORE_MAX, types: PARTNER_TYPES.filter(function(t) { return PROSPECT_TYPE_QUERIES[t.value]; }) });
+        res.json({
+            success: true,
+            prospects: prospects.map(function(p) { var o = Object.assign({}, p); delete o.optout_token; return o; }),
+            score_max: Prospecting.SCORE_MAX,
+            segments: Prospecting.SEGMENT_LABELS,
+            categories: Prospecting.publicCategories(),
+            sent_today: Prospecting.sentToday(prospects),
+            daily_max: Prospecting.dailyMax()
+        });
     } catch (err) {
         console.error('[API] Erreur admin/prospects:', err);
         res.status(500).json({ error: 'Erreur serveur' });
@@ -27006,29 +27012,32 @@ app.get('/api/admin/prospects', (req, res) => {
 
 /**
  * POST /api/admin/prospects/search
- * Recherche Google Places de professionnels d'un métier GENESIS dans une zone.
- * Body: { partner_type: "photographer", zone: "Montpellier", keywords: "mariage" }
+ * Body: { segment, category, zone, keywords, profile (prestataires : all | freelance | company) }
+ * Les résultats précédents du même public sont remplacés.
  */
 app.post('/api/admin/prospects/search', async (req, res) => {
     try {
-        var partnerType = (req.body.partner_type || req.body.category || '').trim();
-        var zone = (req.body.zone || 'Montpellier').trim().slice(0, 80) || 'Montpellier';
-        var keywords = (req.body.keywords || '').trim().slice(0, 60);
-        var baseQuery = PROSPECT_TYPE_QUERIES[partnerType];
-        if (!baseQuery) return res.status(400).json({ error: 'Choisissez un métier.' });
+        var segment = String(req.body.segment || 'provider');
+        if (Prospecting.SEGMENTS.indexOf(segment) === -1) return res.status(400).json({ error: 'Public inconnu.' });
+        var catKey = String(req.body.category || req.body.partner_type || '').trim();
+        var cat = Prospecting.findCategory(segment, catKey);
+        if (!cat) return res.status(400).json({ error: 'Choisissez une catégorie.' });
+        var zone = String(req.body.zone || 'Montpellier').trim().slice(0, 80) || 'Montpellier';
+        var keywords = String(req.body.keywords || '').trim().slice(0, 60);
+        var profile = Prospecting.PROVIDER_PROFILES.indexOf(req.body.profile) !== -1 ? req.body.profile : 'all';
+        if (segment !== 'provider') profile = 'all';
 
         var apiKey = process.env.GOOGLE_PLACES_API_KEY;
         if (!apiKey) {
-            return res.status(503).json({ error: 'Recherche indisponible : la clé GOOGLE_PLACES_API_KEY n\'est pas configurée dans les variables d\'environnement Render.', results: [] });
+            return res.status(503).json({ error: 'Recherche indisponible : la clé GOOGLE_PLACES_API_KEY n’est pas configurée dans les variables d’environnement Render.' });
         }
 
         var body = {
-            textQuery: baseQuery + (keywords ? ' ' + keywords : '') + ' ' + zone,
+            textQuery: Prospecting.buildQuery(segment, catKey, { zone: zone, keywords: keywords, profile: profile }),
             maxResultCount: 20,
             languageCode: 'fr'
         };
-        // Biais géographique seulement pour Montpellier : pour une autre ville (Lyon, Libreville…),
-        // la ville dans la requête suffit — l'ancien cercle fixe autour de Montpellier faussait les résultats.
+        // Biais géographique seulement pour Montpellier : pour une autre ville, la ville dans la requête suffit.
         if (/montpellier/i.test(zone)) body.locationBias = { circle: { center: { latitude: 43.6117, longitude: 3.8767 }, radius: 20000.0 } };
         var r = await fetch('https://places.googleapis.com/v1/places:searchText', {
             method: 'POST',
@@ -27039,30 +27048,33 @@ app.post('/api/admin/prospects/search', async (req, res) => {
             },
             body: JSON.stringify(body)
         });
-
         var data = await r.json();
         if (!r.ok) {
             console.error('[PROSPECTS] Google Places error:', JSON.stringify(data));
             return res.status(502).json({ error: 'Erreur Google Places : ' + ((data.error && data.error.message) || r.status) });
         }
 
-        var places = data.places || [];
-        var prospects = loadProspects();
+        var all = data.places || [];
+        var closed = 0;
+        var places = all.filter(function(pl) {
+            if (pl.businessStatus && pl.businessStatus !== 'OPERATIONAL') { closed++; return false; }
+            return true;
+        });
+        var nowIso = new Date().toISOString();
+        var search = { id: 'SRCH-' + uuidv4().slice(0, 8), segment: segment, category: catKey, category_label: cat.label, zone: zone, keywords: keywords, profile: profile, at: nowIso };
         var partners = loadPartners();
-        var existingIds = {};
-        prospects.forEach(function(p) { existingIds[p.place_id] = true; });
-        var newCount = 0, alreadyPartner = 0, closed = 0;
-
-        places.forEach(function(pl) {
-            if (existingIds[pl.id]) return;
-            if (pl.businessStatus && pl.businessStatus !== 'OPERATIONAL') { closed++; return; }
-            var pr = {
+        var users = loadUsers();
+        var applied = Prospecting.applySearch(loadProspects(), segment, places, search, function(pl) {
+            return {
                 id: uuidv4(),
                 place_id: pl.id,
                 name: (pl.displayName && pl.displayName.text) || 'Inconnu',
                 address: pl.formattedAddress || '',
-                partner_type: partnerType,
-                category: (PARTNER_TYPES.find(function(t) { return t.value === partnerType; }) || {}).label || partnerType,
+                category_key: catKey,
+                partner_type: segment === 'provider' ? catKey : null,
+                category: cat.label,
+                domain: cat.domain,
+                profile: profile,
                 keywords: keywords,
                 phone: pl.nationalPhoneNumber || pl.internationalPhoneNumber || null,
                 website: pl.websiteUri || null,
@@ -27070,22 +27082,26 @@ app.post('/api/admin/prospects/search', async (req, res) => {
                 photos_count: pl.photos ? pl.photos.length : 0,
                 rating: pl.rating || 0,
                 reviews_count: pl.userRatingCount || 0,
-                score: prospectRecruitScore(pl),
+                score: Prospecting.score(segment, pl),
                 status: 'new',
                 notes: '',
                 email: null,
                 email_source: null,
-                found_at: new Date().toISOString(),
+                found_at: nowIso,
                 searched_zone: zone
             };
-            var match = findPartnerForProspect(pr, partners);
-            if (match) { pr.partner_id = match.id; pr.status = 'converted'; pr.converted_at = pr.found_at; alreadyPartner++; }
-            prospects.push(pr);
-            newCount++;
         });
-
-        saveProspects(prospects);
-        res.json({ success: true, added: newCount, already_partner: alreadyPartner, closed_skipped: closed, total_found: places.length });
+        var already = 0;
+        applied.results.forEach(function(pr) {
+            var m = _prospectMatch(pr, partners, users);
+            if (m) {
+                already++;
+                if (m.kind === 'partner') pr.partner_id = m.id; else pr.client_user_id = m.id;
+                if (pr.status !== 'dismissed' && pr.status !== 'converted') { pr.status = 'converted'; pr.converted_at = nowIso; }
+            }
+        });
+        saveProspects(applied.prospects);
+        res.json({ success: true, search: search, total_found: all.length, results: applied.results.length, added: applied.added, kept: applied.kept, already_registered: already, closed_skipped: closed });
     } catch (err) {
         console.error('[API] Erreur prospects/search:', err);
         res.status(500).json({ error: 'Erreur serveur' });
@@ -27093,8 +27109,7 @@ app.post('/api/admin/prospects/search', async (req, res) => {
 });
 
 /**
- * PATCH /api/admin/prospects/:id
- * Met à jour le statut et/ou les notes d'un prospect.
+ * PATCH /api/admin/prospects/:id — statut et/ou notes.
  */
 app.patch('/api/admin/prospects/:id', (req, res) => {
     try {
@@ -27104,13 +27119,16 @@ app.patch('/api/admin/prospects/:id', (req, res) => {
         var valid = ['new', 'to_contact', 'contacted', 'converted', 'dismissed'];
         if (req.body.status !== undefined) {
             if (!valid.includes(req.body.status)) return res.status(400).json({ error: 'Statut invalide' });
+            // Une désinscription est définitive : le prospect reste écarté.
+            if (prospects[idx].optout && req.body.status !== 'dismissed') return res.status(409).json({ error: 'Ce contact s’est désinscrit : il ne peut plus être recontacté.' });
             prospects[idx].status = req.body.status;
         }
         if (req.body.notes !== undefined) {
             prospects[idx].notes = String(req.body.notes).slice(0, 2000);
         }
         saveProspects(prospects);
-        res.json({ success: true, prospect: prospects[idx] });
+        var o = Object.assign({}, prospects[idx]); delete o.optout_token;
+        res.json({ success: true, prospect: o });
     } catch (err) {
         console.error('[API] Erreur PATCH prospect:', err);
         res.status(500).json({ error: 'Erreur serveur' });
@@ -27119,7 +27137,7 @@ app.patch('/api/admin/prospects/:id', (req, res) => {
 
 /**
  * POST /api/admin/prospects/:id/find-email
- * Cherche un email publié sur le site web du prospect (uniquement mailto: et emails visibles).
+ * Cherche une adresse publiée sur le site du prospect (mailto: et adresses visibles seulement).
  */
 app.post('/api/admin/prospects/:id/find-email', async (req, res) => {
     try {
@@ -27127,17 +27145,21 @@ app.post('/api/admin/prospects/:id/find-email', async (req, res) => {
         var idx = prospects.findIndex(function(p) { return p.id === req.params.id; });
         if (idx === -1) return res.status(404).json({ error: 'Prospect non trouvé' });
         var website = prospects[idx].website;
-        if (!website) return res.status(400).json({ error: 'Ce prospect n\'a pas de site web' });
+        if (!website) return res.status(400).json({ error: 'Ce prospect n’a pas de site web' });
         if (!website.startsWith('http')) website = 'https://' + website;
 
         var result = await extractEmailFromWebsite(website);
         if (result) {
+            // Relecture : une autre recherche d'adresse a pu enregistrer entre-temps.
+            prospects = loadProspects();
+            idx = prospects.findIndex(function(p) { return p.id === req.params.id; });
+            if (idx === -1) return res.status(404).json({ error: 'Prospect non trouvé' });
             prospects[idx].email = result.email;
             prospects[idx].email_source = result.source;
             saveProspects(prospects);
             res.json({ success: true, email: result.email, source: result.source });
         } else {
-            res.json({ success: false, message: 'Aucun email publié trouvé sur ce site' });
+            res.json({ success: false, message: 'Aucune adresse publiée sur ce site' });
         }
     } catch (err) {
         console.error('[API] Erreur find-email:', err);
@@ -27145,36 +27167,39 @@ app.post('/api/admin/prospects/:id/find-email', async (req, res) => {
     }
 });
 
+// Envoi d'UN e-mail de prospection (lien de désinscription toujours ajouté par le serveur).
+async function _sendProspectMail(prospects, p, subject, body) {
+    if (!p.optout_token) p.optout_token = require('crypto').randomBytes(16).toString('hex');
+    var unsub = Prospecting.relayBase() + '/api/prospects/optout/' + p.optout_token;
+    var result = await emailService.sendProspectContactEmail(p, Prospecting.personalize(subject, p), Prospecting.personalize(body, p), { unsubscribeUrl: unsub });
+    if (!result || !result.success) return { ok: false, error: (result && (result.error || result.reason)) || 'inconnu' };
+    var nowIso = new Date().toISOString();
+    if (p.status === 'new' || p.status === 'to_contact') p.status = 'contacted';
+    p.last_contact_at = nowIso;
+    p.contacts = (p.contacts || []).concat([{ at: nowIso, subject: Prospecting.personalize(subject, p).slice(0, 200) }]).slice(-10);
+    return { ok: true };
+}
+
 /**
- * POST /api/admin/prospects/:id/send-email
- * Envoie un email de prospection à l'entreprise via le service SMTP/Brevo existant.
- * Body: { subject, body }
+ * POST /api/admin/prospects/:id/send-email — Body: { subject, body }
  */
 app.post('/api/admin/prospects/:id/send-email', async (req, res) => {
     try {
         var prospects = loadProspects();
-        var idx = prospects.findIndex(function(p) { return p.id === req.params.id; });
-        if (idx === -1) return res.status(404).json({ error: 'Prospect non trouvé' });
-        var prospect = prospects[idx];
-        if (!prospect.email) return res.status(400).json({ error: 'Aucun email renseigné pour ce prospect' });
-
-        var subject = (req.body.subject || '').trim();
-        var body    = (req.body.body    || '').trim();
+        var p = prospects.find(function(x) { return x.id === req.params.id; });
+        if (!p) return res.status(404).json({ error: 'Prospect non trouvé' });
+        var subject = String(req.body.subject || '').trim().slice(0, 200);
+        var body = String(req.body.body || '').trim().slice(0, 8000);
         if (!subject) return res.status(400).json({ error: 'Objet requis' });
-        if (!body)    return res.status(400).json({ error: 'Corps du message requis' });
-
-        var result = await emailService.sendProspectContactEmail(prospect, subject, body);
-        if (!result.success) {
-            return res.status(500).json({ error: 'Erreur d\'envoi : ' + (result.error || result.reason || 'inconnu') });
-        }
-
-        // Passer automatiquement en statut "Contacté"
-        if (prospects[idx].status === 'new' || prospects[idx].status === 'to_contact') {
-            prospects[idx].status = 'contacted';
-        }
-        prospects[idx].last_contact_at = new Date().toISOString();
+        if (!body) return res.status(400).json({ error: 'Corps du message requis' });
+        var why = Prospecting.mailBlockReason(p, prospects);
+        // Un e-mail individuel peut relancer un prospect déjà contacté (choix de l'équipe), jamais un désinscrit.
+        if (why && why !== 'déjà contacté' && why !== 'adresse déjà contactée') return res.status(409).json({ error: 'Envoi impossible : ' + why + '.' });
+        if (Prospecting.sentToday(prospects) >= Prospecting.dailyMax()) return res.status(429).json({ error: 'Limite du jour atteinte (' + Prospecting.dailyMax() + ' e-mails de prospection).' });
+        var sent = await _sendProspectMail(prospects, p, subject, body);
+        if (!sent.ok) return res.status(500).json({ error: 'Erreur d’envoi : ' + sent.error });
         saveProspects(prospects);
-        res.json({ success: true });
+        res.json({ success: true, status: p.status });
     } catch (err) {
         console.error('[API] Erreur send-email prospect:', err);
         res.status(500).json({ error: 'Erreur serveur' });
@@ -27182,20 +27207,91 @@ app.post('/api/admin/prospects/:id/send-email', async (req, res) => {
 });
 
 /**
- * DELETE /api/admin/prospects/:id
- * Supprime un prospect de la table.
+ * POST /api/admin/prospects/mailing — Body: { ids: [...] (10 max par appel), subject, body }
+ * {nom} = nom de l'établissement. Ne part qu'aux prospects jamais contactés, non désinscrits,
+ * non inscrits ; l'app envoie la liste par lots de 10 (délai Cloudflare de 100 s).
+ */
+app.post('/api/admin/prospects/mailing', async (req, res) => {
+    try {
+        var ids = Array.isArray(req.body.ids) ? req.body.ids.slice(0, 10).map(String) : [];
+        var subject = String(req.body.subject || '').trim().slice(0, 200);
+        var body = String(req.body.body || '').trim().slice(0, 8000);
+        if (!ids.length) return res.status(400).json({ error: 'Aucun destinataire.' });
+        if (!subject || !body) return res.status(400).json({ error: 'Objet et message requis.' });
+        var prospects = loadProspects();
+        var max = Prospecting.dailyMax();
+        var out = { sent: [], skipped: [], failed: [], limit_reached: false };
+        for (var i = 0; i < ids.length; i++) {
+            var p = prospects.find(function(x) { return x.id === ids[i]; });
+            var why = Prospecting.mailBlockReason(p, prospects);
+            if (why) { out.skipped.push({ id: ids[i], reason: why }); continue; }
+            if (Prospecting.sentToday(prospects) >= max) { out.limit_reached = true; out.skipped.push({ id: ids[i], reason: 'limite du jour atteinte' }); continue; }
+            var sent = await _sendProspectMail(prospects, p, subject, body);
+            if (sent.ok) out.sent.push(p.id); else out.failed.push({ id: p.id, reason: sent.error });
+        }
+        if (out.sent.length) {
+            // Relecture puis report des seuls champs d'envoi (une recherche a pu tourner pendant l'envoi).
+            var fresh = loadProspects();
+            prospects.forEach(function(p) {
+                if (out.sent.indexOf(p.id) === -1) return;
+                var f = fresh.find(function(x) { return x.id === p.id; });
+                if (!f) return;
+                f.status = p.status; f.last_contact_at = p.last_contact_at; f.contacts = p.contacts; f.optout_token = p.optout_token;
+            });
+            saveProspects(fresh);
+        }
+        out.sent_today = Prospecting.sentToday(loadProspects());
+        out.daily_max = max;
+        res.json(Object.assign({ success: true }, out));
+    } catch (err) {
+        console.error('[API] Erreur prospects/mailing:', err);
+        res.status(500).json({ error: 'Erreur serveur' });
+    }
+});
+
+/**
+ * DELETE /api/admin/prospects/:id — jamais pour un contact désinscrit (sa désinscription serait perdue).
  */
 app.delete('/api/admin/prospects/:id', (req, res) => {
     try {
         var prospects = loadProspects();
         var idx = prospects.findIndex(function(p) { return p.id === req.params.id; });
         if (idx === -1) return res.status(404).json({ error: 'Prospect non trouvé' });
+        if (prospects[idx].optout) return res.status(409).json({ error: 'Ce contact s’est désinscrit : il reste dans la liste pour ne jamais être recontacté.' });
         prospects.splice(idx, 1);
         saveProspects(prospects);
         res.json({ success: true });
     } catch (err) {
         console.error('[API] Erreur DELETE prospect:', err);
         res.status(500).json({ error: 'Erreur serveur' });
+    }
+});
+
+// Lien de désinscription des e-mails de prospection (public, jeton aléatoire par contact).
+function _optoutPage(title, text) {
+    return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' + title + '</title>'
+        + '<style>body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0a0a0a;color:#eee;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}main{max-width:440px;text-align:center}h1{font-size:20px;color:#FFD700;margin:0 0 12px}p{font-size:15px;line-height:1.6;color:#ccc;margin:0}</style>'
+        + '</head><body><main><h1>' + title + '</h1><p>' + text + '</p></main></body></html>';
+}
+app.get('/api/prospects/optout/:token', (req, res) => {
+    try {
+        var token = String(req.params.token || '');
+        res.set('Cache-Control', 'no-store');
+        if (!/^[a-f0-9]{32}$/.test(token)) return res.status(404).send(_optoutPage('Lien invalide', 'Ce lien de désinscription n’est pas valable.'));
+        var prospects = loadProspects();
+        var p = prospects.find(function(x) { return x.optout_token === token; });
+        if (!p) return res.status(404).send(_optoutPage('Lien invalide', 'Ce lien de désinscription n’est pas valable.'));
+        if (!p.optout) {
+            p.optout = true;
+            p.optout_at = new Date().toISOString();
+            p.status = 'dismissed';
+            saveProspects(prospects);
+            console.log('[PROSPECTS] Désinscription : ' + p.id);
+        }
+        res.send(_optoutPage('Désinscription confirmée', 'Vous ne recevrez plus de message de prospection de GENESIS.'));
+    } catch (err) {
+        console.error('[API] Erreur prospects/optout:', err);
+        res.status(500).send(_optoutPage('Erreur', 'Réessayez dans quelques instants.'));
     }
 });
 

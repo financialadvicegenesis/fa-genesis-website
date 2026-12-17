@@ -798,6 +798,35 @@
         .btn-review:hover { background: #4ade80; }
         .btn-ghost { background: transparent; color: #e0e0e0; border: 1px solid rgba(255,255,255,.18); border-radius: 9px; font-weight: 800; font-family: 'Space Grotesk', sans-serif; cursor: pointer; transition: background .15s, border-color .15s; }
         .btn-ghost:hover { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.35); }
+        /* Prospects (2026-12-17) : trois publics, catégories par domaine, résultats remplacés à chaque recherche. */
+        .ps-card { background: #0d0d0d; border: 1px solid rgba(255,215,0,.15); border-radius: 14px; padding: 18px 20px; margin-bottom: 20px; }
+        .ps-note { font-size: 12.5px; color: #fbbf24; background: rgba(245,158,11,.08); border: 1px solid rgba(245,158,11,.3); border-radius: 10px; padding: 9px 12px; margin: 0 0 14px; line-height: 1.5; }
+        .ps-domains { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px 22px; margin-bottom: 16px; }
+        .ps-domain-title { font-size: 10.5px; font-weight: 900; text-transform: uppercase; letter-spacing: .8px; color: #8a8a8a; margin-bottom: 7px; }
+        .ps-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+        .ps-field { display: flex; flex-direction: column; gap: 5px; }
+        .ps-label { font-size: 10.5px; font-weight: 900; text-transform: uppercase; letter-spacing: .8px; color: #8a8a8a; }
+        .ps-input { background: #161616; border: 1px solid #333; color: #fff; padding: 8px 12px; font-size: 13px; border-radius: 9px; }
+        .ps-input:focus { outline: none; border-color: rgba(255,215,0,.6); }
+        .ps-search-btn { padding: 9px 22px; font-size: 13px; font-weight: 900; border-radius: 9px; cursor: pointer; }
+        .ps-search-btn[disabled] { opacity: .6; cursor: wait; }
+        .ps-status { font-size: 12.5px; font-weight: 700; margin-top: 10px; min-height: 1em; }
+        .ps-muted { color: #777; font-size: 12px; }
+        .ps-count { font-variant-numeric: tabular-nums; color: #FFD700; font-weight: 900; }
+        .ps-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; min-height: 34px; }
+        .ps-toolbar .ps-summary { font-size: 12.5px; color: #bbb; font-weight: 700; margin-right: auto; }
+        .ps-toolbar .btn-ghost, .ps-toolbar .neo-btn-yellow { padding: 7px 14px; font-size: 12px; }
+        .ps-toolbar .neo-btn-yellow { border-radius: 9px; font-weight: 900; cursor: pointer; }
+        .ps-toolbar .neo-btn-yellow[disabled] { opacity: .45; cursor: not-allowed; }
+        .ps-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .ps-table th { padding: 10px 8px; text-align: left; font-size: 11px; font-weight: 900; text-transform: uppercase; color: #FFD700; white-space: nowrap; border-bottom: 2px solid rgba(255,215,0,.3); }
+        .ps-table td { padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,.05); vertical-align: top; }
+        .ps-table input[type=checkbox] { width: 16px; height: 16px; accent-color: #FFD700; cursor: pointer; }
+        .ps-table input[type=checkbox][disabled] { cursor: not-allowed; opacity: .3; }
+        .ps-empty { text-align: center; padding: 3rem 1rem !important; color: #666; font-weight: 800; }
+        .ps-act { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+        .ps-act a, .ps-act .ps-link { font-size: 11px; white-space: nowrap; background: none; border: none; padding: 0; cursor: pointer; text-align: left; }
+        .ps-act .btn-ghost, .ps-act .neo-btn-yellow { font-size: 11px; padding: 4px 10px; white-space: nowrap; border-radius: 8px; cursor: pointer; }
 
         /* 13 ── Exception finale : jaune toujours visible et lisible */
         #adminPanel .neo-btn-yellow,
@@ -2144,81 +2173,66 @@
 
             <!-- ===== SECTION PROSPECTS ===== -->
             <div id="prospectsSection" class="container mx-auto max-w-7xl" style="display: none;">
-                <h2 class="text-3xl font-black mb-2" style="font-family:'Playfair Display',serif;">
-                    <i class="fas fa-crosshairs mr-3" style="color:var(--genesis-yellow);"></i>PROSPECTS
+                <h2 class="text-3xl font-black mb-6">
+                    <i class="fas fa-crosshairs mr-3"></i>PROSPECTS
                 </h2>
-                <p style="color:#888;font-size:13px;margin-bottom:20px;max-width:820px;line-height:1.6;">Trouvez des professionnels (photographes, vidéastes, marketeurs, graphistes…) à inviter sur GENESIS pour qu'ils s'inscrivent et reçoivent rapidement leurs premiers clients. <strong style="color:#ccc;">Score /9</strong> : plus il est élevé, meilleur est le candidat (bien noté, réalisations visibles, encore de la place pour de nouveaux clients). Un prospect qui s'inscrit passe automatiquement en « Inscrit sur GENESIS ».</p>
+                <!-- Trois publics (2026-12-17) : une recherche remplace les résultats du même public ; « Suivi » garde les contacts traités. -->
+                <div class="mx-tabs" role="tablist" aria-label="Publics">
+                    <button type="button" class="mx-tab" role="tab" data-ps="client_business" onclick="setProspectSegment('client_business')"><i class="fas fa-building"></i>Clients entreprises</button>
+                    <button type="button" class="mx-tab" role="tab" data-ps="client_individual" onclick="setProspectSegment('client_individual')"><i class="fas fa-user-group"></i>Clients particuliers</button>
+                    <button type="button" class="mx-tab" role="tab" data-ps="provider" onclick="setProspectSegment('provider')"><i class="fas fa-briefcase"></i>Prestataires</button>
+                </div>
 
-                <!-- Formulaire de recherche -->
-                <div class="admin-card neo-shadow mb-6" style="background:#0d0d0d;border:1px solid rgba(255,215,0,.15);">
-                    <h3 style="font-size:14px;font-weight:900;text-transform:uppercase;color:var(--genesis-yellow);margin-bottom:14px;letter-spacing:.5px;">
-                        <i class="fas fa-search mr-2"></i>Trouver des prestataires (Google Maps)
-                    </h3>
-                    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
-                        <div>
-                            <label style="display:block;font-size:11px;color:#aaa;font-weight:700;text-transform:uppercase;margin-bottom:4px;">Métier</label>
-                            <select id="prospectCategoryInput" style="background:#1a1a1a;border:2px solid #333;color:#fff;padding:8px 12px;font-size:13px;border-radius:4px;font-weight:700;min-width:220px;cursor:pointer;">
-                                <option value="">-- Choisir un métier --</option>
-                                <option value="photographer">Photographe</option>
-                                <option value="videographer">Vidéaste</option>
-                                <option value="marketer">Marketeur</option>
-                                <option value="media">Médias / agence de communication</option>
-                                <option value="community_manager">Community Manager</option>
-                                <option value="graphiste">Graphiste</option>
-                                <option value="developpeur_web">Développeur Web</option>
-                                <option value="pilote_drone">Pilote Drone</option>
-                                <option value="consultant">Consultant</option>
-                                <option value="coworking">Espace Coworking</option>
-                                <option value="animateur_evenementiel">Animateur / Événementiel</option>
-                                <option value="influencer">Influenceur / créateur de contenu</option>
-                            </select>
+                <div class="ps-card">
+                    <p id="prospectSegmentNote" class="ps-note" style="display:none;"></p>
+                    <div id="prospectCategoryChips" class="ps-domains"><span class="ps-muted">Chargement…</span></div>
+                    <div class="ps-row">
+                        <div id="prospectProfileWrap" class="ps-field" style="display:none;">
+                            <span class="ps-label">Profil</span>
+                            <div class="trade-chips" id="prospectProfileChips">
+                                <button type="button" class="trade-chip" data-pp="all" onclick="setProspectProfile('all')">Tous</button>
+                                <button type="button" class="trade-chip" data-pp="freelance" onclick="setProspectProfile('freelance')">Freelances</button>
+                                <button type="button" class="trade-chip" data-pp="company" onclick="setProspectProfile('company')">Entreprises</button>
+                            </div>
                         </div>
-                        <div>
-                            <label style="display:block;font-size:11px;color:#aaa;font-weight:700;text-transform:uppercase;margin-bottom:4px;">Spécialité (optionnel)</label>
-                            <input id="prospectKeywordsInput" type="text" maxlength="60" style="background:#1a1a1a;border:2px solid #333;color:#fff;padding:8px 12px;font-size:13px;border-radius:4px;width:180px;" placeholder="Ex : mariage, e-commerce">
-                        </div>
-                        <div>
-                            <label style="display:block;font-size:11px;color:#aaa;font-weight:700;text-transform:uppercase;margin-bottom:4px;">Ville</label>
-                            <input id="prospectZoneInput" type="text" value="Montpellier" maxlength="80" style="background:#1a1a1a;border:2px solid #333;color:#fff;padding:8px 12px;font-size:13px;border-radius:4px;width:170px;" placeholder="Montpellier">
-                        </div>
-                        <button id="prospectSearchBtn" onclick="searchProspects()" style="background:var(--genesis-yellow);border:2px solid black;color:#000;padding:9px 20px;font-weight:900;font-size:13px;cursor:pointer;text-transform:uppercase;letter-spacing:.5px;border-radius:4px;">
-                            <i class="fas fa-search mr-2"></i>Lancer la recherche
-                        </button>
-                        <span id="prospectSearchStatus" style="font-size:12px;font-weight:700;align-self:center;"></span>
+                        <label class="ps-field">
+                            <span class="ps-label">Précision (facultatif)</span>
+                            <input id="prospectKeywordsInput" type="text" maxlength="60" class="ps-input" style="width:190px;" placeholder="Ex : mariage, e-commerce">
+                        </label>
+                        <label class="ps-field">
+                            <span class="ps-label">Ville</span>
+                            <input id="prospectZoneInput" type="text" value="Montpellier" maxlength="80" class="ps-input" style="width:170px;" placeholder="Montpellier">
+                        </label>
+                        <button id="prospectSearchBtn" type="button" onclick="searchProspects()" class="neo-btn-yellow ps-search-btn"><i class="fas fa-search mr-2"></i>Rechercher</button>
                     </div>
-                    <p style="margin-top:10px;font-size:11px;color:#555;font-style:italic;">Recherche Google Maps (clé <code style="color:#888;font-size:11px;">GOOGLE_PLACES_API_KEY</code> dans les variables d'environnement Render). Les établissements fermés sont ignorés ; ceux déjà inscrits sur GENESIS sont repérés.</p>
+                    <div id="prospectSearchStatus" class="ps-status"></div>
                 </div>
 
-                <!-- Filtres par statut -->
-                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center;">
-                    <span style="font-size:12px;font-weight:700;text-transform:uppercase;color:#666;">Filtrer :</span>
-                    <button id="prospectFilter-all" class="prospect-filter-btn" onclick="filterProspectsByStatus('')" style="background:var(--genesis-yellow);color:#000;border:1px solid #000;padding:4px 12px;font-size:12px;font-weight:900;cursor:pointer;border-radius:3px;">Tous</button>
-                    <button id="prospectFilter-new" class="prospect-filter-btn" onclick="filterProspectsByStatus('new')" style="background:transparent;color:#aaa;border:1px solid #444;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer;border-radius:3px;">Nouveaux</button>
-                    <button id="prospectFilter-to_contact" class="prospect-filter-btn" onclick="filterProspectsByStatus('to_contact')" style="background:transparent;color:#aaa;border:1px solid #444;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer;border-radius:3px;">À contacter</button>
-                    <button id="prospectFilter-contacted" class="prospect-filter-btn" onclick="filterProspectsByStatus('contacted')" style="background:transparent;color:#aaa;border:1px solid #444;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer;border-radius:3px;">Contactés</button>
-                    <button id="prospectFilter-converted" class="prospect-filter-btn" onclick="filterProspectsByStatus('converted')" style="background:transparent;color:#aaa;border:1px solid #444;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer;border-radius:3px;">Inscrits</button>
-                    <button id="prospectFilter-dismissed" class="prospect-filter-btn" onclick="filterProspectsByStatus('dismissed')" style="background:transparent;color:#aaa;border:1px solid #444;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer;border-radius:3px;">Écartés</button>
-                    <span id="prospectsCount" style="margin-left:auto;font-size:12px;color:#666;font-weight:700;"></span>
+                <div class="mx-tabs" role="tablist" aria-label="Vue">
+                    <button type="button" class="mx-tab" role="tab" data-pv="results" onclick="setProspectView('results')"><i class="fas fa-magnifying-glass"></i>Résultats <span id="prospectResultsCount" class="ps-count"></span></button>
+                    <button type="button" class="mx-tab" role="tab" data-pv="suivi" onclick="setProspectView('suivi')"><i class="fas fa-list-check"></i>Suivi <span id="prospectSuiviCount" class="ps-count"></span></button>
                 </div>
 
-                <!-- Table des prospects -->
+                <div id="prospectToolbar" class="ps-toolbar"></div>
+
                 <div style="overflow-x:auto;">
-                    <table style="width:100%;border-collapse:collapse;font-size:13px;">
+                    <table class="ps-table">
                         <thead>
-                            <tr style="border-bottom:2px solid rgba(255,215,0,.3);">
-                                <th style="padding:10px 8px;text-align:left;font-size:11px;font-weight:900;text-transform:uppercase;color:var(--genesis-yellow);white-space:nowrap;">Prestataire</th>
-                                <th style="padding:10px 8px;text-align:left;font-size:11px;font-weight:900;text-transform:uppercase;color:var(--genesis-yellow);white-space:nowrap;">Métier</th>
-                                <th style="padding:10px 8px;text-align:center;font-size:11px;font-weight:900;text-transform:uppercase;color:var(--genesis-yellow);white-space:nowrap;">Score</th>
-                                <th style="padding:10px 8px;text-align:left;font-size:11px;font-weight:900;text-transform:uppercase;color:var(--genesis-yellow);white-space:nowrap;">Avis Google</th>
-                                <th style="padding:10px 8px;text-align:left;font-size:11px;font-weight:900;text-transform:uppercase;color:var(--genesis-yellow);white-space:nowrap;">Site web</th>
-                                <th style="padding:10px 8px;text-align:left;font-size:11px;font-weight:900;text-transform:uppercase;color:var(--genesis-yellow);white-space:nowrap;">Email</th>
-                                <th style="padding:10px 8px;text-align:left;font-size:11px;font-weight:900;text-transform:uppercase;color:var(--genesis-yellow);white-space:nowrap;">Statut</th>
-                                <th style="padding:10px 8px;text-align:left;font-size:11px;font-weight:900;text-transform:uppercase;color:var(--genesis-yellow);white-space:nowrap;">Notes</th>
-                                <th style="padding:10px 8px;text-align:left;font-size:11px;font-weight:900;text-transform:uppercase;color:var(--genesis-yellow);white-space:nowrap;">Actions</th>
+                            <tr>
+                                <th style="width:34px;"><input type="checkbox" id="prospectSelectAll" onchange="toggleAllProspects(this.checked)" aria-label="Tout sélectionner"></th>
+                                <th>Nom</th>
+                                <th>Catégorie</th>
+                                <th style="text-align:center;">Score</th>
+                                <th>Avis Google</th>
+                                <th>Site web</th>
+                                <th>E-mail</th>
+                                <th>Statut</th>
+                                <th>Notes</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody id="prospectsTableBody">
-                            <tr><td colspan="9" style="text-align:center;padding:3rem;color:#555;font-weight:700;">Chargement...</td></tr>
+                            <tr><td colspan="10" class="ps-empty">Chargement…</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -2324,11 +2338,11 @@
 
     <!-- MODAL COMPOSER EMAIL PROSPECT -->
     <div id="prospectComposeModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;display:none;align-items:center;justify-content:center;padding:16px;">
-        <div style="background:#111;border:1px solid rgba(255,215,0,.3);border-radius:12px;width:100%;max-width:580px;box-shadow:0 20px 60px rgba(0,0,0,.8);">
+        <div style="background:#111;border:1px solid rgba(255,215,0,.3);border-radius:14px;width:100%;max-width:640px;max-height:92vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.8);">
             <!-- En-tête -->
             <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid rgba(255,255,255,.08);">
                 <div>
-                    <div style="font-size:14px;font-weight:900;text-transform:uppercase;color:var(--genesis-yellow);letter-spacing:.5px;"><i class="fas fa-envelope mr-2"></i>Inviter sur GENESIS</div>
+                    <div id="prospectComposeTitle" style="font-size:14px;font-weight:900;text-transform:uppercase;color:var(--genesis-yellow);letter-spacing:.5px;"><i class="fas fa-envelope mr-2"></i>Inviter sur GENESIS</div>
                     <div id="prospectComposeRecipient" style="font-size:12px;color:#888;margin-top:2px;"></div>
                 </div>
                 <button onclick="closeProspectCompose()" style="background:none;border:none;color:#666;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:4px;" onmouseover="this.style.color='#fff'" onmouseout="this.style.color='#666'">&times;</button>
@@ -2341,8 +2355,9 @@
                 </div>
                 <div style="margin-bottom:18px;">
                     <label style="display:block;font-size:11px;color:#888;font-weight:700;text-transform:uppercase;margin-bottom:5px;">Message</label>
-                    <textarea id="prospectComposeBody" rows="10" style="width:100%;background:#0a0a0a;border:1px solid #333;color:#fff;padding:10px 12px;font-size:13px;border-radius:6px;resize:vertical;box-sizing:border-box;line-height:1.6;" placeholder="Rédigez votre message..."></textarea>
+                    <textarea id="prospectComposeBody" rows="14" style="width:100%;background:#0a0a0a;border:1px solid #333;color:#fff;padding:10px 12px;font-size:13px;border-radius:6px;resize:vertical;box-sizing:border-box;line-height:1.6;" placeholder="Rédigez votre message..."></textarea>
                 </div>
+                <p id="prospectComposeNote" style="font-size:11.5px;color:#888;margin:-8px 0 14px;line-height:1.5;"></p>
                 <div id="prospectComposeFeedback" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:6px;font-size:13px;font-weight:700;"></div>
                 <div style="display:flex;gap:10px;justify-content:flex-end;">
                     <button onclick="closeProspectCompose()" style="background:transparent;border:1px solid #444;color:#aaa;padding:10px 20px;font-size:13px;font-weight:700;cursor:pointer;border-radius:6px;">Annuler</button>
@@ -7102,349 +7117,527 @@
             }).catch(function(e) { el.innerHTML = '<p style="color:#ef4444;margin-bottom:18px;">Erreur : ' + _opEsc(e.message) + '</p>'; });
         }
 
-        // PROSPECTS — Recrutement de prestataires (photographes, vidéastes, marketeurs…)
+        // PROSPECTS (2026-12-17) — Clients entreprises / Clients particuliers (via les structures
+        // qui les réunissent) / Prestataires. Une recherche REMPLACE les résultats du même public ;
+        // « Suivi » garde les contacts traités. Logique serveur : server/prospecting.js.
         // ============================================================
 
-        var _prospectsData = [];
-        var _prospectsStatusFilter = '';
-        var _prospectScoreMax = 9;
-        // ?src=invitation : l'inscription est comptée « Invitation (prospection) » dans « Croissance ».
+        // État créé à la première utilisation (showSection peut tourner avant ce bloc).
+        var _ps;
+        function _psS() {
+            if (!_ps) {
+                var seg = 'client_business';
+                try { var s = sessionStorage.getItem('fa_ps_segment'); if (s === 'client_business' || s === 'client_individual' || s === 'provider') seg = s; } catch (e) {}
+                _ps = { data: [], segment: seg, view: 'results', status: '', category: {}, profile: 'all', categories: null, scoreMax: 9, selected: {}, sentToday: 0, dailyMax: 150, lastSearch: {}, busy: false };
+            }
+            return _ps;
+        }
+        // ?src=… : l'inscription est comptée « Invitation (prospection) » dans « Croissance ».
         var PROSPECT_SIGNUP_URL = 'https://fagenesis.com/partner-register.html?src=invitation';
+        var PROSPECT_CLIENT_URL = 'https://fagenesis.com/register.html?src=prospection_entreprise';
+        var PROSPECT_RELAY_URL = 'https://fagenesis.com/?src=prospection_relais';
 
         var PROSPECT_STATUSES = {
             'new':        { label: 'Nouveau',     color: '#888' },
             'to_contact': { label: 'À contacter', color: '#FFD700' },
-            'contacted':  { label: 'Contacté',    color: '#2196F3' },
-            'converted':  { label: 'Inscrit sur GENESIS', color: '#4CAF50' },
-            'dismissed':  { label: 'Écarté',      color: '#555' }
+            'contacted':  { label: 'Contacté',    color: '#60a5fa' },
+            'converted':  { label: 'Inscrit sur GENESIS', color: '#4ade80' },
+            'dismissed':  { label: 'Écarté',      color: '#777' }
         };
         var PROSPECT_TYPE_WORDS = { photographer: 'photographie', videographer: 'vidéo', marketer: 'marketing', media: 'communication', community_manager: 'gestion des réseaux sociaux', graphiste: 'graphisme', developpeur_web: 'développement web', pilote_drone: 'prise de vue par drone', consultant: 'conseil', coworking: 'coworking', animateur_evenementiel: 'animation événementielle', influencer: 'création de contenu' };
+        var PROSPECT_SEGMENT_NOTES = {
+            client_individual: 'Un particulier ne peut pas recevoir d’e-mail de prospection sans son accord (CNIL). On contacte donc les structures qui réunissent des étudiants et des particuliers.'
+        };
 
         function escHtml(str) {
             return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
         }
+        function _psSeg(p) { return (p && (p.segment === 'client_business' || p.segment === 'client_individual')) ? p.segment : 'provider'; }
+        function _psTracked(p) { return !!(p.optout || (p.status && p.status !== 'new') || (p.notes && String(p.notes).trim()) || p.last_contact_at); }
+        // Anciennes fiches (avant 2026-12-17, sans in_results) : affichées en résultats tant qu'elles ne sont pas suivies.
+        function _psInResults(p) { return p.in_results === true || (p.in_results === undefined && !_psTracked(p)); }
+        function _psRegistered(p) { return !!(p.partner_id || p.client_user_id || p.status === 'converted'); }
+        // Même règle que Prospecting.mailBlockReason (serveur) pour l'envoi groupé.
+        function _psMailable(p) { return !!(p.email && !p.optout && !_psRegistered(p) && p.status !== 'dismissed' && p.status !== 'contacted' && !p.last_contact_at); }
         function _prospectWord(p) { return PROSPECT_TYPE_WORDS[p.partner_type] || (p.category || 'votre métier').toLowerCase(); }
+        function _psFind(id) { var d = _psS().data; for (var i = 0; i < d.length; i++) if (d[i].id === id) return d[i]; return null; }
+        function _psList(view) {
+            var st = _psS();
+            return st.data.filter(function(p) {
+                if (_psSeg(p) !== st.segment) return false;
+                if ((view || st.view) === 'results') return _psInResults(p);
+                if (!_psTracked(p)) return false;
+                return !st.status || p.status === st.status;
+            });
+        }
 
         function loadAdminProspects() {
+            var st = _psS();
             var tbody = document.getElementById('prospectsTableBody');
-            var countEl = document.getElementById('prospectsCount');
-            if (tbody) tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:2.5rem;color:#aaa;"><i class="fas fa-spinner fa-spin"></i> Chargement...</td></tr>';
-
+            if (tbody && !st.data.length) tbody.innerHTML = '<tr><td colspan="10" class="ps-empty"><i class="fas fa-spinner fa-spin"></i> Chargement…</td></tr>';
             fetch(API_BASE_URL + '/api/admin/prospects')
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
-                    _prospectsData = data.prospects || [];
-                    if (data.score_max) _prospectScoreMax = data.score_max;
-                    var inscrits = _prospectsData.filter(function(p) { return p.status === 'converted'; }).length;
-                    if (countEl) countEl.textContent = _prospectsData.length + ' prospect(s) · ' + inscrits + ' inscrit(s)';
-                    renderProspectsTable();
+                    if (data.error) throw new Error(data.error);
+                    st.data = data.prospects || [];
+                    if (data.score_max) st.scoreMax = data.score_max;
+                    if (data.categories) st.categories = data.categories;
+                    if (typeof data.sent_today === 'number') st.sentToday = data.sent_today;
+                    if (data.daily_max) st.dailyMax = data.daily_max;
+                    _psRenderAll();
                 })
-                .catch(function() {
-                    if (tbody) tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#ff6b6b;padding:2rem;font-weight:700;">Erreur de chargement</td></tr>';
+                .catch(function(e) {
+                    if (tbody) tbody.innerHTML = '<tr><td colspan="10" class="ps-empty" style="color:#f87171;">Erreur de chargement' + (e && e.message ? ' : ' + escHtml(e.message) : '') + '</td></tr>';
                 });
+        }
+
+        function _psRenderAll() { _psRenderSearch(); _psRenderTabs(); _psRenderToolbar(); renderProspectsTable(); }
+
+        function setProspectSegment(seg) {
+            var st = _psS();
+            if (seg !== 'client_business' && seg !== 'client_individual' && seg !== 'provider') return;
+            st.segment = seg; st.selected = {}; st.status = '';
+            try { sessionStorage.setItem('fa_ps_segment', seg); } catch (e) {}
+            var statusEl = document.getElementById('prospectSearchStatus'); if (statusEl) statusEl.innerHTML = '';
+            _psRenderAll();
+        }
+        function setProspectView(v) { var st = _psS(); st.view = v === 'suivi' ? 'suivi' : 'results'; st.selected = {}; _psRenderTabs(); _psRenderToolbar(); renderProspectsTable(); }
+        function setProspectProfile(p) { _psS().profile = p; _psRenderSearch(); }
+        function selectProspectCategory(key) { var st = _psS(); st.category[st.segment] = key; _psRenderSearch(); }
+        function filterProspectsByStatus(s) { _psS().status = s || ''; _psRenderToolbar(); renderProspectsTable(); }
+
+        function _psRenderSearch() {
+            var st = _psS();
+            document.querySelectorAll('#prospectsSection [data-ps]').forEach(function(b) { var on = b.getAttribute('data-ps') === st.segment; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+            var note = document.getElementById('prospectSegmentNote');
+            if (note) { var t = PROSPECT_SEGMENT_NOTES[st.segment]; note.textContent = t || ''; note.style.display = t ? 'block' : 'none'; }
+            var wrap = document.getElementById('prospectProfileWrap');
+            if (wrap) wrap.style.display = st.segment === 'provider' ? '' : 'none';
+            document.querySelectorAll('#prospectProfileChips [data-pp]').forEach(function(b) { b.classList.toggle('on', b.getAttribute('data-pp') === st.profile); });
+            var box = document.getElementById('prospectCategoryChips');
+            if (!box) return;
+            var cats = st.categories && st.categories[st.segment];
+            if (!cats) { box.innerHTML = '<span class="ps-muted">Chargement…</span>'; return; }
+            var sel = st.category[st.segment] || '';
+            var domains = [], byDomain = {};
+            cats.forEach(function(c) { if (!byDomain[c.domain]) { byDomain[c.domain] = []; domains.push(c.domain); } byDomain[c.domain].push(c); });
+            box.innerHTML = domains.map(function(d) {
+                return '<div><div class="ps-domain-title">' + escHtml(d) + '</div><div class="trade-chips">'
+                    + byDomain[d].map(function(c) { return '<button type="button" class="trade-chip' + (c.key === sel ? ' on' : '') + '" onclick="selectProspectCategory(\'' + c.key + '\')">' + escHtml(c.label) + '</button>'; }).join('')
+                    + '</div></div>';
+            }).join('');
+        }
+
+        function _psRenderTabs() {
+            var st = _psS();
+            document.querySelectorAll('#prospectsSection [data-pv]').forEach(function(b) { var on = b.getAttribute('data-pv') === st.view; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+            var rc = document.getElementById('prospectResultsCount'); if (rc) rc.textContent = _psList('results').length || '';
+            var sc = document.getElementById('prospectSuiviCount');
+            if (sc) sc.textContent = st.data.filter(function(p) { return _psSeg(p) === st.segment && _psTracked(p); }).length || '';
+        }
+
+        function _psSearchLabel() {
+            var st = _psS();
+            var meta = st.lastSearch[st.segment] || null;
+            if (!meta) { var r = _psList('results'); for (var i = 0; i < r.length; i++) if (r[i].search) { meta = r[i].search; break; } }
+            if (!meta) return '';
+            var prof = meta.profile === 'freelance' ? ' · freelances' : (meta.profile === 'company' ? ' · entreprises' : '');
+            var d = '';
+            try { d = ' · ' + new Date(meta.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
+            return (meta.category_label || '') + prof + (meta.keywords ? ' « ' + meta.keywords + ' »' : '') + ' · ' + (meta.zone || '') + d;
+        }
+
+        function _psRenderToolbar() {
+            var st = _psS();
+            var bar = document.getElementById('prospectToolbar');
+            if (!bar) return;
+            var html = '';
+            if (st.view === 'results') {
+                var list = _psList('results');
+                var label = _psSearchLabel();
+                html += '<span class="ps-summary">' + (label ? escHtml(label) : 'Choisissez une catégorie puis lancez une recherche.') + '</span>';
+                var noEmail = list.filter(function(p) { return !p.email && p.website && !p.optout; }).length;
+                if (noEmail) html += '<button type="button" class="btn-ghost" id="psFindAllBtn" onclick="findAllProspectEmails()"><i class="fas fa-at mr-1"></i>Trouver les e-mails (' + noEmail + ')</button>';
+                var n = Object.keys(st.selected).filter(function(id) { return st.selected[id]; }).length;
+                html += '<button type="button" class="neo-btn-yellow" onclick="openProspectMailing()"' + (n ? '' : ' disabled') + '><i class="fas fa-paper-plane mr-1"></i>E-mail groupé' + (n ? ' (' + n + ')' : '') + '</button>';
+            } else {
+                var chips = [['', 'Tous'], ['to_contact', 'À contacter'], ['contacted', 'Contactés'], ['converted', 'Inscrits'], ['dismissed', 'Écartés']];
+                html += '<div class="trade-chips" style="margin-right:auto;">' + chips.map(function(c) {
+                    return '<button type="button" class="trade-chip' + (st.status === c[0] ? ' on' : '') + '" onclick="filterProspectsByStatus(\'' + c[0] + '\')">' + c[1] + '</button>';
+                }).join('') + '</div>';
+            }
+            html += '<span class="ps-muted">Aujourd’hui : ' + st.sentToday + ' / ' + st.dailyMax + ' e-mails</span>';
+            bar.innerHTML = html;
         }
 
         function renderProspectsTable() {
+            var st = _psS();
             var tbody = document.getElementById('prospectsTableBody');
             if (!tbody) return;
-
-            var list = _prospectsData.filter(function(p) {
-                return !_prospectsStatusFilter || p.status === _prospectsStatusFilter;
-            });
-
-            if (list.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:3rem;color:#555;font-weight:900;text-transform:uppercase;letter-spacing:1px;">' + (_prospectsData.length ? 'Aucun prospect dans cette catégorie' : 'Aucun prospect — lancez une recherche par métier') + '</td></tr>';
+            var list = _psList();
+            var all = document.getElementById('prospectSelectAll');
+            if (all) { all.checked = false; all.disabled = st.view !== 'results' || !list.some(_psMailable); }
+            if (!list.length) {
+                var msg = st.view === 'results'
+                    ? (_psSearchLabel() ? 'Aucun résultat pour cette recherche' : 'Aucun résultat — choisissez une catégorie et lancez une recherche')
+                    : 'Aucun contact suivi pour l’instant';
+                tbody.innerHTML = '<tr><td colspan="10" class="ps-empty">' + msg + '</td></tr>';
                 return;
             }
-
-            var html = '';
-            list.forEach(function(p) {
-                var st = PROSPECT_STATUSES[p.status] || { label: p.status, color: '#888' };
-                var hi = _prospectScoreMax * 0.7, mid = _prospectScoreMax * 0.45;
-                var scoreColor = p.score >= hi ? '#4CAF50' : (p.score >= mid ? '#FFD700' : '#888');
+            var hi = st.scoreMax * 0.7, mid = st.scoreMax * 0.45;
+            tbody.innerHTML = list.map(function(p) {
+                var stt = PROSPECT_STATUSES[p.status] || { label: p.status, color: '#888' };
+                var scoreColor = p.score >= hi ? '#4ade80' : (p.score >= mid ? '#FFD700' : '#888');
                 var scoreTitle = 'Note : ' + (p.rating || 'aucune') + ' | Avis : ' + (p.reviews_count || 0) + ' | Photos : ' + (p.photos_count || 0) + ' | Site : ' + (p.website ? 'oui' : 'non') + ' | Tél. : ' + (p.phone ? 'oui' : 'non');
-
-                var websiteHtml = p.website
-                    ? '<a href="' + escHtml(p.website) + '" target="_blank" rel="noopener noreferrer" style="color:#4FC3F7;font-size:11px;word-break:break-all;">' + escHtml(p.website.replace(/^https?:\/\//, '').slice(0, 28)) + (p.website.length > 30 ? '…' : '') + '</a>'
-                    : '<span style="color:#444;font-size:11px;">—</span>';
-
-                var emailCellHtml;
-                if (p.email) {
-                    emailCellHtml = '<a href="mailto:' + escHtml(p.email) + '" style="color:#4CAF50;font-size:11px;">' + escHtml(p.email) + '</a>';
-                } else if (p.website) {
-                    emailCellHtml = '<button onclick="findProspectEmail(\'' + p.id + '\')" id="find-email-btn-' + p.id + '" style="background:#1a1a1a;border:1px solid #333;color:#aaa;padding:4px 9px;font-size:11px;cursor:pointer;border-radius:3px;white-space:nowrap;"><i class="fas fa-search mr-1"></i>Chercher</button>';
-                } else {
-                    emailCellHtml = '<span style="color:#333;font-size:11px;">—</span>';
+                var mailable = _psMailable(p);
+                var cb = st.view === 'results'
+                    ? '<input type="checkbox" ' + (mailable ? '' : 'disabled ') + (st.selected[p.id] ? 'checked ' : '') + 'onchange="toggleProspect(\'' + p.id + '\', this.checked)" aria-label="Sélectionner ' + escHtml(p.name) + '" title="' + (mailable ? 'Ajouter à l’e-mail groupé' : (p.email ? 'Déjà contacté, inscrit, écarté ou désinscrit' : 'Pas d’e-mail')) + '">'
+                    : '';
+                var website = p.website
+                    ? '<a href="' + escHtml(p.website) + '" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;font-size:11px;word-break:break-all;">' + escHtml(p.website.replace(/^https?:\/\//, '').slice(0, 28)) + (p.website.length > 30 ? '…' : '') + '</a>'
+                    : '<span class="ps-muted">—</span>';
+                var email;
+                if (p.optout) email = '<span class="tag tag-red">Désinscrit</span>' + (p.email ? '<div class="ps-muted" style="font-size:11px;margin-top:3px;">' + escHtml(p.email) + '</div>' : '');
+                else if (p.email) {
+                    email = '<a href="mailto:' + escHtml(p.email) + '" style="color:#4ade80;font-size:11px;">' + escHtml(p.email) + '</a>';
+                    if (p.last_contact_at) { try { email += '<div class="ps-muted" style="font-size:10.5px;margin-top:3px;">Contacté le ' + new Date(p.last_contact_at).toLocaleDateString('fr-FR') + '</div>'; } catch (e) {} }
+                } else if (p.website) email = '<button type="button" class="btn-ghost" style="font-size:11px;padding:4px 9px;" onclick="findProspectEmail(\'' + p.id + '\')" id="find-email-btn-' + p.id + '"><i class="fas fa-search mr-1"></i>Chercher</button>';
+                else email = '<span class="ps-muted">—</span>';
+                var opts = Object.keys(PROSPECT_STATUSES).map(function(k) { return '<option value="' + k + '"' + (p.status === k ? ' selected' : '') + '>' + PROSPECT_STATUSES[k].label + '</option>'; }).join('');
+                var reviews = p.rating
+                    ? '<span style="color:#FFD700;font-weight:900;">★ ' + String(p.rating).replace('.', ',') + '</span> <span class="ps-muted" style="font-size:11px;">(' + (p.reviews_count || 0) + ')</span>'
+                    : '<span class="ps-muted" style="font-size:11px;">Aucun avis</span>';
+                var q = encodeURIComponent(p.name);
+                var act = '<div class="ps-act">';
+                if (_psRegistered(p) && (p.partner_id || p.client_user_id)) {
+                    act += '<span class="tag tag-green tag-dot">Inscrit' + (p.client_user_id ? ' (client)' : '') + '</span>' + (p.partner_name ? '<span class="ps-muted" style="font-size:11px;">' + escHtml(p.partner_name) + (p.partner_status === 'pending' ? ' · à valider' : '') + '</span>' : '');
+                } else if (!p.optout) {
+                    if (p.email) act += '<button type="button" class="neo-btn-yellow" onclick="openProspectCompose(\'' + p.id + '\')"><i class="fas fa-envelope mr-1"></i>E-mail</button>';
+                    act += '<button type="button" class="btn-ghost" id="copy-dm-' + p.id + '" onclick="copyProspectDm(\'' + p.id + '\')"><i class="fas fa-copy mr-1"></i>Copier le message</button>';
                 }
+                act += '<a href="https://www.instagram.com/explore/search/keyword/?q=' + q + '" target="_blank" rel="noopener noreferrer" style="color:#e879a6;"><i class="fab fa-instagram mr-1"></i>Instagram</a>';
+                if (_psSeg(p) === 'provider') act += '<a href="https://www.tiktok.com/search?q=' + q + '" target="_blank" rel="noopener noreferrer" style="color:#69C9D0;"><i class="fab fa-tiktok mr-1"></i>TikTok</a>';
+                else act += '<a href="https://www.linkedin.com/search/results/companies/?keywords=' + q + '" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;"><i class="fab fa-linkedin mr-1"></i>LinkedIn</a>';
+                if (p.maps_url) act += '<a href="' + escHtml(p.maps_url) + '" target="_blank" rel="noopener noreferrer" style="color:#86efac;"><i class="fas fa-map-location-dot mr-1"></i>Google Maps</a>';
+                if (!p.optout) act += '<button type="button" class="ps-link" style="color:#888;" onclick="deleteProspect(\'' + p.id + '\')"><i class="fas fa-trash mr-1"></i>Retirer</button>';
+                act += '</div>';
+                return '<tr>'
+                    + '<td>' + cb + '</td>'
+                    + '<td style="min-width:170px;"><div style="font-weight:900;color:#fff;">' + escHtml(p.name) + '</div><div class="ps-muted" style="font-size:11px;margin-top:2px;">' + escHtml((p.address || '').slice(0, 60)) + '</div>'
+                    + (p.phone ? '<a href="tel:' + escHtml(String(p.phone).replace(/\s+/g, '')) + '" style="display:block;font-size:11px;color:#aaa;margin-top:2px;"><i class="fas fa-phone" style="font-size:9px;margin-right:3px;"></i>' + escHtml(p.phone) + '</a>' : '') + '</td>'
+                    + '<td style="font-size:12px;color:#ccc;white-space:nowrap;">' + escHtml(p.category || '') + (p.profile === 'freelance' ? '<div class="ps-muted" style="font-size:10.5px;">Freelance</div>' : (p.profile === 'company' ? '<div class="ps-muted" style="font-size:10.5px;">Entreprise</div>' : '')) + (p.keywords ? '<div class="ps-muted" style="font-size:10.5px;">' + escHtml(p.keywords) + '</div>' : '') + '</td>'
+                    + '<td style="text-align:center;white-space:nowrap;"><span title="' + escHtml(scoreTitle) + '" style="font-size:20px;font-weight:900;color:' + scoreColor + ';cursor:help;">' + (p.score || 0) + '</span><span style="font-size:10px;color:#555;">/' + st.scoreMax + '</span></td>'
+                    + '<td style="white-space:nowrap;">' + reviews + '</td>'
+                    + '<td>' + website + '</td>'
+                    + '<td style="min-width:130px;">' + email + '</td>'
+                    + '<td><select onchange="updateProspectStatus(\'' + p.id + '\', this.value)"' + (p.optout ? ' disabled' : '') + ' style="background:#0a0a0a;border:1px solid #333;color:' + stt.color + ';padding:5px 8px;font-size:12px;font-weight:700;cursor:pointer;border-radius:8px;min-width:120px;">' + opts + '</select></td>'
+                    + '<td style="min-width:150px;"><textarea onblur="updateProspectNotes(\'' + p.id + '\', this.value)" style="background:#0a0a0a;border:1px solid #333;color:#ddd;padding:5px 7px;font-size:11px;width:150px;height:52px;resize:vertical;border-radius:8px;">' + escHtml(p.notes || '') + '</textarea></td>'
+                    + '<td>' + act + '</td>'
+                    + '</tr>';
+            }).join('');
+        }
 
-                var statusOptions = '';
-                Object.keys(PROSPECT_STATUSES).forEach(function(key) {
-                    var s = PROSPECT_STATUSES[key];
-                    statusOptions += '<option value="' + key + '"' + (p.status === key ? ' selected' : '') + '>' + s.label + '</option>';
-                });
-
-                var reviewsHtml = p.rating
-                    ? '<span style="color:#FFD700;font-weight:900;">★ ' + String(p.rating).replace('.', ',') + '</span> <span style="color:#666;font-size:11px;">(' + (p.reviews_count || 0) + ')</span>'
-                    : '<span style="color:#666;font-size:11px;">Aucun avis</span>';
-
-                var nameParts = encodeURIComponent(p.name);
-                var actionHtml = '<div style="display:flex;flex-direction:column;gap:3px;">';
-                if (p.partner_id) {
-                    actionHtml += '<span style="color:#4CAF50;font-size:11px;font-weight:900;"><i class="fas fa-check mr-1"></i>Inscrit' + (p.partner_name ? ' : ' + escHtml(p.partner_name) : '') + (p.partner_status === 'pending' ? ' (à valider)' : '') + '</span>';
-                } else {
-                    if (p.email) actionHtml += '<button onclick="openProspectCompose(\'' + p.id + '\')" style="background:var(--genesis-yellow);color:#000;font-size:11px;font-weight:900;padding:4px 10px;cursor:pointer;border-radius:3px;border:1px solid rgba(0,0,0,.3);white-space:nowrap;"><i class="fas fa-envelope mr-1"></i>Inviter par e-mail</button>';
-                    actionHtml += '<button onclick="copyProspectDm(\'' + p.id + '\')" id="copy-dm-' + p.id + '" style="background:#1a1a1a;color:#ddd;font-size:11px;font-weight:700;padding:4px 10px;cursor:pointer;border-radius:3px;border:1px solid #333;white-space:nowrap;text-align:left;"><i class="fas fa-copy mr-1"></i>Copier le message</button>';
-                }
-                actionHtml += '<a href="https://www.instagram.com/explore/search/keyword/?q=' + nameParts + '" target="_blank" rel="noopener noreferrer" style="color:#C13584;font-size:11px;white-space:nowrap;"><i class="fab fa-instagram mr-1"></i>Instagram</a>';
-                actionHtml += '<a href="https://www.tiktok.com/search?q=' + nameParts + '" target="_blank" rel="noopener noreferrer" style="color:#69C9D0;font-size:11px;white-space:nowrap;"><i class="fab fa-tiktok mr-1"></i>TikTok</a>';
-                if (p.maps_url) actionHtml += '<a href="' + escHtml(p.maps_url) + '" target="_blank" rel="noopener noreferrer" style="color:#81C784;font-size:11px;white-space:nowrap;"><i class="fas fa-map-location-dot mr-1"></i>Google Maps</a>';
-                actionHtml += '<button onclick="deleteProspect(\'' + p.id + '\')" style="background:transparent;border:none;color:#555;font-size:11px;cursor:pointer;text-align:left;padding:0;margin-top:2px;" title="Supprimer ce prospect"><i class="fas fa-trash mr-1"></i>Retirer</button>';
-                actionHtml += '</div>';
-
-                html += '<tr style="border-bottom:1px solid rgba(255,255,255,.04);">';
-                html += '<td style="padding:10px 8px;min-width:170px;">';
-                html += '<div style="font-weight:900;font-size:13px;color:#fff;">' + escHtml(p.name) + '</div>';
-                html += '<div style="font-size:11px;color:#666;margin-top:2px;">' + escHtml((p.address || '').slice(0, 60)) + '</div>';
-                if (p.phone) html += '<a href="tel:' + escHtml(String(p.phone).replace(/\s+/g, '')) + '" style="display:block;font-size:11px;color:#aaa;margin-top:1px;"><i class="fas fa-phone" style="font-size:9px;margin-right:3px;"></i>' + escHtml(p.phone) + '</a>';
-                html += '</td>';
-                html += '<td style="padding:10px 8px;font-size:12px;color:#ccc;white-space:nowrap;">' + escHtml(p.category || '') + (p.keywords ? '<div style="font-size:10px;color:#666;">' + escHtml(p.keywords) + '</div>' : '') + '</td>';
-                html += '<td style="padding:10px 8px;text-align:center;white-space:nowrap;">';
-                html += '<span title="' + escHtml(scoreTitle) + '" style="font-size:22px;font-weight:900;color:' + scoreColor + ';cursor:help;">' + (p.score || 0) + '</span>';
-                html += '<span style="font-size:10px;color:#444;">/' + _prospectScoreMax + '</span>';
-                html += '</td>';
-                html += '<td style="padding:10px 8px;white-space:nowrap;">' + reviewsHtml + '</td>';
-                html += '<td style="padding:10px 8px;">' + websiteHtml + '</td>';
-                html += '<td style="padding:10px 8px;min-width:130px;">' + emailCellHtml + '</td>';
-                html += '<td style="padding:10px 8px;">';
-                html += '<select onchange="updateProspectStatus(\'' + p.id + '\', this.value)" style="background:#0a0a0a;border:1px solid #333;color:' + st.color + ';padding:5px 8px;font-size:12px;font-weight:700;cursor:pointer;border-radius:3px;min-width:120px;">' + statusOptions + '</select>';
-                html += '</td>';
-                html += '<td style="padding:10px 8px;min-width:150px;">';
-                html += '<textarea onblur="updateProspectNotes(\'' + p.id + '\', this.value)" style="background:#0a0a0a;border:1px solid #333;color:#ddd;padding:5px 7px;font-size:11px;width:150px;height:52px;resize:vertical;border-radius:3px;">' + escHtml(p.notes || '') + '</textarea>';
-                html += '</td>';
-                html += '<td style="padding:10px 8px;">' + actionHtml + '</td>';
-                html += '</tr>';
-            });
-            tbody.innerHTML = html;
+        function toggleProspect(id, on) { var st = _psS(); if (on) st.selected[id] = true; else delete st.selected[id]; _psRenderToolbar(); }
+        function toggleAllProspects(on) {
+            var st = _psS();
+            st.selected = {};
+            if (on) _psList('results').forEach(function(p) { if (_psMailable(p)) st.selected[p.id] = true; });
+            _psRenderToolbar(); renderProspectsTable();
+            var all = document.getElementById('prospectSelectAll'); if (all) all.checked = !!on;
         }
 
         function searchProspects() {
-            var partnerType = (document.getElementById('prospectCategoryInput') || {}).value || '';
+            var st = _psS();
+            var cat = st.category[st.segment] || '';
             var keywords = ((document.getElementById('prospectKeywordsInput') || {}).value || '').trim();
             var zone = ((document.getElementById('prospectZoneInput') || {}).value || 'Montpellier').trim();
-            if (!partnerType) { alert('Choisissez un métier avant de lancer la recherche.'); return; }
-
-            var btn = document.getElementById('prospectSearchBtn');
             var statusEl = document.getElementById('prospectSearchStatus');
-            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Recherche...'; }
-            if (statusEl) statusEl.textContent = '';
-
+            if (!cat) { if (statusEl) statusEl.innerHTML = '<span style="color:#fbbf24;">Choisissez une catégorie.</span>'; return; }
+            var btn = document.getElementById('prospectSearchBtn');
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Recherche…'; }
+            if (statusEl) statusEl.innerHTML = '';
+            var seg = st.segment;
+            function done() { if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-search mr-2"></i>Rechercher'; } }
             fetch(API_BASE_URL + '/api/admin/prospects/search', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ partner_type: partnerType, keywords: keywords, zone: zone })
+                body: JSON.stringify({ segment: seg, category: cat, keywords: keywords, zone: zone, profile: seg === 'provider' ? st.profile : 'all' })
             })
             .then(function(r) { return r.json(); })
             .then(function(data) {
-                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-search mr-2"></i>Lancer la recherche'; }
-                if (data.error) {
-                    if (statusEl) statusEl.innerHTML = '<span style="color:#ff6b6b;"><i class="fas fa-exclamation-triangle mr-1"></i>' + escHtml(data.error) + '</span>';
-                    return;
-                }
-                var msg = data.added + ' nouveau(x) prospect(s) sur ' + data.total_found + ' résultat(s)';
-                if (data.already_partner) msg += ', dont ' + data.already_partner + ' déjà inscrit(s)';
-                if (statusEl) statusEl.innerHTML = '<span style="color:#4CAF50;"><i class="fas fa-check mr-1"></i>' + escHtml(msg) + '.</span>';
+                done();
+                if (data.error) { if (statusEl) statusEl.innerHTML = '<span style="color:#f87171;"><i class="fas fa-exclamation-triangle mr-1"></i>' + escHtml(data.error) + '</span>'; return; }
+                st.lastSearch[seg] = data.search || null;
+                st.selected = {};
+                st.view = 'results';
+                var msg = data.results + ' résultat' + (data.results > 1 ? 's' : '');
+                if (data.already_registered) msg += ', dont ' + data.already_registered + ' déjà inscrit' + (data.already_registered > 1 ? 's' : '');
+                if (data.kept) msg += ' · ' + data.kept + ' déjà dans le suivi';
+                if (statusEl) statusEl.innerHTML = '<span style="color:#4ade80;"><i class="fas fa-check mr-1"></i>' + escHtml(msg) + '</span>';
                 loadAdminProspects();
             })
-            .catch(function() {
-                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-search mr-2"></i>Lancer la recherche'; }
-                if (statusEl) statusEl.innerHTML = '<span style="color:#ff6b6b;">Erreur réseau.</span>';
-            });
+            .catch(function() { done(); if (statusEl) statusEl.innerHTML = '<span style="color:#f87171;">Erreur réseau.</span>'; });
         }
 
+        function _psPatch(id, body) {
+            return fetch(API_BASE_URL + '/api/admin/prospects/' + id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+                .then(function(r) { return r.json(); });
+        }
         function updateProspectStatus(id, status) {
-            fetch(API_BASE_URL + '/api/admin/prospects/' + id, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status: status })
-            }).then(function(r) { return r.json(); })
-            .then(function(data) {
-                if (data.success) {
-                    var idx = _prospectsData.findIndex(function(p) { return p.id === id; });
-                    if (idx !== -1) _prospectsData[idx].status = status;
-                }
+            _psPatch(id, { status: status }).then(function(data) {
+                if (data.success) { var p = _psFind(id); if (p) p.status = status; _psRenderTabs(); _psRenderToolbar(); renderProspectsTable(); }
+                else if (data.error) { alert(data.error); renderProspectsTable(); }
             }).catch(function() {});
         }
-
         function updateProspectNotes(id, notes) {
-            fetch(API_BASE_URL + '/api/admin/prospects/' + id, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ notes: notes })
-            }).then(function(r) { return r.json(); })
-            .then(function(data) {
-                if (data.success) {
-                    var idx = _prospectsData.findIndex(function(p) { return p.id === id; });
-                    if (idx !== -1) _prospectsData[idx].notes = notes;
-                }
-            }).catch(function() {});
+            var p = _psFind(id);
+            if (p && (p.notes || '') === notes) return;
+            _psPatch(id, { notes: notes }).then(function(data) { if (data.success && p) { p.notes = notes; _psRenderTabs(); } }).catch(function() {});
         }
 
+        function _psFindEmail(id) {
+            return fetch(API_BASE_URL + '/api/admin/prospects/' + id + '/find-email', { method: 'POST' })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    var p = _psFind(id);
+                    if (data.success && data.email && p) { p.email = data.email; p.email_source = data.source; return true; }
+                    if (p) p._noEmail = true;
+                    return false;
+                }).catch(function() { return false; });
+        }
         function findProspectEmail(id) {
             var btn = document.getElementById('find-email-btn-' + id);
             if (btn) { btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>'; btn.disabled = true; }
-
-            fetch(API_BASE_URL + '/api/admin/prospects/' + id + '/find-email', { method: 'POST' })
-            .then(function(r) { return r.json(); })
-            .then(function(data) {
-                if (data.success && data.email) {
-                    var idx = _prospectsData.findIndex(function(p) { return p.id === id; });
-                    if (idx !== -1) {
-                        _prospectsData[idx].email = data.email;
-                        _prospectsData[idx].email_source = data.source;
-                    }
-                    renderProspectsTable();
-                } else {
-                    if (btn) {
-                        btn.innerHTML = '<i class="fas fa-times mr-1"></i>Introuvable';
-                        btn.disabled = false;
-                        btn.style.color = '#ff6b6b';
-                    }
-                }
-            }).catch(function() {
-                if (btn) { btn.innerHTML = '<i class="fas fa-exclamation"></i> Erreur'; btn.disabled = false; }
+            _psFindEmail(id).then(function(ok) {
+                if (ok) { _psRenderToolbar(); renderProspectsTable(); }
+                else if (btn) { btn.innerHTML = '<i class="fas fa-times mr-1"></i>Introuvable'; btn.disabled = false; btn.style.color = '#f87171'; }
+            });
+        }
+        // Toutes les adresses des résultats affichés, 3 sites à la fois.
+        function findAllProspectEmails() {
+            var st = _psS();
+            if (st.busy) return;
+            var todo = _psList('results').filter(function(p) { return !p.email && p.website && !p.optout && !p._noEmail; }).map(function(p) { return p.id; });
+            var btn = document.getElementById('psFindAllBtn');
+            if (!todo.length) { if (btn) btn.innerHTML = '<i class="fas fa-check mr-1"></i>Rien de plus à chercher'; return; }
+            st.busy = true;
+            var total = todo.length, doneN = 0, found = 0;
+            function upd() { var b = document.getElementById('psFindAllBtn'); if (b) { b.disabled = true; b.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>' + doneN + ' / ' + total; } }
+            upd();
+            function next() {
+                var id = todo.shift();
+                if (!id) return Promise.resolve();
+                return _psFindEmail(id).then(function(ok) { doneN++; if (ok) found++; upd(); return next(); });
+            }
+            Promise.all([next(), next(), next()]).then(function() {
+                st.busy = false;
+                _psRenderToolbar(); renderProspectsTable();
+                var s = document.getElementById('prospectSearchStatus');
+                if (s) s.innerHTML = '<span style="color:#4ade80;"><i class="fas fa-at mr-1"></i>' + found + ' e-mail' + (found > 1 ? 's' : '') + ' trouvé' + (found > 1 ? 's' : '') + ' sur ' + total + ' site' + (total > 1 ? 's' : '') + '.</span>';
             });
         }
 
         function deleteProspect(id) {
             if (!confirm('Retirer ce prospect de la liste ?')) return;
             fetch(API_BASE_URL + '/api/admin/prospects/' + id, { method: 'DELETE' })
-            .then(function(r) { return r.json(); })
-            .then(function(data) {
-                if (data.success) {
-                    _prospectsData = _prospectsData.filter(function(p) { return p.id !== id; });
-                    var countEl = document.getElementById('prospectsCount');
-                    if (countEl) countEl.textContent = _prospectsData.length + ' prospect(s)';
-                    renderProspectsTable();
-                }
-            }).catch(function() {});
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.success) { var st = _psS(); st.data = st.data.filter(function(p) { return p.id !== id; }); delete st.selected[id]; _psRenderTabs(); _psRenderToolbar(); renderProspectsTable(); }
+                    else if (data.error) alert(data.error);
+                }).catch(function() {});
         }
 
-        function filterProspectsByStatus(status) {
-            _prospectsStatusFilter = status;
-            renderProspectsTable();
-            document.querySelectorAll('.prospect-filter-btn').forEach(function(b) {
-                b.style.background = 'transparent';
-                b.style.color = '#aaa';
-                b.style.border = '1px solid #444';
-            });
-            var activeBtn = document.getElementById('prospectFilter-' + (status || 'all'));
-            if (activeBtn) {
-                activeBtn.style.background = 'var(--genesis-yellow)';
-                activeBtn.style.color = '#000';
-                activeBtn.style.border = '1px solid #000';
-            }
-        }
-
-        // Message court pour Instagram / TikTok / WhatsApp (beaucoup de freelances n'ont pas d'e-mail public).
+        // ── Messages (textes à valider par FA GENESIS) ──
+        // Message court pour Instagram / LinkedIn / WhatsApp.
         function prospectDmText(p) {
-            return 'Bonjour ! J\'ai découvert ' + p.name + ' et vos réalisations en ' + _prospectWord(p) + '. '
+            var seg = _psSeg(p);
+            if (seg === 'client_business') {
+                return 'Bonjour ! GENESIS est une application qui aide les entreprises à trouver des prestataires créatifs et digitaux (photo, vidéo, graphisme, site web, réseaux sociaux…). '
+                    + 'Chaque prestation a son contrat et un paiement sécurisé. Inscription gratuite : ' + PROSPECT_CLIENT_URL + ' — je peux vous en dire plus si vous le souhaitez !';
+            }
+            if (seg === 'client_individual') {
+                return 'Bonjour ! GENESIS est une application qui aide les étudiants et les particuliers à trouver des prestataires créatifs et digitaux (photographes, vidéastes, DJ, graphistes…). '
+                    + 'Nous aimerions la présenter à vos membres si cela vous intéresse : ' + PROSPECT_RELAY_URL + ' — seriez-vous disponible pour en parler ?';
+            }
+            return 'Bonjour ! J’ai découvert ' + p.name + ' et vos réalisations en ' + _prospectWord(p) + '. '
                 + 'Nous avons lancé GENESIS, une application qui apporte des clients (étudiants, particuliers et entreprises) aux prestataires créatifs et digitaux. '
                 + 'Inscription gratuite, aucun abonnement : GENESIS prend seulement 5 % sur les prestations réalisées, et le paiement du client est sécurisé. '
                 + 'Pour créer votre profil : ' + PROSPECT_SIGNUP_URL + ' — je peux vous en dire plus si vous le souhaitez !';
         }
-        function prospectEmailText(p) {
+        var PROSPECT_MAIL_END = '\n\nCordialement,\nL’équipe GENESIS\ncontact@fagenesis.com\n\nVous ne souhaitez plus recevoir de message de notre part ? Répondez simplement « STOP ».';
+        // p = prospect (e-mail individuel) ou modèle { segment, partner_type, category, searched_zone } (e-mail groupé, {nom}).
+        function prospectEmailSubject(p, name) {
+            var seg = _psSeg(p);
+            if (seg === 'client_business') return name + ' : trouvez vos prestataires photo, vidéo et digital sur GENESIS';
+            if (seg === 'client_individual') return 'Proposition de partenariat GENESIS pour ' + name;
+            return name + ', recevez de nouveaux clients pour vos prestations sur GENESIS';
+        }
+        function prospectEmailText(p, name) {
+            var seg = _psSeg(p);
+            if (seg === 'client_business') {
+                return 'Bonjour,\n\n'
+                    + 'Je me permets de vous écrire au sujet de ' + name + '.\n\n'
+                    + 'GENESIS est une application qui permet aux entreprises de trouver des prestataires créatifs et digitaux, près de chez elles ou à distance : photographes, vidéastes, graphistes, développeurs web, community managers, consultants…\n\n'
+                    + 'Ce que GENESIS vous apporte :\n'
+                    + '• Des prestataires présentés avec leurs prestations, leurs tarifs, leur portfolio et les avis de leurs clients.\n'
+                    + '• Vos demandes de devis envoyées en quelques minutes, directement dans l’application.\n'
+                    + '• Un contrat pour chaque prestation et un paiement sécurisé (GENESIS SAFE™).\n'
+                    + '• Jérémie, notre assistant IA, pour vous aider à trouver le bon prestataire.\n\n'
+                    + 'L’inscription est gratuite : ' + PROSPECT_CLIENT_URL + '\n\n'
+                    + 'Nous pouvons aussi en parler par téléphone si vous le souhaitez.'
+                    + PROSPECT_MAIL_END;
+            }
+            if (seg === 'client_individual') {
+                return 'Bonjour,\n\n'
+                    + 'Je me permets de contacter ' + name + ' pour vous présenter GENESIS, une application qui aide les étudiants et les particuliers à trouver des prestataires créatifs et digitaux : photographes, vidéastes, graphistes, développeurs web, DJ et animateurs…\n\n'
+                    + 'Nous aimerions présenter GENESIS à vos membres, par exemple lors d’un événement, dans votre lettre d’information ou sur vos réseaux, si cela vous intéresse.\n\n'
+                    + 'Pour vos membres :\n'
+                    + '• Des prestataires présentés avec leurs prestations, leurs tarifs, leur portfolio et les avis de leurs clients.\n'
+                    + '• Des tarifs réservés aux étudiants chez les prestataires qui en proposent (certificat de scolarité vérifié).\n'
+                    + '• Un contrat pour chaque prestation et un paiement sécurisé (GENESIS SAFE™).\n'
+                    + '• Une inscription gratuite.\n\n'
+                    + 'Découvrir GENESIS : ' + PROSPECT_RELAY_URL + '\n\n'
+                    + 'Seriez-vous disponible pour en parler ?'
+                    + PROSPECT_MAIL_END;
+            }
             var zone = p.searched_zone ? ' à ' + p.searched_zone + ' et à distance' : '';
             return 'Bonjour,\n\n'
-                + 'Nous avons découvert ' + p.name + ' et vos réalisations en ' + _prospectWord(p) + ' nous ont donné envie de vous écrire.\n\n'
+                + 'Nous avons découvert ' + name + ' et vos réalisations en ' + _prospectWord(p) + ' nous ont donné envie de vous écrire.\n\n'
                 + 'GENESIS est une application qui met en relation des clients (étudiants, particuliers et entreprises) avec des prestataires créatifs et digitaux' + zone + '.\n\n'
                 + 'Ce que GENESIS vous apporte :\n'
-                + '• Des clients qui vous trouvent par métier et par ville, et vous envoient leurs demandes de devis directement dans l\'application.\n'
-                + '• Un paiement sécurisé (GENESIS SAFE™) : l\'argent du client est bloqué sur GENESIS et vous est versé à la validation de votre travail.\n'
+                + '• Des clients qui vous trouvent par métier et par ville, et vous envoient leurs demandes de devis directement dans l’application.\n'
+                + '• Un paiement sécurisé (GENESIS SAFE™) et un contrat pour chaque prestation.\n'
                 + '• Inscription gratuite, aucun abonnement : GENESIS prend seulement 5 % sur les prestations réalisées.\n'
                 + '• Votre fiche professionnelle : prestations, tarifs, portfolio et avis clients.\n'
                 + '• Plusieurs métiers sur un seul compte si vous en exercez plusieurs.\n\n'
                 + 'Créer votre profil prend quelques minutes : ' + PROSPECT_SIGNUP_URL + '\n\n'
-                + 'Nous pouvons aussi en parler par téléphone si vous le souhaitez.\n\n'
-                + 'Cordialement,\nL\'équipe GENESIS\ncontact@fagenesis.com\n\n'
-                + 'Vous ne souhaitez plus recevoir de message de notre part ? Répondez simplement « STOP ».';
+                + 'Nous pouvons aussi en parler par téléphone si vous le souhaitez.'
+                + PROSPECT_MAIL_END;
         }
         function copyProspectDm(id) {
-            var p = _prospectsData.find(function(x) { return x.id === id; });
+            var p = _psFind(id);
             if (!p) return;
             var text = prospectDmText(p);
             var btn = document.getElementById('copy-dm-' + id);
-            function ok() { if (btn) btn.innerHTML = '<i class="fas fa-check mr-1"></i>Copié'; if (p.status === 'new') { updateProspectStatus(id, 'to_contact'); p.status = 'to_contact'; } }
-            function fallback() { try { var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); var done = document.execCommand('copy'); ta.remove(); if (done) ok(); else prompt('Copiez le message :', text); } catch (e) { prompt('Copiez le message :', text); } }
+            function ok() { if (btn) btn.innerHTML = '<i class="fas fa-check mr-1"></i>Copié'; if (p.status === 'new') updateProspectStatus(id, 'to_contact'); }
+            function fallback() { try { var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); var d = document.execCommand('copy'); ta.remove(); if (d) ok(); else prompt('Copiez le message :', text); } catch (e) { prompt('Copiez le message :', text); } }
             if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fallback);
             else fallback();
         }
 
+        // ── Fenêtre d'envoi : un prospect (_prospectComposeId) ou plusieurs (_prospectMailingIds) ──
         var _prospectComposeId = null;
+        var _prospectMailingIds = null;
+
+        function _psOpenCompose(title, recipient, subject, body, note) {
+            var g = function(id) { return document.getElementById(id); };
+            if (g('prospectComposeTitle')) g('prospectComposeTitle').innerHTML = '<i class="fas fa-envelope mr-2"></i>' + escHtml(title);
+            if (g('prospectComposeRecipient')) g('prospectComposeRecipient').textContent = recipient;
+            if (g('prospectComposeSubject')) g('prospectComposeSubject').value = subject;
+            if (g('prospectComposeBody')) g('prospectComposeBody').value = body;
+            if (g('prospectComposeNote')) g('prospectComposeNote').textContent = note;
+            var fb = g('prospectComposeFeedback'); if (fb) { fb.style.display = 'none'; fb.textContent = ''; }
+            var sb = g('prospectComposeSendBtn'); if (sb) { sb.disabled = false; sb.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Envoyer'; }
+            var m = g('prospectComposeModal'); if (m) m.style.display = 'flex';
+        }
+        function _psComposeTitle(seg) { return seg === 'provider' ? 'Inviter sur GENESIS' : (seg === 'client_individual' ? 'Proposer un partenariat' : 'Présenter GENESIS'); }
 
         function openProspectCompose(id) {
-            var prospect = _prospectsData.find(function(p) { return p.id === id; });
-            if (!prospect || !prospect.email) return;
-            _prospectComposeId = id;
+            var p = _psFind(id);
+            if (!p || !p.email) return;
+            _prospectComposeId = id; _prospectMailingIds = null;
+            var st = _psS();
+            _psOpenCompose(_psComposeTitle(_psSeg(p)), 'À : ' + p.name + ' <' + p.email + '>' + (p.last_contact_at ? ' · déjà contacté' : ''),
+                prospectEmailSubject(p, p.name), prospectEmailText(p, p.name),
+                'Un lien de désinscription est ajouté à l’e-mail. Aujourd’hui : ' + st.sentToday + ' / ' + st.dailyMax + ' e-mails.');
+        }
 
-            var recipientEl = document.getElementById('prospectComposeRecipient');
-            var subjectEl = document.getElementById('prospectComposeSubject');
-            var bodyEl = document.getElementById('prospectComposeBody');
-            var feedbackEl = document.getElementById('prospectComposeFeedback');
-            var sendBtn = document.getElementById('prospectComposeSendBtn');
-            var modal = document.getElementById('prospectComposeModal');
-
-            if (recipientEl) recipientEl.textContent = 'À : ' + prospect.name + ' <' + prospect.email + '>';
-            if (subjectEl) subjectEl.value = prospect.name + ', recevez de nouveaux clients pour vos prestations sur GENESIS';
-            if (bodyEl) bodyEl.value = prospectEmailText(prospect);
-            if (feedbackEl) { feedbackEl.style.display = 'none'; feedbackEl.textContent = ''; }
-            if (sendBtn) { sendBtn.disabled = false; sendBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Envoyer'; }
-            if (modal) { modal.style.display = 'flex'; }
+        function openProspectMailing() {
+            var st = _psS();
+            var ids = Object.keys(st.selected).filter(function(id) { var p = _psFind(id); return st.selected[id] && p && _psMailable(p); });
+            if (!ids.length) return;
+            _prospectMailingIds = ids; _prospectComposeId = null;
+            var first = _psFind(ids[0]);
+            var model = { segment: st.segment, partner_type: first.partner_type, category: first.category, searched_zone: first.searched_zone };
+            var left = Math.max(0, st.dailyMax - st.sentToday);
+            _psOpenCompose(_psComposeTitle(st.segment) + ' — e-mail groupé', 'À : ' + ids.length + ' destinataire' + (ids.length > 1 ? 's' : '') + ' (un e-mail chacun)',
+                prospectEmailSubject(model, '{nom}'), prospectEmailText(model, '{nom}'),
+                '{nom} est remplacé par le nom de chaque établissement. Un lien de désinscription est ajouté à chaque e-mail. Encore ' + left + ' envoi' + (left > 1 ? 's' : '') + ' possible' + (left > 1 ? 's' : '') + ' aujourd’hui.');
         }
 
         function closeProspectCompose() {
-            _prospectComposeId = null;
+            if (_psS().busy && _prospectMailingIds) return;
+            _prospectComposeId = null; _prospectMailingIds = null;
             var modal = document.getElementById('prospectComposeModal');
             if (modal) modal.style.display = 'none';
         }
 
         function sendProspectEmail() {
-            if (!_prospectComposeId) return;
-            var subject = (document.getElementById('prospectComposeSubject') || {}).value || '';
-            var body    = (document.getElementById('prospectComposeBody')    || {}).value || '';
-            var feedbackEl = document.getElementById('prospectComposeFeedback');
-            var sendBtn    = document.getElementById('prospectComposeSendBtn');
+            var subject = ((document.getElementById('prospectComposeSubject') || {}).value || '').trim();
+            var body = ((document.getElementById('prospectComposeBody') || {}).value || '').trim();
+            var sendBtn = document.getElementById('prospectComposeSendBtn');
+            if (!subject) { showProspectComposeFeedback('Saisissez un objet.', false); return; }
+            if (!body) { showProspectComposeFeedback('Saisissez un message.', false); return; }
+            if (/\[à compléter/i.test(subject + body)) { showProspectComposeFeedback('Complétez le texte avant l’envoi.', false); return; }
+            var st = _psS();
+            function resetBtn() { if (sendBtn) { sendBtn.disabled = false; sendBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Envoyer'; } }
+            if (sendBtn) { sendBtn.disabled = true; sendBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Envoi…'; }
 
-            if (!subject.trim()) { showProspectComposeFeedback('Veuillez saisir un objet.', false); return; }
-            if (!body.trim())    { showProspectComposeFeedback('Veuillez saisir un message.', false); return; }
+            if (_prospectComposeId) {
+                var id = _prospectComposeId;
+                fetch(API_BASE_URL + '/api/admin/prospects/' + id + '/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject: subject, body: body }) })
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        if (!data.success) { showProspectComposeFeedback(data.error || 'Erreur d’envoi.', false); resetBtn(); return; }
+                        showProspectComposeFeedback('E-mail envoyé.', true);
+                        if (sendBtn) sendBtn.innerHTML = '<i class="fas fa-check mr-2"></i>Envoyé';
+                        var p = _psFind(id); if (p) { p.status = data.status || 'contacted'; p.last_contact_at = new Date().toISOString(); }
+                        st.sentToday++;
+                        _psRenderTabs(); _psRenderToolbar(); renderProspectsTable();
+                        setTimeout(closeProspectCompose, 1500);
+                    })
+                    .catch(function() { showProspectComposeFeedback('Erreur réseau. Vérifiez la connexion au serveur.', false); resetBtn(); });
+                return;
+            }
 
-            if (sendBtn) { sendBtn.disabled = true; sendBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Envoi...'; }
-            if (feedbackEl) feedbackEl.style.display = 'none';
-
-            fetch(API_BASE_URL + '/api/admin/prospects/' + _prospectComposeId + '/send-email', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ subject: subject.trim(), body: body.trim() })
-            })
-            .then(function(r) { return r.json(); })
-            .then(function(data) {
-                if (data.success) {
-                    showProspectComposeFeedback('Email envoyé avec succès !', true);
-                    if (sendBtn) { sendBtn.disabled = true; sendBtn.innerHTML = '<i class="fas fa-check mr-2"></i>Envoyé'; }
-                    // Mettre à jour statut local si besoin
-                    var idx = _prospectsData.findIndex(function(p) { return p.id === _prospectComposeId; });
-                    if (idx !== -1 && (_prospectsData[idx].status === 'new' || _prospectsData[idx].status === 'to_contact')) {
-                        _prospectsData[idx].status = 'contacted';
-                        renderProspectsTable();
-                    }
-                    setTimeout(closeProspectCompose, 1800);
-                } else {
-                    showProspectComposeFeedback(data.error || 'Erreur d\'envoi.', false);
-                    if (sendBtn) { sendBtn.disabled = false; sendBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Envoyer'; }
-                }
-            })
-            .catch(function() {
-                showProspectComposeFeedback('Erreur réseau. Vérifiez la connexion au serveur.', false);
-                if (sendBtn) { sendBtn.disabled = false; sendBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Envoyer'; }
+            if (!_prospectMailingIds || !_prospectMailingIds.length) { resetBtn(); return; }
+            // Envoi groupé : lots de 10 (une requête dure moins de 100 s).
+            var queue = _prospectMailingIds.slice(), total = queue.length;
+            var sent = 0, skipped = [], failed = 0, limit = false;
+            st.busy = true;
+            function progress() { showProspectComposeFeedback('Envoi en cours… ' + (sent + skipped.length + failed) + ' / ' + total, true); }
+            progress();
+            function batch() {
+                var ids = queue.splice(0, 10);
+                if (!ids.length || limit) return Promise.resolve();
+                return fetch(API_BASE_URL + '/api/admin/prospects/mailing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids, subject: subject, body: body }) })
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        if (data.error) { failed += ids.length; skipped.push({ reason: data.error }); return; }
+                        (data.sent || []).forEach(function(pid) { var p = _psFind(pid); if (p) { p.status = 'contacted'; p.last_contact_at = new Date().toISOString(); } delete st.selected[pid]; });
+                        sent += (data.sent || []).length;
+                        skipped = skipped.concat(data.skipped || []);
+                        failed += (data.failed || []).length;
+                        if (typeof data.sent_today === 'number') st.sentToday = data.sent_today;
+                        if (data.limit_reached) limit = true;
+                        progress();
+                        return batch();
+                    })
+                    .catch(function() { failed += ids.length; });
+            }
+            batch().then(function() {
+                st.busy = false;
+                var reasons = {};
+                skipped.forEach(function(s) { reasons[s.reason] = (reasons[s.reason] || 0) + 1; });
+                var msg = sent + ' e-mail' + (sent > 1 ? 's' : '') + ' envoyé' + (sent > 1 ? 's' : '');
+                var rk = Object.keys(reasons);
+                if (rk.length) msg += ' · non envoyés : ' + rk.map(function(k) { return reasons[k] + ' ' + k; }).join(', ');
+                if (failed) msg += ' · ' + failed + ' en erreur';
+                if (limit) msg += ' · limite du jour atteinte';
+                showProspectComposeFeedback(msg + '.', sent > 0 && !failed);
+                if (sendBtn) { sendBtn.disabled = true; sendBtn.innerHTML = '<i class="fas fa-check mr-2"></i>Terminé'; }
+                _prospectMailingIds = null;
+                _psRenderTabs(); _psRenderToolbar(); renderProspectsTable();
             });
         }
 
@@ -7454,7 +7647,7 @@
             el.textContent = msg;
             el.style.display = 'block';
             el.style.background = success ? 'rgba(76,175,80,.15)' : 'rgba(255,107,107,.15)';
-            el.style.color = success ? '#4CAF50' : '#ff6b6b';
+            el.style.color = success ? '#4ade80' : '#f87171';
             el.style.border = '1px solid ' + (success ? 'rgba(76,175,80,.3)' : 'rgba(255,107,107,.3)');
         }
 
