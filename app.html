@@ -4006,7 +4006,7 @@ function _genesisVersionFooter(){
         <span class="jeremie-avatar-clip jeremie-avatar-clip-lg" id="jeremie-immersive-avatar-inner"></span>
         <span class="jeremie-emotion-badge jeremie-emotion-badge-lg" id="jeremie-immersive-emotion"></span>
       </div>
-      <div class="chat-messages" id="jeremie-msgs"><div class="chat-empty-state"><span>Chargement...</span></div></div>
+      <div class="chat-messages" id="jeremie-msgs"></div>
       <div class="chat-compose" id="jeremie-compose">
         <!-- Pas de bouton micro personnalisé : la dictée vocale passe par le micro du clavier
              Android lui-même (Gboard, à côté de la barre d'espace) directement dans ce champ de
@@ -13011,34 +13011,21 @@ function loadJeremieHistory(){
   var msgs=document.getElementById('jeremie-msgs'); if(!msgs) return;
   var _jhTok=_jerChatToken();
   var _jClr=document.getElementById('jeremie-clear-btn'); if(_jClr) _jClr.style.display='none';
+  // Conversation vide = zone vide, comme ChatGPT / Claude (demande FA GENESIS 2026-12-17) : plus de
+  // second visage ni de message d'accueil au centre (Jérémie est déjà présenté dans l'en-tête et
+  // se présentait une 2e fois dans sa première réponse). Ne pas réintroduire d'écran d'accueil ici.
   if(!_jhTok){
     msgs.innerHTML='';
-    var gEmpty=document.createElement('div'); gEmpty.className='chat-empty-state';
-    var gAvatarWrap=document.createElement('div'); gAvatarWrap.className='jeremie-greet-avatar'; gAvatarWrap.innerHTML=_jeremieAvatarMarkup();
-    var gHello=document.createElement('span'); gHello.style.fontSize='16px'; gHello.style.fontWeight='800'; gHello.textContent='Bonjour 👋';
-    var gGreet=document.createElement('span'); gGreet.textContent='Je suis Jérémie, votre conseiller intelligent FA GENESIS.';
-    var gSub=document.createElement('span'); gSub.style.fontSize='12px'; gSub.style.color='#222'; gSub.textContent='Vous naviguez en invité : je peux déjà vous orienter. Créez un compte pour un suivi personnalisé.';
-    gEmpty.appendChild(gAvatarWrap); gEmpty.appendChild(gHello); gEmpty.appendChild(gGreet); gEmpty.appendChild(gSub);
-    msgs.appendChild(gEmpty);
     _jeremieSetEmotion('😊');
     return;
   }
-  msgs.innerHTML='<div class="chat-empty-state"><span>Chargement...</span></div>';
+  msgs.innerHTML='';
   fetch((window.FA_GENESIS_API||API)+'/api/jeremie/chat',{
     headers:{'Authorization':'Bearer '+_jhTok}
   }).then(function(r){return r.json();}).then(function(data){
     var list=(data&&data.messages)||[];
     if(!list.length){
       msgs.innerHTML='';
-      var empty=document.createElement('div'); empty.className='chat-empty-state';
-      var avatarWrap=document.createElement('div'); avatarWrap.className='jeremie-greet-avatar'; avatarWrap.innerHTML=_jeremieAvatarMarkup();
-      var _jhId=_genesisActiveChatIdentity();
-      var fn=(_jhId&&_jhId.role==='partner') ? ((_ptnrSession&&_ptnrSession.prenom)||'') : ((USER&&USER.prenom)?USER.prenom:'');
-      var hello=document.createElement('span'); hello.style.fontSize='16px'; hello.style.fontWeight='800'; hello.textContent='Bonjour'+(fn?' '+fn:'')+' 👋';
-      var greet=document.createElement('span'); greet.textContent='Je suis Jérémie, votre conseiller intelligent FA GENESIS.';
-      var sub=document.createElement('span'); sub.style.fontSize='12px'; sub.style.color='#222'; sub.textContent='Comment puis-je vous aider aujourd’hui ?';
-      empty.appendChild(avatarWrap); empty.appendChild(hello); empty.appendChild(greet); empty.appendChild(sub);
-      msgs.appendChild(empty);
       _jeremieSetEmotion('😊');
       return;
     }
