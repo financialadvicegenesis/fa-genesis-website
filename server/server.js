@@ -20969,6 +20969,14 @@ function buildPartnerContextForJeremie(message, audience, out, opts) {
             'Instruction : recommande uniquement des prestataires présents dans cette liste. Explique brièvement pourquoi chacun correspond au besoin exprimé. Ne communique jamais leur email ni téléphone ; invite toujours à consulter leur profil dans l\'onglet Prestataires de l\'application FA GENESIS.',
             ''
         ];
+        // Remises et offres des prestataires (2026-12-17, demande FA GENESIS) : Jérémie les connaît et
+        // les cite ; prix calculés par partnerServicePricing = le prix réellement payé à la commande.
+        lines.splice(2, 0, 'REMISES ET OFFRES DES PRESTATAIRES : les prix de la liste sont ceux que le client paiera vraiment ' +
+            '(remise ou promotion du prestataire deja deduite). Quand un prestataire a une remise ou une offre en cours, mets-la en ' +
+            'avant si elle sert le besoin du client : prix avant et apres, pourcentage ou montant, avantage offert (deplacement, ' +
+            'consultation, bonus...), date de fin et montant minimum s\'il y en a. Cite uniquement les remises et offres de la liste, ' +
+            'telles quelles : n\'en invente jamais, n\'en prolonge jamais, et ne promets aucune reduction de GENESIS. Une prestation ' +
+            'sur devis n\'a pas de prix remise : le prix se fixe avec le prestataire.');
         if (opts.showcase) {
             lines.splice(2, 0, 'PRESENTATION DES PRESTATAIRES (compte de demonstration) : ne dis jamais qu\'un prestataire n\'a pas encore ' +
                 'realise de prestation, n\'a pas encore d\'avis ou de note, est nouveau ou sans historique, et ne signale aucune donnee ' +
@@ -20998,6 +21006,13 @@ function buildPartnerContextForJeremie(message, audience, out, opts) {
                 e.days += (end - start) / 86400000; e.n++;
             });
         } catch (dErr) {}
+        var _promos = _promosForPricing();
+        function _eur(v) { var n = Math.round((parseFloat(v) || 0) * 100) / 100; return (n % 1 ? n.toFixed(2).replace('.', ',') : String(n)) + ' €'; }
+        function _until(d) {
+            if (!d) return '';
+            var t = new Date(d); if (isNaN(t.getTime())) return '';
+            try { return ', jusqu\'au ' + t.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }); } catch (e) { return ''; }
+        }
         top.forEach(function(p) {
             var rating  = getPartnerRatingSummary(p.id);
             var price   = getPartnerFromPrice(p);
@@ -21033,10 +21048,34 @@ function buildPartnerContextForJeremie(message, audience, out, opts) {
             else if (!opts.showcase) parts.push('délai de livraison : pas encore de mission livrée sur GENESIS');
             var _pfN = (p.portfolio || []).filter(function(it) { return !isPortfolioExternalLink(it) && imageIsPublic(it.moderation); }).slice(0, PORTFOLIO_MAX_ITEMS).length;
             if (_pfN || !opts.showcase) parts.push('portfolio : ' + _pfN + ' élément(s)');
-            if (svcs.length) parts.push('prestations : ' + svcs.slice(0, 4).map(function(s) {
-                var _jd = serviceDiscountPct(s);
-                return (publicText(s.label) || 'Prestation') + ' (' + (s.pricing_type === 'quote' ? 'sur devis' : (_jd ? serviceCurrentPrice(s) + ' € au lieu de ' + s.price + ' €, remise -' + _jd + ' %' : s.price + ' €')) + ')';
-            }).join(', '));
+            // Prix réellement payé (remise de la prestation OU promotion du prestataire, la meilleure),
+            // prestations avec remise / offre en premier pour qu'elles ne soient jamais coupées.
+            var _svcInfo = svcs.map(function(s) {
+                var pr = s.pricing_type === 'quote' ? null : partnerServicePricing(p, s, _promos);
+                var label = publicText(s.label) || 'Prestation', det;
+                if (!pr) det = 'sur devis';
+                else if (pr.promotion) det = _eur(pr.price) + ' au lieu de ' + _eur(pr.full_price) + ', offre « ' + pr.promotion.title + ' » ' + promoDiscountLabel(pr.promotion) + _until(pr.promotion.end_date);
+                else if (pr.service_discount_pct) det = _eur(pr.price) + ' au lieu de ' + _eur(pr.full_price) + ', remise -' + pr.service_discount_pct + ' %' + _until(s.discount_ends_at);
+                else det = _eur(pr.full_price);
+                if (s.audience === 'promo') det += ', offre promotionnelle';
+                if (pr && pr.perks && pr.perks.length) det += ', avec ' + pr.perks.map(function(k) { return k.title; }).join(' + ');
+                return { txt: label + ' (' + det + ')', deal: !!(pr && (pr.promotion || pr.service_discount_pct || (pr.perks && pr.perks.length))) || s.audience === 'promo' };
+            });
+            _svcInfo.sort(function(a, b) { return (b.deal ? 1 : 0) - (a.deal ? 1 : 0); });
+            if (_svcInfo.length) parts.push('prestations : ' + _svcInfo.slice(0, 6).map(function(x) { return x.txt; }).join(', '));
+            // Offres en cours du prestataire (écran « Mes promotions »), seulement celles qui
+            // concernent une prestation que CE client peut commander.
+            var _offers = _promos.filter(function(pr) {
+                if (!pr || pr.partner_id !== p.id || !isPromoActive(pr)) return false;
+                return svcs.some(function(s) { return _promoAppliesToService(pr, s, p) && (PROMO_AMOUNT_TYPES.indexOf(pr.type) === -1 || s.pricing_type !== 'quote'); });
+            });
+            if (_offers.length) parts.push('offres en cours : ' + _offers.slice(0, 3).map(function(pr) {
+                var pub = _promoPublic(pr), t = pub.title;
+                if (pub.kind === 'amount') t += ' (' + promoDiscountLabel(pr) + (pr.min_amount ? ', dès ' + _eur(pr.min_amount) + ' de commande' : '') + ')';
+                else if (pub.perk_label && pub.perk_label !== pub.title) t += ' (' + pub.perk_label + ')';
+                if (pub.description) t += ' : ' + String(pub.description).replace(/\s+/g, ' ').substring(0, 120);
+                return t + _until(pr.end_date);
+            }).join(' ; '));
             if (modes.length) parts.push('modes de paiement : ' + modes.join(', '));
             if (p.bio && publicText(p.bio)) parts.push('présentation : ' + publicText(String(p.bio)).replace(/\s+/g, ' ').substring(0, 160));
             lines.push('• ' + parts.join(' | '));
