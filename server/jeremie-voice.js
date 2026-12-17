@@ -48,6 +48,10 @@ function config(env) {
         // Formules fixes (« Qu'est-ce que je peux faire pour vous aujourd'hui ? ») : même graine, même
         // contexte → même enregistrement à chaque conversation. Changer la graine = autre version.
         phraseSeed: _int(env.ELEVENLABS_PHRASE_SEED, 4242),
+        // Contrôle de chaque morceau par transcription (ElevenLabs Speech to Text) : morceau mal dit
+        // = refait (2 nouveaux essais au plus). JEREMIE_VOICE_VERIFY=off pour couper.
+        verify: String(env.JEREMIE_VOICE_VERIFY || '').trim().toLowerCase() !== 'off',
+        sttModel: String(env.ELEVENLABS_STT_MODEL || '').trim() || 'scribe_v2',
         stablePhrases: String(env.JEREMIE_VOICE_STABLE_PHRASES || '').trim().toLowerCase() !== 'off'
     };
 }
@@ -138,8 +142,83 @@ function _amount(n) {
 // prononcent (2026-12-17 : « DJ » était lu « dé ji »). Une entrée par mot, langue par langue ; le
 // texte AFFICHÉ ne change pas. Même liste côté app pour la voix du téléphone (_JER_SPEECH_ALIASES).
 var SPEECH_ALIASES = {
-    fr: [[/\bDJs?\b/gi, 'di-dji']]
+    fr: [[/\bDJs?\b/gi, 'di-dji'], [/\bRDV\b/gi, 'rendez-vous']]
 };
+
+// NOMBRES EN TOUTES LETTRES (français, 2026-12-17 : « 31 décembre » mal dit). Écrits en chiffres,
+// les nombres étaient interprétés par ElevenLabs (parfois à l'anglaise, parfois de travers selon la
+// génération) ; écrits en mots, il n'y a plus rien à interpréter. Dates, prix, décimales, ordinaux,
+// accord « une » devant un nom féminin (« une heure », « vingt et une personnes »).
+var _FR_UNITS = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize'];
+var _FR_TENS = { 2: 'vingt', 3: 'trente', 4: 'quarante', 5: 'cinquante', 6: 'soixante' };
+function _fr99(n) {
+    if (n <= 16) return _FR_UNITS[n];
+    if (n < 20) return 'dix-' + _FR_UNITS[n - 10];
+    var t = Math.floor(n / 10), u = n % 10;
+    if (t === 7 || t === 9) { var base = t === 7 ? 'soixante' : 'quatre-vingt'; var r = n - (t === 7 ? 60 : 80); return base + (r === 11 && t === 7 ? ' et onze' : '-' + _fr99(r)); }
+    if (t === 8) return u ? 'quatre-vingt-' + _FR_UNITS[u] : 'quatre-vingts';
+    return _FR_TENS[t] + (u === 0 ? '' : (u === 1 ? ' et un' : '-' + _FR_UNITS[u]));
+}
+function _fr999(n, last) {
+    var c = Math.floor(n / 100), r = n % 100, out = '';
+    if (c) out = (c > 1 ? _FR_UNITS[c] + ' ' : '') + 'cent' + (c > 1 && !r && last ? 's' : '');
+    if (r) out += (out ? ' ' : '') + _fr99(r);
+    if (!last) out = out.replace(/quatre-vingts$/, 'quatre-vingt');
+    return out || 'zéro';
+}
+function frNumber(n) {
+    n = Math.floor(Math.abs(Number(n) || 0));
+    if (n === 0) return 'zéro';
+    if (n >= 1e12) return String(n);
+    var parts = [], b = Math.floor(n / 1e9), m = Math.floor((n % 1e9) / 1e6), k = Math.floor((n % 1e6) / 1000), u = n % 1000;
+    if (b) parts.push(_fr999(b, true) + (b > 1 ? ' milliards' : ' milliard'));
+    if (m) parts.push(_fr999(m, true) + (m > 1 ? ' millions' : ' million'));
+    if (k) parts.push(k === 1 ? 'mille' : _fr999(k, false) + ' mille');
+    if (u) parts.push(_fr999(u, true));
+    return parts.join(' ');
+}
+function frOrdinal(n, fem) {
+    if (n === 1) return fem ? 'première' : 'premier';
+    var w = frNumber(n);
+    if (/cinq$/.test(w)) return w + 'uième';
+    if (/neuf$/.test(w)) return w.slice(0, -1) + 'vième';
+    if (/(cents|vingts)$/.test(w)) w = w.slice(0, -1);
+    if (/e$/.test(w)) w = w.slice(0, -1);
+    return w + 'ième';
+}
+var _FR_MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+var _FR_FEM = 'heures?|minutes?|secondes?|semaines?|journées?|années?|nuits?|fois|personnes?|photos?|vidéos?|prestations?|missions?|commandes?|places?|étoiles?|séances?|sessions?|offres?|pages?|heure|retouches?|images?|propositions?|révisions?|demi-journées?|salles?|chambres?|tables?|soirées?|langues?';
+function numbersToWordsFr(t) {
+    t = String(t).replace(/(^|[\s(])[-−](\d)/g, '$1$2');   // « remise -20 pour cent » → « remise 20 pour cent »
+    // Heures « 14:30 » → « 14 heures 30 », « 9:00 » → « 9 heures »
+    t = t.replace(/(?<![\d:])(\d{1,2}):(\d{2})(?![\d:])/g, function (all, h, mi) {
+        h = +h; mi = +mi; if (h > 23 || mi > 59) return all;
+        return h + (h >= 2 ? ' heures' : ' heure') + (mi ? ' ' + mi : '');
+    });
+    // Dates « 31/12 » et « 31/12/2026 » → « 31 décembre (2026) » (puis en mots ci-dessous).
+    t = t.replace(/(?<![\d\/])(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?(?![\d\/])/g, function (all, d, mo, y) {
+        d = +d; mo = +mo; if (d < 1 || d > 31 || mo < 1 || mo > 12) return all;
+        return d + ' ' + _FR_MONTHS[mo - 1] + (y ? ' ' + (y.length === 2 ? '20' + y : y) : '');
+    });
+    // « 1er janvier » / « 1re » / « 2e » / « 3ème »
+    t = t.replace(/(?<![\p{L}\d])(\d{1,4})(er|re|ère|ere|e|ème|eme|è)(?![\p{L}\d])/gu, function (_, n, suf) {
+        n = +n; return n === 1 ? frOrdinal(1, /r/.test(suf) && suf !== 'er') : frOrdinal(n);
+    });
+    // Séparateurs de milliers : « 1 500 », « 1.500 », « 12 000 »
+    t = t.replace(/(?<![\d.,])(\d{1,3})(?:[ .](\d{3}))+(?![\d]|[.,]\d)/g, function (all) { return all.replace(/[ .]/g, ''); });
+    // Prix avec centimes : « 64,50 euros » → « 64 euros 50 »
+    t = t.replace(/(?<![\d,])(\d+),(\d{2}) (euros?|Euros?)/g, function (_, a, c, e) { return a + ' ' + (+a >= 2 ? 'euros' : 'euro') + (+c ? ' ' + (+c) : ''); });
+    // Décimales : « 4,8 » → « quatre virgule huit », « 4,05 » → « quatre virgule zéro cinq »
+    t = t.replace(/(?<![\d,])(\d+),(\d{1,3})(?![\d,])/g, function (_, a, dpart) {
+        var lead = (/^0+/.exec(dpart) || [''])[0], rest = dpart.slice(lead.length);
+        return frNumber(+a) + ' virgule ' + lead.split('').map(function () { return 'zéro'; }).concat(rest ? [frNumber(+rest)] : []).join(' ');
+    });
+    // Nombres entiers isolés (jamais collés à des lettres : « 4K », « H24 », codes)
+    t = t.replace(/(?<![\p{L}\d\-_\/@#])(\d{1,12})(?![\p{L}\d_@])/gu, function (_, n) { return frNumber(+n); });
+    // Accord : « un heure » → « une heure », « vingt et un personnes » → « vingt et une personnes »
+    t = t.replace(new RegExp('(^|[\\s-])un(?=\\s(?:' + _FR_FEM + ')(?![\\p{L}]))', 'gu'), '$1une');
+    return t;
+}
 
 function cleanForSpeech(text, lang) {
     var L = String(lang || 'fr').slice(0, 2).toLowerCase();
@@ -199,6 +278,7 @@ function cleanForSpeech(text, lang) {
         t = t.replace(/(\d+(?:[.,]\d+)?)\s?\/\s?(5|10|20|100)(?![\d\/])/g, '$1 ' + w.of + ' $2');
         // Décimales : « 4.8 » se dit « 4 virgule 8 » hors anglais (« 1.500 » = millier, inchangé)
         if (L !== 'en') t = t.replace(/(\d)\.(\d{1,2})(?![\d.])/g, '$1,$2');
+        if (L === 'fr') t = numbersToWordsFr(t);
     }
     // Lignes → phrases enchaînées (un saut de ligne faisait un long silence)
     t = t.split('\n').map(function (line) {
@@ -302,6 +382,34 @@ function splitStablePhrases(text, lang) {
     return out.length ? out : [{ text: text }];
 }
 
+// CONTRÔLE DE LA PRONONCIATION (2026-12-17, FA GENESIS : « il doit bien prononcer les mots dans toutes
+// les conversations »). Chaque génération ElevenLabs est différente : parfois un mot est avalé ou
+// déformé. Chaque morceau généré est donc retranscrit (Speech to Text) et comparé, mot à mot, au texte
+// qu'il devait dire ; trop d'écarts → morceau refait avec une autre graine (2 fois au plus), la
+// meilleure version est gardée. Un accent légèrement différent n'est pas détecté : seuls les mots
+// sautés, ajoutés ou méconnaissables le sont.
+var _SPEECH_REVERSE = [[/\bdi[- ]dji\b/g, 'dj']];
+function speechTokens(text, lang) {
+    var t = String(text || '').toLowerCase();
+    if (String(lang || 'fr').slice(0, 2).toLowerCase() === 'fr') t = numbersToWordsFr(t.replace(/(\d)\s?€/g, '$1 euros').replace(/(\d)\s?%/g, '$1 pour cent'));
+    _SPEECH_REVERSE.forEach(function (r) { t = t.replace(r[0], r[1]); });
+    t = t.normalize('NFD').replace(/[̀-ͯ]/g, '');
+    return t.replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+}
+function speechDiff(expected, heard, lang) {
+    var a = speechTokens(expected, lang), b = speechTokens(heard, lang);
+    var prev = new Array(b.length + 1), cur = new Array(b.length + 1), i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+        cur[0] = i;
+        for (j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        var tmp = prev; prev = cur; cur = tmp;
+    }
+    return { dist: prev[b.length], words: a.length };
+}
+// Morceau mal dit : 3 mots d'écart, ou plus de 6 % des mots (un seul mot faux dans une phrase courte).
+function speechIsBad(d) { return !!d && (d.dist >= 3 || (d.words > 0 && d.dist / d.words > 0.06)); }
+
 // Phrase « d'avant » (previous_text, jamais prononcée) donnée au 1er morceau, dans la langue de la réponse.
 var LEAD_CONTEXT = {
     fr: 'Bonjour, je suis Jérémie, votre conseiller GENESIS.',
@@ -368,6 +476,30 @@ function createVoice(opts) {
     var cacheBytes = 0;
     var inflight = new Map();  // empreinte → Promise (deux lectures simultanées = un seul appel)
     var phrases = new Map();   // formule fixe → Buffer (jamais évincée : quelques Ko par formule)
+    var sttOff = false;        // clé sans droit Speech to Text : contrôle coupé jusqu'au redémarrage
+    // Transcription d'un morceau (null = contrôle impossible : on garde le morceau tel quel).
+    function transcribe(cfg, buf, lang) {
+        if (sttOff || !buf || !buf.length) return Promise.resolve(null);
+        try {
+            var boundary = '----jv' + crypto.randomBytes(8).toString('hex');
+            var field = function (n, v) { return Buffer.from('--' + boundary + '\r\nContent-Disposition: form-data; name="' + n + '"\r\n\r\n' + v + '\r\n'); };
+            var body = Buffer.concat([
+                field('model_id', cfg.sttModel), field('language_code', String(lang || 'fr').slice(0, 2).toLowerCase()), field('tag_audio_events', 'false'),
+                Buffer.from('--' + boundary + '\r\nContent-Disposition: form-data; name="file"; filename="jeremie.mp3"\r\nContent-Type: audio/mpeg\r\n\r\n'),
+                buf, Buffer.from('\r\n--' + boundary + '--\r\n')
+            ]);
+            return Promise.resolve(fetchFn(API_BASE + '/v1/speech-to-text', {
+                method: 'POST', headers: { 'xi-api-key': cfg.key, 'Content-Type': 'multipart/form-data; boundary=' + boundary, 'Accept': 'application/json' },
+                body: body, timeout: 20000
+            })).then(function (r) {
+                if (!r || !r.ok) {
+                    if (r && (r.status === 401 || r.status === 403)) { sttOff = true; console.warn('[JEREMIE VOIX] contrôle de prononciation coupé : clé sans accès Speech to Text (' + r.status + ')'); }
+                    return null;
+                }
+                return r.json().then(function (d) { return d && typeof d.text === 'string' ? d.text : null; });
+            }).catch(function () { return null; });
+        } catch (e) { return Promise.resolve(null); }
+    }
     var phrasesInflight = new Map();
 
     function _day() { return new Date(now()).toISOString().slice(0, 10); }
@@ -444,12 +576,36 @@ function createVoice(opts) {
         var chunks = jobs.map(function (j) { return j.text; });
         // Un morceau : texte + contexte (phrase d'avant / d'après, non lus) pour garder le ton et
         // l'intonation d'un morceau à l'autre. Un essai de plus en cas d'erreur passagère.
+        // Morceau généré puis contrôlé : mal dit → refait avec une autre graine (formule fixe : graine
+        // suivante, pour retomber sur la même version après un redémarrage), meilleure version gardée.
+        function synthChecked(k) {
+            var best = null, tries = 0;
+            function attempt(seed) {
+                tries++;
+                return synth(k, 0, seed).then(function (out) {
+                    if (!out || !out.ok) return best || out;
+                    if (!cfg.verify) return out;
+                    return transcribe(cfg, out.audio, t.lang).then(function (heard) {
+                        if (heard === null) return best && best.diff ? best.out : out;
+                        var d = speechDiff(chunks[k], heard, t.lang);
+                        if (!best || d.dist < best.diff.dist) best = { out: out, diff: d };
+                        if (!speechIsBad(d) || tries >= 3) {
+                            if (speechIsBad(best.diff)) console.warn('[JEREMIE VOIX] morceau gardé malgré ' + best.diff.dist + ' mot(s) d\'écart sur ' + best.diff.words);
+                            return best.out;
+                        }
+                        console.warn('[JEREMIE VOIX] morceau mal dit (' + d.dist + ' mot(s) d\'écart sur ' + d.words + '), nouvel essai');
+                        return attempt(jobs[k].stable ? cfg.phraseSeed + tries : crypto.randomBytes(4).readUInt32BE(0));
+                    });
+                });
+            }
+            return attempt(undefined);
+        }
         // Formule fixe : un seul enregistrement par voix / réglages / graine, réutilisé partout.
         function synthStable(k) {
             var pk = _hash(cfg, 'phrase|' + (t.lang || 'fr') + '|' + chunks[k]);
             if (phrases.has(pk)) return Promise.resolve({ ok: true, audio: phrases.get(pk) });
             if (phrasesInflight.has(pk)) return phrasesInflight.get(pk);
-            var pp = synth(k, 0).then(function (out) {
+            var pp = synthChecked(k).then(function (out) {
                 if (out && out.ok) phrases.set(pk, out.audio);
                 phrasesInflight.delete(pk);
                 return out;
@@ -457,11 +613,12 @@ function createVoice(opts) {
             phrasesInflight.set(pk, pp);
             return pp;
         }
-        function synth(k, attempt) {
+        function synth(k, attempt, seedOverride) {
             // apply_text_normalization 'on' : nombres, dates, heures toujours normalisés par ElevenLabs.
             var body = { text: chunks[k], model_id: cfg.model, apply_text_normalization: 'on' };
             body.previous_text = (k > 0 && !jobs[k].stable) ? chunks[k - 1].slice(-300) : leadContext(t.lang);
             if (jobs[k].stable) body.seed = cfg.phraseSeed;
+            if (seedOverride !== undefined) body.seed = seedOverride;
             // Langue imposée (accent français garanti) : seulement pour les modèles qui l'acceptent
             // (Turbo / Flash v2.5) ; refusée par eleven_multilingual_v2 (doc ElevenLabs).
             if (cfg.settings) body.voice_settings = cfg.settings;
@@ -476,7 +633,7 @@ function createVoice(opts) {
                 if (!r.ok) {
                     return r.text().catch(function () { return ''; }).then(function (txt) {
                         if ((r.status === 429 || r.status >= 500) && !attempt) {
-                            return new Promise(function (res) { setTimeout(res, 1200); }).then(function () { return synth(k, 1); });
+                            return new Promise(function (res) { setTimeout(res, 1200); }).then(function () { return synth(k, 1, seedOverride); });
                         }
                         console.warn('[JEREMIE VOIX] ElevenLabs ' + r.status + ' : ' + String(txt || '').slice(0, 300));
                         return { ok: false, status: 502, error: 'provider_' + r.status };
@@ -492,7 +649,7 @@ function createVoice(opts) {
         function worker() {
             if (next >= chunks.length) return Promise.resolve();
             var k = next++;
-            return (jobs[k].stable ? synthStable(k) : synth(k, 0)).then(function (out) {
+            return (jobs[k].stable ? synthStable(k) : synthChecked(k)).then(function (out) {
                 results[k] = out;
                 if (!out.ok) { next = chunks.length; return; }   // un morceau en échec : on arrête
                 return worker();
@@ -522,4 +679,4 @@ function createVoice(opts) {
     return { isEnabled: isEnabled, issueTicket: issueTicket, audioForTicket: audioForTicket, _tickets: tickets, _usage: usage };
 }
 
-module.exports = { splitStablePhrases: splitStablePhrases, createVoice: createVoice, cleanForSpeech: cleanForSpeech, speakUnits: speakUnits, SPEECH_ALIASES: SPEECH_ALIASES, splitForSpeech: splitForSpeech, leadContext: leadContext, stripMp3Headers: stripMp3Headers, joinWithFfmpeg: joinWithFfmpeg, CHUNK_CHARS: CHUNK_CHARS, config: config, voiceSettings: voiceSettings, MAX_CHARS: MAX_CHARS };
+module.exports = { numbersToWordsFr: numbersToWordsFr, frNumber: frNumber, speechDiff: speechDiff, speechIsBad: speechIsBad, splitStablePhrases: splitStablePhrases, createVoice: createVoice, cleanForSpeech: cleanForSpeech, speakUnits: speakUnits, SPEECH_ALIASES: SPEECH_ALIASES, splitForSpeech: splitForSpeech, leadContext: leadContext, stripMp3Headers: stripMp3Headers, joinWithFfmpeg: joinWithFfmpeg, CHUNK_CHARS: CHUNK_CHARS, config: config, voiceSettings: voiceSettings, MAX_CHARS: MAX_CHARS };

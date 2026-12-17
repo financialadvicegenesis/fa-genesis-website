@@ -4649,7 +4649,7 @@ app.get('/api/health', (req, res) => {
         status: 'ok',
         // Version en ligne (Render) : vérifier qu'un correctif est bien déployé avant de le juger.
         version: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7) || null,
-        voice: (function() { try { var c = JerVoice.config(process.env); return c.enabled ? { model: c.model, stability: c.settings ? c.settings.stability : null } : null; } catch (e) { return null; } })(),
+        voice: (function() { try { var c = JerVoice.config(process.env); return c.enabled ? { model: c.model, stability: c.settings ? c.settings.stability : null, verify: c.verify, stt: c.sttModel } : null; } catch (e) { return null; } })(),
         mongodb: persistentStore.getStatus ? persistentStore.getStatus() : (persistentStore.isConnected() ? 'connected' : 'not configured'),
         data: {
             users: loadUsers().length,
@@ -20973,7 +20973,9 @@ function buildPartnerContextForJeremie(message, audience, out, opts) {
         // les cite ; prix calculés par partnerServicePricing = le prix réellement payé à la commande.
         lines.splice(2, 0, 'REMISES ET OFFRES DES PRESTATAIRES : les prix de la liste sont ceux que le client paiera vraiment ' +
             '(remise ou promotion du prestataire deja deduite). Quand un prestataire a une remise ou une offre en cours, mets-la en ' +
-            'avant si elle sert le besoin du client : prix avant et apres, pourcentage ou montant, avantage offert (deplacement, ' +
+            'avant si elle sert le besoin du client. ORDRE DES PRIX : annonce TOUJOURS d\'abord le prix de base, puis le prix avec la ' +
+            'remise, par exemple « Le portrait studio est a 80 euros ; avec sa remise de 20 pour cent, il est maintenant a 64 euros, ' +
+            'jusqu\'au 6 janvier. » Jamais le prix remise seul ni avant le prix de base. Precise aussi le pourcentage ou le montant, l\'avantage offert (deplacement, ' +
             'consultation, bonus...), date de fin et montant minimum s\'il y en a. Cite uniquement les remises et offres de la liste, ' +
             'telles quelles : n\'en invente jamais, n\'en prolonge jamais, et ne promets aucune reduction de GENESIS. Une prestation ' +
             'sur devis n\'a pas de prix remise : le prix se fixe avec le prestataire.');
@@ -21054,8 +21056,8 @@ function buildPartnerContextForJeremie(message, audience, out, opts) {
                 var pr = s.pricing_type === 'quote' ? null : partnerServicePricing(p, s, _promos);
                 var label = publicText(s.label) || 'Prestation', det;
                 if (!pr) det = 'sur devis';
-                else if (pr.promotion) det = _eur(pr.price) + ' au lieu de ' + _eur(pr.full_price) + ', offre « ' + pr.promotion.title + ' » ' + promoDiscountLabel(pr.promotion) + _until(pr.promotion.end_date);
-                else if (pr.service_discount_pct) det = _eur(pr.price) + ' au lieu de ' + _eur(pr.full_price) + ', remise -' + pr.service_discount_pct + ' %' + _until(s.discount_ends_at);
+                else if (pr.promotion) det = 'prix de base ' + _eur(pr.full_price) + ', maintenant ' + _eur(pr.price) + ' avec l\'offre « ' + pr.promotion.title + ' » ' + promoDiscountLabel(pr.promotion) + _until(pr.promotion.end_date);
+                else if (pr.service_discount_pct) det = 'prix de base ' + _eur(pr.full_price) + ', maintenant ' + _eur(pr.price) + ' avec la remise -' + pr.service_discount_pct + ' %' + _until(s.discount_ends_at);
                 else det = _eur(pr.full_price);
                 if (s.audience === 'promo') det += ', offre promotionnelle';
                 if (pr && pr.perks && pr.perks.length) det += ', avec ' + pr.perks.map(function(k) { return k.title; }).join(' + ');

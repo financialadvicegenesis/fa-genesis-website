@@ -12186,7 +12186,7 @@ function _jerSpeakUnits(t){
   t=t.replace(new RegExp('(\\d+)\\s?(?:min|mn|mins)'+NL+'\\.?','g'),function(_,a){ return a+' '+w(a,'minute','minutes'); });
   t=t.replace(new RegExp('(\\d+)\\s?[jJ]'+NL,'g'),function(_,a){ return a+' '+w(a,'jour','jours'); });
   // Mots dits à l’anglaise (même liste que SPEECH_ALIASES dans server/jeremie-voice.js) : « DJ » → « di-dji »
-  t=t.replace(/\bDJs?\b/gi,'di-dji');
+  t=t.replace(/\bDJs?\b/gi,'di-dji');t=t.replace(/\bRDV\b/gi,'rendez-vous');
   return t;
 }
 function _jeremieSpeakDevice(text){
