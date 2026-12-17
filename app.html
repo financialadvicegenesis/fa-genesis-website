@@ -2413,6 +2413,8 @@ body.jt-on .jeremie-think-layer{opacity:1;}
 .jd-title{font-family:'Unbounded',cursive;font-size:12.5px;font-weight:900;color:#fff;}
 .jd-sub{font-size:11px;color:#9a9a9a;line-height:1.35;margin-top:2px;}
 .jd-close{width:38px;height:38px;border-radius:50%;border:1px solid #2a2a2a;background:#141414;color:#bbb;font-size:15px;cursor:pointer;flex-shrink:0;}
+.jd-back{height:38px;display:flex;align-items:center;gap:7px;padding:0 14px 0 12px;border-radius:999px;border:1px solid rgba(255,215,0,.45);background:#141414;color:#f5f4f0;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;flex-shrink:0;}
+.jd-back i{color:#FFD700;font-size:12px;}
 .jd-progress{width:100%;max-width:440px;display:flex;gap:4px;margin-bottom:10px;}
 .jd-progress span{flex:1;height:3px;border-radius:2px;background:#2a2a2a;}
 .jd-progress span.done{background:#FFD700;}
@@ -2450,7 +2452,7 @@ body.jt-on .jeremie-think-layer{opacity:1;}
 .jd-btn.keep.on{background:rgba(255,45,85,.14);color:#ff2d55;border-color:rgba(255,45,85,.55);}
 .jd-chip span.fav{border-color:rgba(255,45,85,.5);color:#ff5c7c;}
 .jd-btn:disabled{opacity:.3;cursor:default;}
-.jd-btn:focus-visible,.jd-cta:focus-visible,.jd-link:focus-visible,.jd-close:focus-visible{outline:2px solid #FFD700;outline-offset:2px;}
+.jd-btn:focus-visible,.jd-cta:focus-visible,.jd-link:focus-visible,.jd-close:focus-visible,.jd-back:focus-visible{outline:2px solid #FFD700;outline-offset:2px;}
 .jd-cta{width:100%;max-width:440px;margin-top:12px;background:#FFD700;color:#000;border:none;border-radius:14px;padding:14px;font-size:14px;font-weight:900;cursor:pointer;font-family:inherit;}
 .jd-link{background:none;border:none;color:#bbb;font-size:12px;font-weight:700;margin-top:8px;cursor:pointer;font-family:inherit;text-decoration:underline;text-underline-offset:3px;}
 .jd-toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#141414;border:1px solid rgba(255,215,0,.45);color:#eee;font-size:12px;border-radius:14px;padding:9px 12px;max-width:min(360px,calc(100vw - 40px));z-index:5;line-height:1.4;opacity:0;transition:opacity .2s;pointer-events:none;}
@@ -2815,7 +2817,7 @@ body.jt-on .jeremie-think-layer{opacity:1;}
 <script src="app-i18n.js?v=20261018c"></script>
 <script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient chargés à chaque
    ouverture de l'app (web et applis natives). Changer de langue recharge la page (AppI18n.setAppLanguage). */
-(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261218b"><\/script>');})();</script>
+(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261218c"><\/script>');})();</script>
 <!-- Détecteur de liens externes / coordonnées : MÊME fichier que le serveur (server/link-guard.js),
      pour que l'app refuse exactement ce que le serveur refuse. Facultatif côté app : s'il ne
      charge pas, le serveur bloque quand même (voir les gardes `window.LinkGuard`). -->
@@ -12147,9 +12149,7 @@ function _jerAudioUnlock(){
   try{ a.src=_JER_SILENCE; var pr=a.play(); if(pr&&pr.then) pr.then(function(){ a._jerUnlocked=true; }).catch(function(){}); }catch(e){}
 }
 function _jeremieStopVoice(){
-  _jerVoiceStopped=true;
   try{ if(_jerAudio){ _jerAudio.onerror=null; _jerAudio.pause(); } }catch(e){}
-  try{ _jerPillSync(); }catch(e){}
   try{ if(typeof _jvnTalking==='function') _jvnTalking(false); }catch(e){}
   if(_jeremieUseNativeVoiceOutput && window.FAGMobile && typeof window.FAGMobile.stopSpeaking==='function'){ try{ window.FAGMobile.stopSpeaking(); }catch(e){} }
   if('speechSynthesis' in window){ try{ window.speechSynthesis.cancel(); }catch(e){} }
@@ -12355,8 +12355,15 @@ function openJeremieChat(){
   // le chat.
   overlay.style.display='';
   overlay.classList.add('open');
-  setTimeout(function(){ sheet.classList.add('up'); try{ _jerPillSync(); }catch(e){} },20);
+  setTimeout(function(){ sheet.classList.add('up'); },20);
   _jerHideBubble(false);
+  // Jérémie parle encore (conversation quittée vers une fiche / la messagerie depuis ses cartes) :
+  // on garde la conversation telle quelle, sinon la note vocale en cours serait redessinée à l'arrêt.
+  var _jm=document.getElementById('jeremie-msgs');
+  if(_jm && _jvnCur && _jvnIs(_jvnCur) && _jerAudio && !_jerAudio.paused && !_jerAudio.ended && _jm.contains(_jvnCur.root)){
+    _jm.scrollTop=_jm.scrollHeight;
+    return;
+  }
   loadJeremieHistory();
 }
 // Jeton de la session réellement affichée (client OU prestataire), comme le WebSocket.
@@ -12378,8 +12385,9 @@ function closeJeremieChat(opts){
   if(!sheet||!overlay) return;
   sheet.classList.remove('up');
   // keepVoice : Jérémie continue de parler (on quitte ses cartes pour la fiche ou la messagerie
-  // d'un prestataire qu'il recommande, demande FA GENESIS 2026-12-18) ; mini-lecteur pour l'arrêter.
-  if(opts && opts.keepVoice) _jerPillSync(); else _jeremieStopVoice();
+  // d'un prestataire qu'il recommande, demande FA GENESIS 2026-12-18). Aucun mini-lecteur : le
+  // client sait que Jérémie parle (2026-12-18) ; l'icône de Jérémie rouvre la conversation.
+  if(!(opts && opts.keepVoice)) _jeremieStopVoice();
   // Messages de Jérémie en attente pendant que la fenêtre était ouverte : ils reprennent (dont la
   // proposition de découverte des professionnels si elle n'a pas été utilisée).
   setTimeout(function(){
@@ -12763,11 +12771,20 @@ function _jdKey(e){
   if(!_jd || _jdSuspended) return;
   if(e.key === 'ArrowLeft') _jdPass();
   else if(e.key === 'ArrowRight') _jdKeep();
-  else if(e.key === 'Escape') _jdClose();
+  else if(e.key === 'Escape') _jdBackToChat();
+}
+// Retour à la conversation de Jérémie (2026-12-18, demande FA GENESIS) : elle est restée ouverte
+// sous les cartes, ou a été fermée pour une fiche (_jdLeaveChat) → on la rouvre.
+function _jdBackToChat(always){
+  var fromChat = !!(_jd && _jd.fromChat);
+  _jdClose();
+  if(!fromChat && !always) return;
+  var sh = document.getElementById('jeremie-sheet');
+  if(!(sh && sh.classList.contains('up')) && typeof openJeremieChat === 'function') openJeremieChat();
 }
 function _jdSubtitle(){
   if(_jd.mode === 'transfer') return _tr('Sélectionnés par Jérémie pour leur réactivité, dans le même secteur que votre demande.');
-  return _tr('Sélectionnés par Jérémie dans votre catégorie, les mieux notés en premier.') + (_jd.label ? ' <span data-i18n-skip>('+_escHtml(_jd.label)+')</span>' : '');
+  return _tr(_jd.fromChat ? 'Sélectionnés par Jérémie dans votre catégorie, dans l’ordre où il les présente.' : 'Sélectionnés par Jérémie dans votre catégorie, les mieux notés en premier.') + (_jd.label ? ' <span data-i18n-skip>('+_escHtml(_jd.label)+')</span>' : '');
 }
 function _jdIsFav(pid){ return !!(USER && USER.favoris && USER.favoris.indexOf(pid) !== -1); }
 function _jdQuoteService(p){ return (p.services || []).filter(function(s){ return s.pricing_type === 'quote'; })[0] || null; }
@@ -12810,7 +12827,9 @@ function _jdHeaderHtml(){
   for(var i = 0; i < n; i++) prog += '<span class="'+(i < _jd.idx ? 'done' : '')+'"></span>';
   return '<div class="jd-top"><span class="jeremie-avatar-clip">'+_jeremieAvatarMarkup()+'</span>'
     + '<div class="jd-titles"><div class="jd-title">'+_tr('Professionnels proposés par Jérémie')+'</div><div class="jd-sub">'+_jdSubtitle()+'</div></div>'
-    + '<button type="button" class="jd-close" onclick="_jdClose()" aria-label="'+_tr('Fermer')+'"><i class="fa-solid fa-xmark"></i></button></div>'
+    + (_jd.fromChat
+      ? '<button type="button" class="jd-back" onclick="_jdBackToChat()" aria-label="'+_tr('Retour à la conversation')+'"><i class="fa-solid fa-chevron-left"></i><span>'+_tr('Conversation')+'</span></button></div>'
+      : '<button type="button" class="jd-close" onclick="_jdClose()" aria-label="'+_tr('Fermer')+'"><i class="fa-solid fa-xmark"></i></button></div>')
     + (n ? '<div class="jd-progress" aria-hidden="true">'+prog+'</div>' : '');
 }
 function _jdCtaFor(p){
@@ -12829,7 +12848,7 @@ function _jdRender(){
       + '<div class="jd-end-title">'+_tr('Aucun professionnel disponible pour le moment')+'</div>'
       + '<div class="jd-end-text">'+_tr('Aucun professionnel ne correspond à ces critères pour l’instant. Élargissez la recherche dans l’annuaire ou précisez votre besoin à Jérémie.')+'</div>'
       + '<button type="button" class="jd-cta" onclick="_jdLeaveChat();_jdClose();nav(\'prestataires\')">'+_tr('Élargir la recherche')+'</button>'
-      + '<button type="button" class="jd-ghost" onclick="_jdClose();openJeremieChat()">'+_tr('Parler à Jérémie')+'</button></div>';
+      + '<button type="button" class="jd-ghost" onclick="_jdBackToChat(true)">'+_tr('Parler à Jérémie')+'</button></div>';
     return;
   }
   if(_jd.idx >= _jd.cards.length){
@@ -12838,6 +12857,7 @@ function _jdRender(){
       + '<div class="jd-end-text">'+(_jd.kept ? _tr('Ils vous attendent dans votre sélection : contactez-les ou demandez un devis quand vous êtes prêt.') : _tr('Retrouvez votre sélection ou poursuivez votre exploration.'))+'</div>'
       + '<button type="button" class="jd-cta" onclick="_jdLeaveChat();_jdClose();navToFavoris()">'+_tr('Voir ma sélection')+'</button>'
       + '<button type="button" class="jd-ghost" onclick="_jdRestart()">'+_tr('Revoir les professionnels')+'</button>'
+      + (_jd.fromChat ? '<button type="button" class="jd-ghost" onclick="_jdBackToChat()">'+_tr('Retour à la conversation')+'</button>' : '')
       + '<button type="button" class="jd-ghost" onclick="_jdLeaveChat();_jdClose();nav(\'prestataires\')">'+_tr('Continuer à explorer')+'</button></div>';
     return;
   }
@@ -13054,63 +13074,7 @@ function clearJeremieConversation(){
 // Voix GENESIS activée + ticket audio : la réponse arrive en message vocal (lecture automatique),
 // le texte reste disponible derrière « Afficher le texte ». Un seul lecteur (_jerAudio), la note
 // en cours est _jvnCur. Audio indisponible pour une NOUVELLE réponse → texte + voix du téléphone.
-var _jvnCur=null, _jvnBound=false, _jerVoiceStopped=false;
-// Mini-lecteur affiché quand la conversation est fermée mais que Jérémie parle encore (il présente
-// les prestataires qu'il recommande pendant que le client regarde leur fiche) : toucher = rouvrir
-// la conversation, ⏸ / ▶ = pause / reprise, ✕ = arrêter la voix.
-function _jerPillEl(){
-  var el=document.getElementById('jer-voice-pill'); if(el) return el;
-  if(!document.getElementById('jer-voice-pill-css')){
-    var st=document.createElement('style'); st.id='jer-voice-pill-css';
-    st.textContent='#jer-voice-pill{position:fixed;left:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 88px);transform:translateY(12px);z-index:99990;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 14px;border-radius:999px;background:#141414;border:1px solid rgba(255,214,0,.45);box-shadow:0 10px 30px rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;max-width:calc(100vw - 32px)}'
-      +'#jer-voice-pill.on{opacity:1;pointer-events:auto;transform:translateY(0)}'
-      +'#jer-voice-pill .jvp-open{display:flex;align-items:center;gap:9px;background:none;border:0;color:#f5f4f0;font-weight:600;font-size:13px;line-height:1.2;font-family:inherit;padding:4px 2px;cursor:pointer;white-space:nowrap}'
-      +'#jer-voice-pill .jvp-bars{display:flex;align-items:flex-end;gap:2px;height:14px}'
-      +'#jer-voice-pill .jvp-bars span{width:3px;border-radius:2px;background:#FFD600;height:5px}'
-      +'#jer-voice-pill.playing .jvp-bars span{animation:jvpBar .9s ease-in-out infinite}'
-      +'#jer-voice-pill.playing .jvp-bars span:nth-child(2){animation-delay:.15s}#jer-voice-pill.playing .jvp-bars span:nth-child(3){animation-delay:.3s}'
-      +'@keyframes jvpBar{0%,100%{height:4px}50%{height:14px}}'
-      +'#jer-voice-pill .jvp-btn{width:34px;height:34px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px}'
-      +'#jer-voice-pill .jvp-toggle{background:#FFD600;color:#0a0a0a}#jer-voice-pill .jvp-stop{background:rgba(255,255,255,.08);color:#ddd}'
-      +'@media (prefers-reduced-motion:reduce){#jer-voice-pill.playing .jvp-bars span{animation:none;height:10px}}';
-    document.head.appendChild(st);
-  }
-  el=document.createElement('div'); el.id='jer-voice-pill'; el.setAttribute('role','group'); el.setAttribute('aria-label',_tr('Jérémie vous parle'));
-  el.innerHTML='<button type="button" class="jvp-open"><span class="jvp-bars" aria-hidden="true"><span></span><span></span><span></span></span><span class="jvp-label"></span></button>'
-    +'<button type="button" class="jvp-btn jvp-toggle"></button>'
-    +'<button type="button" class="jvp-btn jvp-stop" aria-label="'+_escHtml(_tr('Arrêter la voix'))+'"><i class="fa-solid fa-xmark"></i></button>';
-  el.querySelector('.jvp-label').textContent=_tr('Jérémie vous parle');
-  el.querySelector('.jvp-open').onclick=function(){ if(typeof openJeremieChat==='function') openJeremieChat(); };
-  el.querySelector('.jvp-toggle').onclick=function(){
-    var a=_jerAudio; if(!a) return;
-    if(a.paused){ _jerVoiceStopped=false; var pr=a.play(); if(pr&&pr.catch) pr.catch(function(){}); } else a.pause();
-  };
-  el.querySelector('.jvp-stop').onclick=function(){ _jeremieStopVoice(); };
-  document.body.appendChild(el);
-  return el;
-}
-function _jerPillSync(){
-  var a=_jerAudio, sh=document.getElementById('jeremie-sheet');
-  var open=!!(sh && sh.classList.contains('up'));
-  var active=!!(a && _jvnCur && _jvnIs(_jvnCur) && !a.ended && !_jerVoiceStopped && !(a.paused && !(a.currentTime>0)));
-  var el=document.getElementById('jer-voice-pill');
-  if(open || !active){ if(el){ el.classList.remove('on'); el.classList.remove('playing'); } return; }
-  el=_jerPillEl();
-  var playing=!a.paused;
-  el.classList.add('on'); el.classList.toggle('playing',playing);
-  var t=el.querySelector('.jvp-toggle');
-  t.innerHTML=playing?'<i class="fa-solid fa-pause"></i>':'<i class="fa-solid fa-play"></i>';
-  t.setAttribute('aria-label',_tr(playing?'Pause':'Reprendre'));
-  // Jamais sous le bouton flottant de Jérémie (déplaçable) : on remonte au-dessus s'il gêne.
-  el.style.bottom='';
-  var fab=document.getElementById('jeremie-fab');
-  if(fab && getComputedStyle(fab).display!=='none'){
-    var fr=fab.getBoundingClientRect(), pr=el.getBoundingClientRect();
-    if(fr.width && fr.left<pr.right+8 && fr.right>pr.left-8 && fr.top<pr.bottom+8 && fr.bottom>pr.top-8){
-      el.style.bottom=Math.max(16, window.innerHeight-fr.top+10)+'px';
-    }
-  }
-}
+var _jvnCur=null, _jvnBound=false;
 function _jvnFmt(sec){ sec=Math.max(0,Math.round(sec||0)); var m=Math.floor(sec/60), r=sec%60; return m+':'+(r<10?'0':'')+r; }
 function _jvnBars(seed){
   var h=7, out='';
@@ -13163,8 +13127,6 @@ function _jvnBind(){
   a.addEventListener('pause',function(){ var n=_jvnCur; if(!_jvnIs(n)) return; if(n.root.getAttribute('data-state')==='playing') _jvnState(n,'paused'); _jvnTalking(false); _jvnProgress(n); });
   a.addEventListener('ended',function(){ var n=_jvnCur; if(!_jvnIs(n)) return; _jvnState(n,'ended'); _jvnTalking(false); _jvnProgress(n,0); });
   a.addEventListener('error',function(){ var n=_jvnCur; if(_jvnIs(n)) _jvnFail(n); });
-  a.addEventListener('playing',function(){ _jerVoiceStopped=false; _jerPillSync(); });
-  ['pause','ended','error','emptied'].forEach(function(ev){ a.addEventListener(ev,function(){ _jerPillSync(); }); });
 }
 function _jvnFail(n){
   if(!n||n.failed) return;
