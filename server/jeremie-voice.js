@@ -44,7 +44,11 @@ function config(env) {
         model: String(env.ELEVENLABS_MODEL || '').trim() || DEFAULT_MODEL,
         dailyAccount: _int(env.JEREMIE_VOICE_DAILY_CHARS, 20000),
         dailyGuest: _int(env.JEREMIE_VOICE_GUEST_DAILY_CHARS, 4000),
-        settings: voiceSettings(env)
+        settings: voiceSettings(env),
+        // Formules fixes (« Qu'est-ce que je peux faire pour vous aujourd'hui ? ») : même graine, même
+        // contexte → même enregistrement à chaque conversation. Changer la graine = autre version.
+        phraseSeed: _int(env.ELEVENLABS_PHRASE_SEED, 4242),
+        stablePhrases: String(env.JEREMIE_VOICE_STABLE_PHRASES || '').trim().toLowerCase() !== 'off'
     };
 }
 
@@ -272,6 +276,32 @@ function stripMp3Headers(buf) {
     return buf.slice(i, end);
 }
 
+// FORMULES TOUJOURS DITES PAREIL (2026-12-17, FA GENESIS : « Qu'est-ce que je peux faire pour vous ? »
+// est parfois très mal dit). Chaque génération ElevenLabs varie : générée à chaque conversation, la
+// formule était tantôt bien, tantôt mal dite. Elle est donc détachée du reste de la réponse et produite
+// UNE fois (graine fixe, contexte fixe, sans texte d'après), gardée en mémoire et réutilisée telle
+// quelle dans toutes les conversations. Le texte affiché ne change pas.
+var STABLE_PHRASES = {
+    fr: /(?<![\p{L}'])(qu'est-ce que (?:je peux|je pourrais) (?:encore )?faire (?:d'autre )?pour (?:vous|toi)(?: aujourd'hui)?) ?\?/giu
+};
+function splitStablePhrases(text, lang) {
+    var L = String(lang || 'fr').slice(0, 2).toLowerCase(), re = STABLE_PHRASES[L];
+    text = String(text || '');
+    if (!re) return [{ text: text }];
+    var out = [], last = 0, m;
+    re.lastIndex = 0;
+    while ((m = re.exec(text))) {
+        var before = text.slice(last, m.index).trim();
+        if (before) out.push({ text: before });
+        var canon = m[1].replace(/\s+/g, ' ').toLowerCase();
+        out.push({ text: canon.charAt(0).toUpperCase() + canon.slice(1) + '?', stable: true });
+        last = m.index + m[0].length;
+    }
+    var rest = text.slice(last).trim();
+    if (rest) out.push({ text: rest });
+    return out.length ? out : [{ text: text }];
+}
+
 // Phrase « d'avant » (previous_text, jamais prononcée) donnée au 1er morceau, dans la langue de la réponse.
 var LEAD_CONTEXT = {
     fr: 'Bonjour, je suis Jérémie, votre conseiller GENESIS.',
@@ -337,6 +367,8 @@ function createVoice(opts) {
     var cache = new Map();     // empreinte → Buffer (ordre = ancienneté)
     var cacheBytes = 0;
     var inflight = new Map();  // empreinte → Promise (deux lectures simultanées = un seul appel)
+    var phrases = new Map();   // formule fixe → Buffer (jamais évincée : quelques Ko par formule)
+    var phrasesInflight = new Map();
 
     function _day() { return new Date(now()).toISOString().slice(0, 10); }
     function _purge() {
@@ -347,7 +379,7 @@ function createVoice(opts) {
         usage.forEach(function (v, k) { if (k.indexOf(d + '|') !== 0) usage.delete(k); });
     }
     function _hash(cfg, text) {
-        return crypto.createHash('sha256').update(cfg.voice + '|' + cfg.model + '|' + JSON.stringify(cfg.settings || null) + '|' + text).digest('hex');
+        return crypto.createHash('sha256').update(cfg.voice + '|' + cfg.model + '|' + JSON.stringify(cfg.settings || null) + '|' + (cfg.stablePhrases ? cfg.phraseSeed : 'x') + '|' + text).digest('hex');
     }
 
     function isEnabled() { return config(env).enabled; }
@@ -404,18 +436,37 @@ function createVoice(opts) {
         if (hit) return Promise.resolve({ ok: true, audio: hit, cached: true });
         if (inflight.has(h)) return inflight.get(h);
         var url = API_BASE + '/v1/text-to-speech/' + encodeURIComponent(cfg.voice) + '?output_format=mp3_44100_128';
-        var chunks = splitForSpeech(t.text, CHUNK_CHARS);
+        var jobs = [];
+        (cfg.stablePhrases ? splitStablePhrases(t.text, t.lang) : [{ text: t.text }]).forEach(function (s) {
+            if (s.stable) jobs.push({ text: s.text, stable: true });
+            else splitForSpeech(s.text, CHUNK_CHARS).forEach(function (c) { jobs.push({ text: c }); });
+        });
+        var chunks = jobs.map(function (j) { return j.text; });
         // Un morceau : texte + contexte (phrase d'avant / d'après, non lus) pour garder le ton et
         // l'intonation d'un morceau à l'autre. Un essai de plus en cas d'erreur passagère.
+        // Formule fixe : un seul enregistrement par voix / réglages / graine, réutilisé partout.
+        function synthStable(k) {
+            var pk = _hash(cfg, 'phrase|' + (t.lang || 'fr') + '|' + chunks[k]);
+            if (phrases.has(pk)) return Promise.resolve({ ok: true, audio: phrases.get(pk) });
+            if (phrasesInflight.has(pk)) return phrasesInflight.get(pk);
+            var pp = synth(k, 0).then(function (out) {
+                if (out && out.ok) phrases.set(pk, out.audio);
+                phrasesInflight.delete(pk);
+                return out;
+            }, function (e) { phrasesInflight.delete(pk); throw e; });
+            phrasesInflight.set(pk, pp);
+            return pp;
+        }
         function synth(k, attempt) {
             // apply_text_normalization 'on' : nombres, dates, heures toujours normalisés par ElevenLabs.
             var body = { text: chunks[k], model_id: cfg.model, apply_text_normalization: 'on' };
-            body.previous_text = k > 0 ? chunks[k - 1].slice(-300) : leadContext(t.lang);
+            body.previous_text = (k > 0 && !jobs[k].stable) ? chunks[k - 1].slice(-300) : leadContext(t.lang);
+            if (jobs[k].stable) body.seed = cfg.phraseSeed;
             // Langue imposée (accent français garanti) : seulement pour les modèles qui l'acceptent
             // (Turbo / Flash v2.5) ; refusée par eleven_multilingual_v2 (doc ElevenLabs).
             if (cfg.settings) body.voice_settings = cfg.settings;
             if (/_v2_5$/.test(cfg.model)) body.language_code = String(t.lang || 'fr').slice(0, 2).toLowerCase();
-            if (k < chunks.length - 1) body.next_text = chunks[k + 1].slice(0, 300);
+            if (k < chunks.length - 1 && !jobs[k].stable) body.next_text = chunks[k + 1].slice(0, 300);
             return fetchFn(url, {
                 method: 'POST',
                 headers: { 'xi-api-key': cfg.key, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
@@ -441,7 +492,7 @@ function createVoice(opts) {
         function worker() {
             if (next >= chunks.length) return Promise.resolve();
             var k = next++;
-            return synth(k, 0).then(function (out) {
+            return (jobs[k].stable ? synthStable(k) : synth(k, 0)).then(function (out) {
                 results[k] = out;
                 if (!out.ok) { next = chunks.length; return; }   // un morceau en échec : on arrête
                 return worker();
@@ -471,4 +522,4 @@ function createVoice(opts) {
     return { isEnabled: isEnabled, issueTicket: issueTicket, audioForTicket: audioForTicket, _tickets: tickets, _usage: usage };
 }
 
-module.exports = { createVoice: createVoice, cleanForSpeech: cleanForSpeech, speakUnits: speakUnits, SPEECH_ALIASES: SPEECH_ALIASES, splitForSpeech: splitForSpeech, leadContext: leadContext, stripMp3Headers: stripMp3Headers, joinWithFfmpeg: joinWithFfmpeg, CHUNK_CHARS: CHUNK_CHARS, config: config, voiceSettings: voiceSettings, MAX_CHARS: MAX_CHARS };
+module.exports = { splitStablePhrases: splitStablePhrases, createVoice: createVoice, cleanForSpeech: cleanForSpeech, speakUnits: speakUnits, SPEECH_ALIASES: SPEECH_ALIASES, splitForSpeech: splitForSpeech, leadContext: leadContext, stripMp3Headers: stripMp3Headers, joinWithFfmpeg: joinWithFfmpeg, CHUNK_CHARS: CHUNK_CHARS, config: config, voiceSettings: voiceSettings, MAX_CHARS: MAX_CHARS };

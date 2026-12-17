@@ -21106,7 +21106,8 @@ function jeremieOralRule() {
         'et « et » ; pour des etapes, « D\'abord…, ensuite…, enfin… ». Aucune abreviation ni symbole : ecris « 1 heure », ' +
         '« 110 euros », « 10 pour cent », « numero », « rendez-vous ». Donne du ton : une vraie question avec « ? », un ' +
         'enthousiasme sincere avec « ! », des phrases de longueurs variees. Reste concis : 2 a 5 phrases sauf si on te demande ' +
-        'une explication detaillee.';
+        'une explication detaillee. Pour proposer ton aide en francais, utilise mot pour mot « Qu\'est-ce que je peux faire pour vous ' +
+        'aujourd\'hui ? » (ou « pour toi » si tu tutoies), jamais une variante.';
 }
 
 app.post('/api/jeremie/chat', function(req, res) {
