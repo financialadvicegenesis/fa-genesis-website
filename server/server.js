@@ -4647,6 +4647,9 @@ app.get('/api/ping', (req, res) => {
 app.get('/api/health', (req, res) => {
     res.json({
         status: 'ok',
+        // Version en ligne (Render) : vérifier qu'un correctif est bien déployé avant de le juger.
+        version: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7) || null,
+        voice: (function() { try { var c = JerVoice.config(process.env); return c.enabled ? { model: c.model, stability: c.settings ? c.settings.stability : null } : null; } catch (e) { return null; } })(),
         mongodb: persistentStore.getStatus ? persistentStore.getStatus() : (persistentStore.isConnected() ? 'connected' : 'not configured'),
         data: {
             users: loadUsers().length,

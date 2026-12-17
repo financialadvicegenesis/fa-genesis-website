@@ -134,6 +134,9 @@ function cleanForSpeech(text, lang) {
     var L = String(lang || 'fr').slice(0, 2).toLowerCase();
     var w = SPEECH_WORDS[L] || null;
     var t = String(text || '').replace(/\r/g, '');
+    // Espaces spéciales → espace simple ; invisibles retirées (2026-12-17 : Jérémie écrit à la française
+    // « aujourd'hui ? » avec une espace fine insécable U+202F, que la voix lisait mal).
+    t = t.replace(/[\u00A0\u202F\u2007\u2009\u200A\u2000-\u2006\u3000]/g, ' ').replace(/[\u200B\u2060\uFEFF\u00AD]/g, '');
     t = t.replace(/```[\s\S]*?```/g, ' ');
     t = t.replace(/\[([^\]]+)\]\((?:[^)]+)\)/g, '$1');          // [texte](lien) → texte
     t = t.replace(/\bhttps?:\/\/\S+/gi, ' ');
@@ -197,6 +200,9 @@ function cleanForSpeech(text, lang) {
     for (var _i = 0; _i < 3; _i++) t = t.replace(/,\s*,/g, ',');                  // « ,, »
     t = t.replace(/,\s*([.!?:])/g, '$1').replace(/:\s*\./g, '.');             // « ,. » « , : » « :. »
     t = t.replace(/:(?=[^\s\d])/g, ': ').replace(/ {2,}/g, ' ').trim();
+    // Ponctuation collée au mot (« aujourd'hui? ») : l'espace typographique française avant ? ! : ;
+    // faisait buter la voix sur le dernier mot de la phrase.
+    t = t.replace(/ +([?!:;])/g, '$1');
     if (t.length > MAX_CHARS) {
         var cut = t.slice(0, MAX_CHARS);
         var end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '), cut.lastIndexOf('.\n'));
