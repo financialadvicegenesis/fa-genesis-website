@@ -102,6 +102,9 @@ function createVoice(opts) {
         usage.set(uKey, used + text.length);
         var ticket = 'JV-' + crypto.randomBytes(16).toString('hex');
         tickets.set(ticket, { text: text, exp: now() + TICKET_TTL_MS });
+        // Préparation immédiate : l'audio est fabriqué pendant que la réponse part vers l'app,
+        // la note vocale démarre plus vite (même appel réutilisé par audioForTicket).
+        if (!opts.noPrefetch) { try { audioForTicket(ticket).catch(function () {}); } catch (e) {} }
         return ticket;
     }
 
