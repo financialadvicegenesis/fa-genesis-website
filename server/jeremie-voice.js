@@ -365,6 +365,9 @@ function createVoice(opts) {
             // apply_text_normalization 'on' : nombres, dates, heures toujours normalisés par ElevenLabs.
             var body = { text: chunks[k], model_id: cfg.model, apply_text_normalization: 'on' };
             body.previous_text = k > 0 ? chunks[k - 1].slice(-300) : leadContext(t.lang);
+            // Langue imposée (accent français garanti) : seulement pour les modèles qui l'acceptent
+            // (Turbo / Flash v2.5) ; refusée par eleven_multilingual_v2 (doc ElevenLabs).
+            if (/_v2_5$/.test(cfg.model)) body.language_code = String(t.lang || 'fr').slice(0, 2).toLowerCase();
             if (k < chunks.length - 1) body.next_text = chunks[k + 1].slice(0, 300);
             return fetchFn(url, {
                 method: 'POST',
