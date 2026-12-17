@@ -130,6 +130,13 @@ function _amount(n) {
     return parseFloat(v.replace(',', '.')) || 0;
 }
 
+// Mots que la voix épelle à la française alors qu'on les dit à l'anglaise : réécrits comme ils se
+// prononcent (2026-12-17 : « DJ » était lu « dé ji »). Une entrée par mot, langue par langue ; le
+// texte AFFICHÉ ne change pas. Même liste côté app pour la voix du téléphone (_JER_SPEECH_ALIASES).
+var SPEECH_ALIASES = {
+    fr: [[/\bDJs?\b/gi, 'di-dji']]
+};
+
 function cleanForSpeech(text, lang) {
     var L = String(lang || 'fr').slice(0, 2).toLowerCase();
     var w = SPEECH_WORDS[L] || null;
@@ -169,6 +176,7 @@ function cleanForSpeech(text, lang) {
     // élisions françaises écrites avec ’ (« Qu’est-ce que je peux faire pour vous aujourd’hui ? »).
     t = t.replace(/[’‘‛ʼ´`]/g, "'");
     t = speakUnits(t, lang);
+    (SPEECH_ALIASES[L] || []).forEach(function (a) { t = t.replace(a[0], a[1]); });
     // Ponctuation qui casse le débit à l'oral → virgules (intonation continue, sans silence)
     t = t.replace(/\s*\(([^()\n]{1,160})\)/g, ', $1,');             // (Montpellier, dans vos favoris)
     t = t.replace(/(\D)\s+[—–-]\s+/g, '$1, ');                  // « Shooting 1 heure - 7 photos » (pas « 10 - 15 »)
@@ -458,4 +466,4 @@ function createVoice(opts) {
     return { isEnabled: isEnabled, issueTicket: issueTicket, audioForTicket: audioForTicket, _tickets: tickets, _usage: usage };
 }
 
-module.exports = { createVoice: createVoice, cleanForSpeech: cleanForSpeech, speakUnits: speakUnits, splitForSpeech: splitForSpeech, leadContext: leadContext, stripMp3Headers: stripMp3Headers, joinWithFfmpeg: joinWithFfmpeg, CHUNK_CHARS: CHUNK_CHARS, config: config, voiceSettings: voiceSettings, MAX_CHARS: MAX_CHARS };
+module.exports = { createVoice: createVoice, cleanForSpeech: cleanForSpeech, speakUnits: speakUnits, SPEECH_ALIASES: SPEECH_ALIASES, splitForSpeech: splitForSpeech, leadContext: leadContext, stripMp3Headers: stripMp3Headers, joinWithFfmpeg: joinWithFfmpeg, CHUNK_CHARS: CHUNK_CHARS, config: config, voiceSettings: voiceSettings, MAX_CHARS: MAX_CHARS };
