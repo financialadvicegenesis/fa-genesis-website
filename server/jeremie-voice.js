@@ -114,6 +114,9 @@ function cleanForSpeech(text, lang) {
     t = t.replace(/^\s*(?:[-•▪◦–—]|\d+[.)])\s+/gm, '');          // puces et listes numérotées
     try { t = t.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]/gu, ' '); } catch (e) {}
     t = t.replace(/["“”«»„‟]/g, ' ');                           // guillemets (jamais lus)
+    // Apostrophes typographiques (’ ‘ ʼ ´ `) → apostrophe simple : ElevenLabs lisait mal les
+    // élisions françaises écrites avec ’ (« Qu’est-ce que je peux faire pour vous aujourd’hui ? »).
+    t = t.replace(/[’‘‛ʼ´`]/g, "'");
     t = speakUnits(t, lang);
     if (w) {
         t = t.replace(/(\d+(?:[.,]\d+)?)\s?€/g, function (_, n) { return n + ' ' + w.euro[_amount(n) >= 2 ? 1 : 0]; });
@@ -195,6 +198,20 @@ function stripMp3Headers(buf) {
     return buf.slice(i, end);
 }
 
+// Phrase « d'avant » (previous_text, jamais prononcée) donnée au 1er morceau, dans la langue de la réponse.
+var LEAD_CONTEXT = {
+    fr: 'Bonjour, je suis Jérémie, votre conseiller GENESIS.',
+    en: 'Hello, I am Jérémie, your GENESIS advisor.',
+    es: 'Hola, soy Jérémie, tu asesor de GENESIS.',
+    pt: 'Olá, sou o Jérémie, o seu consultor GENESIS.',
+    it: 'Ciao, sono Jérémie, il tuo consulente GENESIS.',
+    de: 'Hallo, ich bin Jérémie, Ihr GENESIS-Berater.'
+};
+function leadContext(lang) {
+    var L = String(lang || 'fr').slice(0, 2).toLowerCase();
+    return LEAD_CONTEXT[L] || LEAD_CONTEXT.fr;
+}
+
 function createVoice(opts) {
     opts = opts || {};
     var env = opts.env || process.env;
@@ -235,7 +252,7 @@ function createVoice(opts) {
         if (used + text.length > cap) return null;
         usage.set(uKey, used + text.length);
         var ticket = 'JV-' + crypto.randomBytes(16).toString('hex');
-        tickets.set(ticket, { text: text, exp: now() + TICKET_TTL_MS });
+        tickets.set(ticket, { text: text, lang: (who && who.lang) || 'fr', exp: now() + TICKET_TTL_MS });
         // Préparation immédiate : l'audio est fabriqué pendant que la réponse part vers l'app,
         // la note vocale démarre plus vite (même appel réutilisé par audioForTicket).
         if (!opts.noPrefetch) { try { audioForTicket(ticket).catch(function () {}); } catch (e) {} }
@@ -263,7 +280,7 @@ function createVoice(opts) {
         if (typeof ticket !== 'string' || !/^JV-[a-f0-9]{32}$/.test(ticket)) return Promise.resolve({ ok: false, status: 404, error: 'unknown_ticket' });
         var t = tickets.get(ticket);
         if (!t || t.exp < now()) return Promise.resolve({ ok: false, status: 404, error: 'unknown_ticket' });
-        var h = _hash(cfg, t.text);
+        var h = _hash(cfg, (t.lang || 'fr') + '|' + t.text);
         var hit = _cacheGet(h);
         if (hit) return Promise.resolve({ ok: true, audio: hit, cached: true });
         if (inflight.has(h)) return inflight.get(h);
@@ -272,8 +289,9 @@ function createVoice(opts) {
         // Un morceau : texte + contexte (phrase d'avant / d'après, non lus) pour garder le ton et
         // l'intonation d'un morceau à l'autre. Un essai de plus en cas d'erreur passagère.
         function synth(k, attempt) {
-            var body = { text: chunks[k], model_id: cfg.model };
-            if (k > 0) body.previous_text = chunks[k - 1].slice(-300);
+            // apply_text_normalization 'on' : nombres, dates, heures toujours normalisés par ElevenLabs.
+            var body = { text: chunks[k], model_id: cfg.model, apply_text_normalization: 'on' };
+            body.previous_text = k > 0 ? chunks[k - 1].slice(-300) : leadContext(t.lang);
             if (k < chunks.length - 1) body.next_text = chunks[k + 1].slice(0, 300);
             return fetchFn(url, {
                 method: 'POST',
@@ -325,4 +343,4 @@ function createVoice(opts) {
     return { isEnabled: isEnabled, issueTicket: issueTicket, audioForTicket: audioForTicket, _tickets: tickets, _usage: usage };
 }
 
-module.exports = { createVoice: createVoice, cleanForSpeech: cleanForSpeech, speakUnits: speakUnits, splitForSpeech: splitForSpeech, stripMp3Headers: stripMp3Headers, CHUNK_CHARS: CHUNK_CHARS, config: config, MAX_CHARS: MAX_CHARS };
+module.exports = { createVoice: createVoice, cleanForSpeech: cleanForSpeech, speakUnits: speakUnits, splitForSpeech: splitForSpeech, leadContext: leadContext, stripMp3Headers: stripMp3Headers, CHUNK_CHARS: CHUNK_CHARS, config: config, MAX_CHARS: MAX_CHARS };
