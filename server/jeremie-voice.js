@@ -43,7 +43,34 @@ function config(env) {
         voice: voice,
         model: String(env.ELEVENLABS_MODEL || '').trim() || DEFAULT_MODEL,
         dailyAccount: _int(env.JEREMIE_VOICE_DAILY_CHARS, 20000),
-        dailyGuest: _int(env.JEREMIE_VOICE_GUEST_DAILY_CHARS, 4000)
+        dailyGuest: _int(env.JEREMIE_VOICE_GUEST_DAILY_CHARS, 4000),
+        settings: voiceSettings(env)
+    };
+}
+
+// Réglages de la voix choisis par FA GENESIS sur elevenlabs.io (2026-12-17) : les mêmes valeurs que
+// dans l'essai validé, pour que l'app parle comme le terrain de jeu. Variables Render facultatives,
+// en pourcentage comme sur le site (0–100) ou de 0 à 1 ; vitesse de 0,7 à 1,2. Aucune variable →
+// rien n'est envoyé (réglages enregistrés sur la voix). Une seule variable → objet COMPLET envoyé
+// (les valeurs manquantes prennent les valeurs par défaut d'ElevenLabs : 50 %, 75 %, 0 %, vitesse 1).
+function _unit(v, d) {
+    if (v === undefined || v === null || String(v).trim() === '') return d;
+    var n = parseFloat(String(v).replace(',', '.').replace('%', ''));
+    if (!isFinite(n)) return d;
+    if (n > 1) n = n / 100;
+    return Math.max(0, Math.min(1, Math.round(n * 100) / 100));
+}
+function voiceSettings(env) {
+    var keys = ['ELEVENLABS_STABILITY', 'ELEVENLABS_SIMILARITY', 'ELEVENLABS_STYLE', 'ELEVENLABS_SPEED', 'ELEVENLABS_SPEAKER_BOOST'];
+    if (!keys.some(function (k) { return String(env[k] || '').trim() !== ''; })) return null;
+    var sp = parseFloat(String(env.ELEVENLABS_SPEED || '').replace(',', '.'));
+    var boost = String(env.ELEVENLABS_SPEAKER_BOOST || '').trim().toLowerCase();
+    return {
+        stability: _unit(env.ELEVENLABS_STABILITY, 0.5),
+        similarity_boost: _unit(env.ELEVENLABS_SIMILARITY, 0.75),
+        style: _unit(env.ELEVENLABS_STYLE, 0),
+        use_speaker_boost: !(boost === 'off' || boost === 'false' || boost === '0' || boost === 'non'),
+        speed: isFinite(sp) ? Math.max(0.7, Math.min(1.2, Math.round(sp * 100) / 100)) : 1
     };
 }
 
@@ -306,7 +333,7 @@ function createVoice(opts) {
         usage.forEach(function (v, k) { if (k.indexOf(d + '|') !== 0) usage.delete(k); });
     }
     function _hash(cfg, text) {
-        return crypto.createHash('sha256').update(cfg.voice + '|' + cfg.model + '|' + text).digest('hex');
+        return crypto.createHash('sha256').update(cfg.voice + '|' + cfg.model + '|' + JSON.stringify(cfg.settings || null) + '|' + text).digest('hex');
     }
 
     function isEnabled() { return config(env).enabled; }
@@ -367,6 +394,7 @@ function createVoice(opts) {
             body.previous_text = k > 0 ? chunks[k - 1].slice(-300) : leadContext(t.lang);
             // Langue imposée (accent français garanti) : seulement pour les modèles qui l'acceptent
             // (Turbo / Flash v2.5) ; refusée par eleven_multilingual_v2 (doc ElevenLabs).
+            if (cfg.settings) body.voice_settings = cfg.settings;
             if (/_v2_5$/.test(cfg.model)) body.language_code = String(t.lang || 'fr').slice(0, 2).toLowerCase();
             if (k < chunks.length - 1) body.next_text = chunks[k + 1].slice(0, 300);
             return fetchFn(url, {
@@ -424,4 +452,4 @@ function createVoice(opts) {
     return { isEnabled: isEnabled, issueTicket: issueTicket, audioForTicket: audioForTicket, _tickets: tickets, _usage: usage };
 }
 
-module.exports = { createVoice: createVoice, cleanForSpeech: cleanForSpeech, speakUnits: speakUnits, splitForSpeech: splitForSpeech, leadContext: leadContext, stripMp3Headers: stripMp3Headers, joinWithFfmpeg: joinWithFfmpeg, CHUNK_CHARS: CHUNK_CHARS, config: config, MAX_CHARS: MAX_CHARS };
+module.exports = { createVoice: createVoice, cleanForSpeech: cleanForSpeech, speakUnits: speakUnits, splitForSpeech: splitForSpeech, leadContext: leadContext, stripMp3Headers: stripMp3Headers, joinWithFfmpeg: joinWithFfmpeg, CHUNK_CHARS: CHUNK_CHARS, config: config, voiceSettings: voiceSettings, MAX_CHARS: MAX_CHARS };
