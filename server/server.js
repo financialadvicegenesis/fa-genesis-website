@@ -30,6 +30,9 @@ const Growth = require('./growth');
 const AdminTodo = require('./admin-todo');
 const ClientCo = require('./client-company');
 const aiService = require('./services/aiService');
+// Voix de Jérémie (ElevenLabs) : tickets pour les vraies réponses seulement, voir jeremie-voice.js
+const JerVoice = require('./jeremie-voice');
+const jeremieVoice = JerVoice.createVoice();
 const mps = require('./services/marketplace-payment-service');
 const scp = require('./services/stripe-connect-provider');
 const payoutRouting = require('./services/payout-routing-service');
@@ -21001,7 +21004,8 @@ app.post('/api/jeremie/chat', function(req, res) {
                 if (!result.success) {
                     return res.status(503).json({ error: result.error || 'Jeremie est momentanement indisponible.' });
                 }
-                res.json({ success: true, reply: result.reply });
+                var _gVoice = (req.body && req.body.voice === true) ? jeremieVoice.issueTicket(result.reply, { kind: 'guest', id: jeremieClientIp }) : null;
+                res.json({ success: true, reply: result.reply, voice: _gVoice || undefined });
             }).catch(function(err) {
                 console.error('[JEREMIE] Erreur askJeremie (invite):', err);
                 res.status(500).json({ error: 'Erreur serveur' });
@@ -21069,7 +21073,8 @@ app.post('/api/jeremie/chat', function(req, res) {
             // Découverte interactive : uniquement de vrais prestataires du métier demandé.
             var _disc = (_jerCards && _jerDiscovery.matched && _jerDiscovery.ids && _jerDiscovery.ids.length)
                 ? { partner_ids: _jerDiscovery.ids, label: _jerDiscovery.label || '' } : null;
-            res.json({ success: true, reply: result.reply, discovery: _disc, pair: _pair });
+            var _aVoice = (req.body && req.body.voice === true) ? jeremieVoice.issueTicket(result.reply, { kind: 'account', id: personType + ':' + person.id }) : null;
+            res.json({ success: true, reply: result.reply, discovery: _disc, pair: _pair, voice: _aVoice || undefined });
         }).catch(function(err) {
             console.error('[JEREMIE] Erreur askJeremie:', err);
             res.status(500).json({ error: 'Erreur serveur' });
@@ -21128,6 +21133,42 @@ function _jeremieChatPerson(req, res) {
     return person;
 }
 // Effacer toute la conversation.
+// ── VOIX DE JÉRÉMIE (ElevenLabs, 2026-12-17) ──
+// L'app sait si la voix GENESIS est disponible (sinon elle garde la voix du téléphone).
+app.get('/api/jeremie/voice/status', function(req, res) {
+    res.json({ available: jeremieVoice.isEnabled() });
+});
+// Audio d'une réponse de Jérémie. Le ticket (aléatoire, 30 min) vient de POST /api/jeremie/chat :
+// aucun texte libre n'est accepté. Lecture par morceaux (Range) : obligatoire pour l'iPhone.
+app.get('/api/jeremie/voice/:ticket', function(req, res) {
+    var ip = req.ip || (req.connection && req.connection.remoteAddress) || 'unknown';
+    if (!checkRateLimit(ip, 'jeremie_voice', 240, 3600000)) return res.status(429).json({ error: 'too_many_requests' });
+    jeremieVoice.audioForTicket(String(req.params.ticket || '')).then(function(out) {
+        if (!out.ok) return res.status(out.status || 502).json({ error: out.error || 'voice_error' });
+        var buf = out.audio, total = buf.length;
+        res.set('Content-Type', 'audio/mpeg');
+        res.set('Accept-Ranges', 'bytes');
+        res.set('Cache-Control', 'private, max-age=1800');
+        var range = req.headers.range;
+        var m = range && /^bytes=(\d*)-(\d*)$/.exec(String(range).trim());
+        if (m && (m[1] !== '' || m[2] !== '')) {
+            var start, end;
+            if (m[1] === '') { start = Math.max(0, total - parseInt(m[2], 10)); end = total - 1; }
+            else { start = parseInt(m[1], 10); end = m[2] === '' ? total - 1 : Math.min(parseInt(m[2], 10), total - 1); }
+            if (!(start >= 0) || start > end || start >= total) { res.set('Content-Range', 'bytes */' + total); return res.status(416).end(); }
+            res.status(206);
+            res.set('Content-Range', 'bytes ' + start + '-' + end + '/' + total);
+            res.set('Content-Length', String(end - start + 1));
+            return res.end(buf.slice(start, end + 1));
+        }
+        res.set('Content-Length', String(total));
+        res.end(buf);
+    }).catch(function(e) {
+        console.error('[JEREMIE VOIX] ' + (e && e.message));
+        if (!res.headersSent) res.status(500).json({ error: 'voice_error' });
+    });
+});
+
 app.delete('/api/jeremie/chat', function(req, res) {
     try {
         var person = _jeremieChatPerson(req, res); if (!person) return;

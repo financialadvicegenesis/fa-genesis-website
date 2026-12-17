@@ -11972,7 +11972,17 @@ function toggleJeremieImmersive(){
 // mobile-bridge.js) : sans le chemin natif, ce bouton restait invisible sur l'app native.
 var _jeremieVoiceOn=(function(){ try{ return localStorage.getItem('fa_genesis_jeremie_voice')==='1'; }catch(e){ return false; } })();
 var _jeremieUseNativeVoiceOutput=false;
+// Voix GENESIS de Jérémie (ElevenLabs, 2026-12-17) : le serveur dit si elle est configurée ;
+// chaque réponse arrive alors avec un ticket audio (res.voice). Sans elle (clé absente, plafond
+// du jour atteint, réseau), la voix du téléphone prend le relais.
+var _jeremieServerVoice=false;
+var _jerAudio=null;
+var _JER_SILENCE='data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYwLjMuMTAwAAAAAAAAAAAAAAD/83DAAAAAAAAAAAAASW5mbwAAAA8AAAAIAAAD+gBHR0dHR0dHR0dHR0diYmJiYmJiYmJiYmJ8fHx8fHx8fHx8fHx8lpaWlpaWlpaWlpaWsbGxsbGxsbGxsbGxscvLy8vLy8vLy8vLy+Xl5eXl5eXl5eXl5eX///////////////8AAAAATGF2YzYwLjMuAAAAAAAAAAAAAAAAJALUAAAAAAAAA/rLK2bxAAAAAAAAAAAAAAAAAP/zQMQAAAADSAAAAABMQU1FMy4xMDBVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxFsAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80DEpAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsSjAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
 function _jeremieInitVoiceOutput(){
+  try{
+    fetch((window.FA_GENESIS_API||API)+'/api/jeremie/voice/status').then(function(r){ return r.json(); })
+      .then(function(d){ _jeremieServerVoice=!!(d&&d.available); _jeremieUpdateVoiceBtn(); }).catch(function(){});
+  }catch(e){}
   var check=function(){
     if(window.FAGMobile && typeof window.FAGMobile.isNativeVoiceOutputAvailable==='function' && window.FAGMobile.isNativeVoiceOutputAvailable()){
       _jeremieUseNativeVoiceOutput=true;
@@ -11990,7 +12000,7 @@ function _jeremieInitVoiceOutput(){
 }
 function _jeremieUpdateVoiceBtn(){
   var btn=document.getElementById('jeremie-voice-toggle'); if(!btn) return;
-  if(!_jeremieUseNativeVoiceOutput && !('speechSynthesis' in window)){ btn.style.display='none'; return; }
+  if(!_jeremieServerVoice && !_jeremieUseNativeVoiceOutput && !('speechSynthesis' in window)){ btn.style.display='none'; return; }
   btn.style.display='';
   btn.innerHTML=_jeremieVoiceOn?'<i class="fa-solid fa-volume-high"></i>':'<i class="fa-solid fa-volume-xmark"></i>';
   btn.classList.toggle('active',_jeremieVoiceOn);
@@ -11998,17 +12008,48 @@ function _jeremieUpdateVoiceBtn(){
 function toggleJeremieVoiceOutput(){
   _jeremieVoiceOn=!_jeremieVoiceOn;
   try{ localStorage.setItem('fa_genesis_jeremie_voice',_jeremieVoiceOn?'1':'0'); }catch(e){}
-  if(!_jeremieVoiceOn){
-    if(_jeremieUseNativeVoiceOutput && window.FAGMobile && typeof window.FAGMobile.stopSpeaking==='function') window.FAGMobile.stopSpeaking();
-    if('speechSynthesis' in window) window.speechSynthesis.cancel();
-  }
+  if(_jeremieVoiceOn) _jerAudioUnlock(); else _jeremieStopVoice();
   _jeremieUpdateVoiceBtn();
+}
+// Safari (iPhone, web) n'autorise le son qu'après un geste : on « débloque » l'unique lecteur audio
+// pendant le toucher (activation de la voix, envoi d'un message) avec un son muet très court.
+function _jerAudioEl(){
+  if(!_jerAudio){ try{ _jerAudio=new Audio(); _jerAudio.preload='auto'; _jerAudio.setAttribute('playsinline',''); }catch(e){ _jerAudio=null; } }
+  return _jerAudio;
+}
+function _jerAudioUnlock(){
+  if(!_jeremieServerVoice) return;
+  var a=_jerAudioEl(); if(!a || a._jerUnlocked) return;
+  try{ a.src=_JER_SILENCE; var pr=a.play(); if(pr&&pr.then) pr.then(function(){ a._jerUnlocked=true; }).catch(function(){}); }catch(e){}
+}
+function _jeremieStopVoice(){
+  try{ if(_jerAudio){ _jerAudio.onerror=null; _jerAudio.pause(); } }catch(e){}
+  if(_jeremieUseNativeVoiceOutput && window.FAGMobile && typeof window.FAGMobile.stopSpeaking==='function'){ try{ window.FAGMobile.stopSpeaking(); }catch(e){} }
+  if('speechSynthesis' in window){ try{ window.speechSynthesis.cancel(); }catch(e){} }
 }
 // Voix masculine par défaut : côté natif Android, résolue dans mobile-bridge.js
 // (JEREMIE_VOICE_URI = "fr-fr-x-frd-local", identifiée et validée à l'oreille avec
 // l'utilisateur). Côté web/PWA, speechSynthesis n'a pas d'équivalent fiable et garde
 // l'heuristique pitch abaissé + tentative de repérage par nom.
-function _jeremieSpeak(text){
+function _jeremieSpeak(text, ticket){
+  if(!text) return;
+  _jeremieStopVoice();
+  if(ticket && _jeremieServerVoice){
+    var a=_jerAudioEl();
+    if(a){
+      var fell=false;
+      var fallback=function(){ if(fell) return; fell=true; a.onerror=null; _jeremieSpeakDevice(text); };
+      try{
+        a.onerror=fallback;
+        a.src=(window.FA_GENESIS_API||API)+'/api/jeremie/voice/'+encodeURIComponent(ticket);
+        var pr=a.play(); if(pr&&pr.catch) pr.catch(function(err){ if(!err || err.name!=='AbortError') fallback(); });
+        return;
+      }catch(e){ fallback(); return; }
+    }
+  }
+  _jeremieSpeakDevice(text);
+}
+function _jeremieSpeakDevice(text){
   if(!text) return;
   if(_jeremieUseNativeVoiceOutput){
     if(window.FAGMobile && typeof window.FAGMobile.speak==='function') window.FAGMobile.speak(text,'fr-FR');
@@ -12176,7 +12217,7 @@ function closeJeremieChat(){
   var sheet=document.getElementById('jeremie-sheet'); var overlay=document.getElementById('jeremie-overlay');
   if(!sheet||!overlay) return;
   sheet.classList.remove('up');
-  if('speechSynthesis' in window) window.speechSynthesis.cancel();
+  _jeremieStopVoice();
   // Messages de Jérémie en attente pendant que la fenêtre était ouverte : ils reprennent (dont la
   // proposition de découverte des professionnels si elle n'a pas été utilisée).
   setTimeout(function(){
@@ -12811,11 +12852,11 @@ function clearJeremieConversation(){
       }).catch(function(){ showToast('Erreur de connexion','Réessayez dans un instant.','error'); });
   });
 }
-function _jeremieTypewriter(el,fullText,scrollEl){
+function _jeremieTypewriter(el,fullText,scrollEl,voiceTicket){
   var chunks=fullText.split(/(\s+)/);
   var i=0;
   var sheet=document.getElementById('jeremie-sheet'); if(sheet) sheet.classList.add('is-talking');
-  if(_jeremieVoiceOn) _jeremieSpeak(fullText);
+  if(_jeremieVoiceOn) _jeremieSpeak(fullText, voiceTicket);
   function step(){
     if(i>=chunks.length){ if(sheet) sheet.classList.remove('is-talking'); return; }
     el.textContent+=chunks[i];
@@ -12872,6 +12913,7 @@ function sendJeremieMessage(){
   var inp=document.getElementById('jeremie-input'); var btn=document.getElementById('jeremie-send-btn');
   if(!inp) return;
   var text=inp.value.trim(); if(!text) return;
+  if(_jeremieVoiceOn){ _jeremieStopVoice(); _jerAudioUnlock(); }
   if(btn){btn.disabled=true;btn.textContent='...';}
   inp.value='';
   inp.style.height='auto';
@@ -12892,7 +12934,7 @@ function sendJeremieMessage(){
   fetch((window.FA_GENESIS_API||API)+'/api/jeremie/chat',{
     method:'POST',
     headers:jHeaders,
-    body:JSON.stringify({message:text, language:(typeof AppI18n!=='undefined'?AppI18n.getAppLanguage():'fr')})
+    body:JSON.stringify({message:text, language:(typeof AppI18n!=='undefined'?AppI18n.getAppLanguage():'fr'), voice:!!_jeremieVoiceOn})
   }).then(function(r){return r.json();}).then(function(res){
     if(btn){btn.disabled=false;btn.textContent='↑';}
     var thinking=document.getElementById('jeremie-thinking'); if(thinking) thinking.remove();
@@ -12906,7 +12948,7 @@ function sendJeremieMessage(){
         _jeremieAttachPair(inner.parentNode, res.pair, true);
         var _jClr2=document.getElementById('jeremie-clear-btn'); if(_jClr2) _jClr2.style.display='';
       }
-      _jeremieTypewriter(inner,reply,msgs);
+      _jeremieTypewriter(inner,reply,msgs,(res&&res.success&&typeof res.voice==='string')?res.voice:null);
       // Jérémie a trouvé de vrais professionnels du métier demandé : découverte en cartes.
       if(res && res.success && res.discovery && res.discovery.partner_ids && res.discovery.partner_ids.length){
         _jerOfferDiscovery(res.discovery, msgs);
