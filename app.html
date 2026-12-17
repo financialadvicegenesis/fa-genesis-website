@@ -13042,7 +13042,25 @@ function _jvnBars(seed){
   for(var b=0;b<32;b++){ h=(Math.imul(h,1103515245)+12345)>>>0; var v=22+((h>>>16)%78); if(b<2||b>29) v=Math.min(v,38); out+='<span style="height:'+v+'%"></span>'; }
   return out;
 }
-function _jvnIs(n){ return !!(n && _jerAudio && _jerAudio.src===n.url); }
+function _jvnIs(n){ return !!(n && n.url && _jerAudio && _jerAudio.src===n.url); }
+function _jvnAbs(u){ try{ var l=document.createElement('a'); l.href=u; return l.href; }catch(e){ return u; } }
+function _jvnTicketUrl(tk){ return _jvnAbs((window.FA_GENESIS_API||API)+'/api/jeremie/voice/'+encodeURIComponent(tk)); }
+// Durée des notes déjà écoutées (affichée quand on revient dans la conversation).
+function _jvnDurGet(id){ try{ var o=JSON.parse(localStorage.getItem('fa_jvn_dur')||'{}'); return +o[id]||0; }catch(e){ return 0; } }
+function _jvnDurSet(id,sec){
+  if(!id||!(sec>0)) return;
+  try{ var o=JSON.parse(localStorage.getItem('fa_jvn_dur')||'{}'); o[id]=Math.round(sec*10)/10; var k=Object.keys(o); if(k.length>300) delete o[k[0]]; localStorage.setItem('fa_jvn_dur',JSON.stringify(o)); }catch(e){}
+}
+// Note de l'historique (ou ticket expiré après 30 min) : le serveur fabrique un nouveau ticket à
+// partir de la réponse qu'IL a enregistrée (jamais un texte envoyé par l'app).
+function _jvnRenew(n,cb){
+  var tok=_jerChatToken();
+  if(!tok||!n.msgId){ cb(false); return; }
+  fetch((window.FA_GENESIS_API||API)+'/api/jeremie/voice/replay',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify({id:n.msgId})})
+    .then(function(r){ return r.json(); })
+    .then(function(d){ if(d&&d.success&&typeof d.voice==='string'){ n.url=_jvnTicketUrl(d.voice); cb(true); } else cb(false); })
+    .catch(function(){ cb(false); });
+}
 function _jvnState(n,st){
   if(!n||!n.root) return;
   n.root.setAttribute('data-state',st);
@@ -13063,7 +13081,7 @@ function _jvnProgress(n,ratio){
 function _jvnTalking(on){ var sh=document.getElementById('jeremie-sheet'); if(sh) sh.classList.toggle('is-talking',!!on); }
 function _jvnBind(){
   if(_jvnBound) return; var a=_jerAudioEl(); if(!a) return; _jvnBound=true;
-  a.addEventListener('loadedmetadata',function(){ var n=_jvnCur; if(!_jvnIs(n)) return; if(isFinite(a.duration)) n.duration=a.duration; _jvnProgress(n); });
+  a.addEventListener('loadedmetadata',function(){ var n=_jvnCur; if(!_jvnIs(n)) return; if(isFinite(a.duration)){ n.duration=a.duration; _jvnDurSet(n.msgId,a.duration); } _jvnProgress(n); });
   a.addEventListener('timeupdate',function(){ if(_jvnIs(_jvnCur)) _jvnProgress(_jvnCur); });
   a.addEventListener('playing',function(){ var n=_jvnCur; if(!_jvnIs(n)) return; n.fresh=false; _jvnState(n,'playing'); _jvnTalking(true); });
   a.addEventListener('pause',function(){ var n=_jvnCur; if(!_jvnIs(n)) return; if(n.root.getAttribute('data-state')==='playing') _jvnState(n,'paused'); _jvnTalking(false); _jvnProgress(n); });
@@ -13071,7 +13089,13 @@ function _jvnBind(){
   a.addEventListener('error',function(){ var n=_jvnCur; if(_jvnIs(n)) _jvnFail(n); });
 }
 function _jvnFail(n){
-  if(!n||n.failed) return; n.failed=true; _jvnTalking(false);
+  if(!n||n.failed) return;
+  if(n.msgId && !n.renewed){
+    n.renewed=true; if(_jvnCur===n) _jvnState(n,'loading');
+    _jvnRenew(n,function(ok){ if(ok && !n.failed) _jvnStart(n); else _jvnFail(n); });
+    return;
+  }
+  n.failed=true; _jvnTalking(false);
   if(_jvnCur===n) _jvnCur=null;
   if(n.fresh){
     // Nouvelle réponse sans audio (ElevenLabs indisponible) : texte + voix du téléphone, comme avant.
@@ -13113,22 +13137,26 @@ function _jvnToggle(n){
   }
   _jeremieStopVoice();
   _jvnState(n,'loading');
+  if(!n.url){ n.renewed=true; _jvnRenew(n,function(ok){ if(ok) _jvnStart(n); else { n.fresh=false; _jvnFail(n); } }); return; }
   _jvnStart(n);
 }
-function _jeremieVoiceNote(inner,text,ticket,scrollEl){
+function _jeremieVoiceNote(inner,text,ticket,scrollEl,o){
+  o=o||{};
+  var auto=(o.autoplay!==false);
   var bubble=inner.parentNode; if(bubble) bubble.classList.add('jvn-bubble');
   inner.setAttribute('role','group'); inner.setAttribute('aria-label',_tr('Message vocal de Jérémie'));
   inner.innerHTML='<div class="jvn" data-state="loading">'
     +'<button type="button" class="jvn-play"><i class="fa-solid fa-spinner fa-spin"></i></button>'
-    +'<div class="jvn-wave" aria-hidden="true">'+_jvnBars(ticket)+'</div>'
+    +'<div class="jvn-wave" aria-hidden="true">'+_jvnBars(o.id||ticket||text)+'</div>'
     +'<div class="jvn-meta"><span class="jvn-time">0:00</span><button type="button" class="jvn-speed" aria-label="'+_escHtml(_tr('Vitesse de lecture'))+'">1×</button></div>'
     +'</div>'
     +'<button type="button" class="jvn-txt-btn" aria-expanded="false">'+_escHtml(_tr('Afficher le texte'))+'</button>'
     +'<div class="jvn-text" hidden></div>';
-  var n={inner:inner,root:inner.querySelector('.jvn'),text:text,ticket:ticket,scrollEl:scrollEl,fresh:true,speed:1,duration:0,
-    url:(function(u){ try{ var l=document.createElement('a'); l.href=u; return l.href; }catch(e){ return u; } })((window.FA_GENESIS_API||API)+'/api/jeremie/voice/'+encodeURIComponent(ticket))};
+  var n={inner:inner,root:inner.querySelector('.jvn'),text:text,ticket:ticket,scrollEl:scrollEl,fresh:auto,speed:1,duration:_jvnDurGet(o.id),
+    msgId:o.id||null, url:ticket?_jvnTicketUrl(ticket):null};
   inner.querySelector('.jvn-text').textContent=text;
-  _jvnState(n,'loading');
+  _jvnState(n,auto?'loading':'ready');
+  if(!auto){ var tm=inner.querySelector('.jvn-time'); if(tm) tm.textContent=n.duration?_jvnFmt(n.duration):''; }
   inner.querySelector('.jvn-play').onclick=function(){ _jvnToggle(n); };
   inner.querySelector('.jvn-speed').onclick=function(){
     n.speed=n.speed===1?1.5:(n.speed===1.5?2:1);
@@ -13147,7 +13175,7 @@ function _jeremieVoiceNote(inner,text,ticket,scrollEl){
     if(!tx.hidden && scrollEl) scrollEl.scrollTop=scrollEl.scrollHeight;
   };
   if(scrollEl) scrollEl.scrollTop=scrollEl.scrollHeight;
-  _jvnStart(n);
+  if(auto) _jvnStart(n);
 }
 function _jeremieTypewriter(el,fullText,scrollEl,voiceTicket){
   var chunks=fullText.split(/(\s+)/);
@@ -13186,7 +13214,12 @@ function loadJeremieHistory(){
       return;
     }
     msgs.innerHTML='';
-    list.forEach(function(m){ _jeremieBubble(m.role,m.content,msgs,m.pair); });
+    // Réponse donnée en note vocale (m.voice) : elle reste une note vocale (demande FA GENESIS 2026-12-17).
+    list.forEach(function(m){
+      var _v=(m.role==='assistant' && m.voice===true);
+      var _in=_jeremieBubble(m.role,_v?'':m.content,msgs,m.pair);
+      if(_v) _jeremieVoiceNote(_in,m.content,null,msgs,{id:m.id,autoplay:false});
+    });
     if(_jClr) _jClr.style.display='';
     msgs.scrollTop=msgs.scrollHeight;
   }).catch(function(){
@@ -13236,7 +13269,7 @@ function sendJeremieMessage(){
       }
       var _vTk=(res&&res.success&&typeof res.voice==='string')?res.voice:null;
       // Voix activée : Jérémie répond directement en message vocal (plus de texte qui défile avant la voix).
-      if(_vTk && _jeremieVoiceOn && _jeremieServerVoice) _jeremieVoiceNote(inner,reply,_vTk,msgs);
+      if(_vTk && _jeremieVoiceOn && _jeremieServerVoice) _jeremieVoiceNote(inner,reply,_vTk,msgs,{id:(res.pair?res.pair+'-a':null)});
       else _jeremieTypewriter(inner,reply,msgs,_vTk);
       // Jérémie a trouvé de vrais professionnels du métier demandé : découverte en cartes.
       if(res && res.success && res.discovery && res.discovery.partner_ids && res.discovery.partner_ids.length){

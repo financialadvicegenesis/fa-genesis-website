@@ -361,12 +361,17 @@ function createVoice(opts) {
         _purge();
         var guest = !who || who.kind !== 'account';
         var uKey = _day() + '|' + (guest ? 'g:' : 'a:') + String((who && who.id) || 'inconnu');
-        var used = usage.get(uKey) || 0;
-        var cap = guest ? cfg.dailyGuest : cfg.dailyAccount;
-        if (used + text.length > cap) return null;
-        usage.set(uKey, used + text.length);
+        var lang = (who && who.lang) || 'fr';
+        // Réécoute d'une note déjà fabriquée (audio encore en cache) : rien n'est refacturé.
+        var cached = cache.has(_hash(cfg, lang + '|' + text));
+        if (!cached) {
+            var used = usage.get(uKey) || 0;
+            var cap = guest ? cfg.dailyGuest : cfg.dailyAccount;
+            if (used + text.length > cap) return null;
+            usage.set(uKey, used + text.length);
+        }
         var ticket = 'JV-' + crypto.randomBytes(16).toString('hex');
-        tickets.set(ticket, { text: text, lang: (who && who.lang) || 'fr', exp: now() + TICKET_TTL_MS });
+        tickets.set(ticket, { text: text, lang: lang, exp: now() + TICKET_TTL_MS });
         // Préparation immédiate : l'audio est fabriqué pendant que la réponse part vers l'app,
         // la note vocale démarre plus vite (même appel réutilisé par audioForTicket).
         if (!opts.noPrefetch) { try { audioForTicket(ticket).catch(function () {}); } catch (e) {} }

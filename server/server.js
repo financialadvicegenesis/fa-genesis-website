@@ -21194,7 +21194,13 @@ app.post('/api/jeremie/chat', function(req, res) {
             var _pair = 'JX-' + crypto.randomBytes(6).toString('hex');
             var _nowIso = new Date().toISOString();
             _entry2.messages.push({ id: _pair + '-q', pair: _pair, role: 'user', content: message, date: _nowIso });
-            _entry2.messages.push({ id: _pair + '-a', pair: _pair, role: 'assistant', content: result.reply, date: _nowIso });
+            var _vLang = person.language || (req.body && req.body.language) || 'fr';
+            var _aVoice = (req.body && req.body.voice === true) ? jeremieVoice.issueTicket(result.reply, { kind: 'account', id: personType + ':' + person.id, lang: _vLang }) : null;
+            var _aMsg = { id: _pair + '-a', pair: _pair, role: 'assistant', content: result.reply, date: _nowIso };
+            // Réponse donnée en note vocale : elle reste une note vocale quand on revient dans la
+            // conversation (réécoute par /api/jeremie/voice/replay, à partir du texte enregistré ici).
+            if (_aVoice) { _aMsg.voice = true; _aMsg.voice_lang = String(_vLang).slice(0, 5); }
+            _entry2.messages.push(_aMsg);
             if (_entry2.messages.length > JEREMIE_HISTORY_MAX) _entry2.messages = _entry2.messages.slice(-JEREMIE_HISTORY_MAX);
             _entry2.updatedAt = _nowIso;
             _mem2[person.id] = _entry2;
@@ -21202,7 +21208,6 @@ app.post('/api/jeremie/chat', function(req, res) {
             // Découverte interactive : uniquement de vrais prestataires du métier demandé.
             var _disc = (_jerCards && _jerDiscovery.matched && _jerDiscovery.ids && _jerDiscovery.ids.length)
                 ? { partner_ids: _jerDiscovery.ids, label: _jerDiscovery.label || '' } : null;
-            var _aVoice = (req.body && req.body.voice === true) ? jeremieVoice.issueTicket(result.reply, { kind: 'account', id: personType + ':' + person.id, lang: person.language || (req.body && req.body.language) || 'fr' }) : null;
             res.json({ success: true, reply: result.reply, discovery: _disc, pair: _pair, voice: _aVoice || undefined });
         }).catch(function(err) {
             console.error('[JEREMIE] Erreur askJeremie:', err);
@@ -21266,6 +21271,30 @@ function _jeremieChatPerson(req, res) {
 // L'app sait si la voix GENESIS est disponible (sinon elle garde la voix du téléphone).
 app.get('/api/jeremie/voice/status', function(req, res) {
     res.json({ available: jeremieVoice.isEnabled() });
+});
+// Réécoute d'une note vocale de l'historique (2026-12-17, demande FA GENESIS : en revenant dans
+// la conversation, la note vocale ne doit pas devenir du texte). Le texte lu est CELUI ENREGISTRÉ
+// par le serveur pour CETTE personne (réponse marquée `voice`), jamais un texte envoyé par l'app.
+app.post('/api/jeremie/voice/replay', function(req, res) {
+    try {
+        var authHeader = req.headers.authorization;
+        if (!authHeader || !authHeader.startsWith('Bearer ')) return res.status(401).json({ error: 'Token requis' });
+        var personType = 'client', person = findUserByToken(authHeader.slice(7));
+        if (!person) { person = findPartnerByToken(authHeader.slice(7)); personType = 'partner'; }
+        if (!person) return res.status(401).json({ error: 'Session invalide ou expiree' });
+        var id = String((req.body && req.body.id) || '');
+        if (!/^JX-[a-f0-9]{12}-a$/.test(id)) return res.status(400).json({ error: 'bad_id' });
+        var entry = loadJeremieMemory()[person.id] || { messages: [] };
+        var m = (entry.messages || []).filter(function(x) { return x && x.id === id && x.role === 'assistant' && x.voice === true; })[0];
+        if (!m) return res.status(404).json({ error: 'not_found' });
+        if (!jeremieVoice.isEnabled()) return res.status(503).json({ error: 'voice_unavailable' });
+        var tk = jeremieVoice.issueTicket(m.content, { kind: 'account', id: personType + ':' + person.id, lang: m.voice_lang || person.language || 'fr' });
+        if (!tk) return res.status(429).json({ error: 'voice_limit' });
+        res.json({ success: true, voice: tk });
+    } catch (e) {
+        console.error('[JEREMIE VOIX] replay : ' + (e && e.message));
+        res.status(500).json({ error: 'Erreur serveur' });
+    }
 });
 // Audio d'une réponse de Jérémie. Le ticket (aléatoire, 30 min) vient de POST /api/jeremie/chat :
 // aucun texte libre n'est accepté. Lecture par morceaux (Range) : obligatoire pour l'iPhone.
