@@ -4649,7 +4649,7 @@ app.get('/api/health', (req, res) => {
         status: 'ok',
         // Version en ligne (Render) : vérifier qu'un correctif est bien déployé avant de le juger.
         version: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7) || null,
-        voice: (function() { try { var c = JerVoice.config(process.env); return c.enabled ? { model: c.model, stability: c.settings ? c.settings.stability : null, verify: c.verify, stt: c.sttModel } : null; } catch (e) { return null; } })(),
+        voice: (function() { try { var c = JerVoice.config(process.env); return c.enabled ? { model: c.model, stability: c.settings ? c.settings.stability : null, verify: c.verify, stt: c.sttModel, chunk: JerVoice.CHUNK_CHARS, state: jeremieVoice.status() } : null; } catch (e) { return null; } })(),
         mongodb: persistentStore.getStatus ? persistentStore.getStatus() : (persistentStore.isConnected() ? 'connected' : 'not configured'),
         data: {
             users: loadUsers().length,
@@ -21237,7 +21237,9 @@ app.post('/api/jeremie/chat', function(req, res) {
             var _nowIso = new Date().toISOString();
             _entry2.messages.push({ id: _pair + '-q', pair: _pair, role: 'user', content: message, date: _nowIso });
             var _vLang = person.language || (req.body && req.body.language) || 'fr';
-            var _aVoice = (req.body && req.body.voice === true) ? jeremieVoice.issueTicket(result.reply, { kind: 'account', id: personType + ':' + person.id, lang: _vLang }) : null;
+            // Comptes vitrine / de test (FA GENESIS tourne ses vidéos) : jamais coupés par le plafond du jour.
+            var _vNoCap = !!(person.is_test || Showcase.demoFor(person));
+            var _aVoice = (req.body && req.body.voice === true) ? jeremieVoice.issueTicket(result.reply, { kind: 'account', id: personType + ':' + person.id, lang: _vLang, noCap: _vNoCap }) : null;
             var _aMsg = { id: _pair + '-a', pair: _pair, role: 'assistant', content: result.reply, date: _nowIso };
             // Réponse donnée en note vocale : elle reste une note vocale quand on revient dans la
             // conversation (réécoute par /api/jeremie/voice/replay, à partir du texte enregistré ici).
@@ -21330,7 +21332,7 @@ app.post('/api/jeremie/voice/replay', function(req, res) {
         var m = (entry.messages || []).filter(function(x) { return x && x.id === id && x.role === 'assistant' && x.voice === true; })[0];
         if (!m) return res.status(404).json({ error: 'not_found' });
         if (!jeremieVoice.isEnabled()) return res.status(503).json({ error: 'voice_unavailable' });
-        var tk = jeremieVoice.issueTicket(m.content, { kind: 'account', id: personType + ':' + person.id, lang: m.voice_lang || person.language || 'fr' });
+        var tk = jeremieVoice.issueTicket(m.content, { kind: 'account', id: personType + ':' + person.id, lang: m.voice_lang || person.language || 'fr', noCap: !!(person.is_test || Showcase.demoFor(person)) });
         if (!tk) return res.status(429).json({ error: 'voice_limit' });
         res.json({ success: true, voice: tk });
     } catch (e) {

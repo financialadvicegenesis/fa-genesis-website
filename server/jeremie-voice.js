@@ -21,7 +21,7 @@ var fs = require('fs'), os = require('os'), path = require('path');
 var API_BASE = 'https://api.elevenlabs.io';
 var DEFAULT_MODEL = 'eleven_multilingual_v2';
 var MAX_CHARS = 6000;               // toute la réponse (Jérémie : 1600 jetons max ≈ 6000 caractères) ; au-delà, coupé en fin de phrase
-var CHUNK_CHARS = 800;             // morceaux de phrases entières : au-delà d'environ 1 000 car. d'un bloc, le modèle saute des phrases ; en dessous, trop de raccords
+var CHUNK_CHARS = 500;             // morceaux de phrases entières : au-delà d'environ 1 000 car. d'un bloc, le modèle saute des phrases ; en dessous, trop de raccords
 var CHUNK_CONCURRENCY = 2;         // appels simultanés vers ElevenLabs (limite des petites offres)
 var TICKET_TTL_MS = 30 * 60 * 1000; // ticket valable 30 min
 var MAX_TICKETS = 3000;
@@ -142,7 +142,7 @@ function _amount(n) {
 // prononcent (2026-12-17 : « DJ » était lu « dé ji »). Une entrée par mot, langue par langue ; le
 // texte AFFICHÉ ne change pas. Même liste côté app pour la voix du téléphone (_JER_SPEECH_ALIASES).
 var SPEECH_ALIASES = {
-    fr: [[/\bDJs?\b/gi, 'di-dji'], [/\bRDV\b/gi, 'rendez-vous']]
+    fr: [[/\bDJs?\b/gi, 'di-djé'], [/\bRDV\b/gi, 'rendez-vous']]
 };
 
 // NOMBRES EN TOUTES LETTRES (français, 2026-12-17 : « 31 décembre » mal dit). Écrits en chiffres,
@@ -388,7 +388,7 @@ function splitStablePhrases(text, lang) {
 // qu'il devait dire ; trop d'écarts → morceau refait avec une autre graine (2 fois au plus), la
 // meilleure version est gardée. Un accent légèrement différent n'est pas détecté : seuls les mots
 // sautés, ajoutés ou méconnaissables le sont.
-var _SPEECH_REVERSE = [[/\bdi[- ]dji\b/g, 'dj']];
+var _SPEECH_REVERSE = [[/(^|[^a-zà-ÿ])di[- ]?dj[ieé]s?(?![a-zà-ÿ])/g, '$1dj']];
 function speechTokens(text, lang) {
     var t = String(text || '').toLowerCase();
     if (String(lang || 'fr').slice(0, 2).toLowerCase() === 'fr') t = numbersToWordsFr(t.replace(/(\d)\s?€/g, '$1 euros').replace(/(\d)\s?%/g, '$1 pour cent'));
@@ -476,7 +476,9 @@ function createVoice(opts) {
     var cacheBytes = 0;
     var inflight = new Map();  // empreinte → Promise (deux lectures simultanées = un seul appel)
     var phrases = new Map();   // formule fixe → Buffer (jamais évincée : quelques Ko par formule)
-    var sttOff = false;        // clé sans droit Speech to Text : contrôle coupé jusqu'au redémarrage
+    var sttOff = false;
+    var capHits = new Map();   // jour → nombre de réponses sans voix (plafond atteint)
+    var lastError = null;      // dernière erreur ElevenLabs (diagnostic /api/health, jamais de secret)        // clé sans droit Speech to Text : contrôle coupé jusqu'au redémarrage
     // Transcription d'un morceau (null = contrôle impossible : on garde le morceau tel quel).
     function transcribe(cfg, buf, lang) {
         if (sttOff || !buf || !buf.length) return Promise.resolve(null);
@@ -531,7 +533,11 @@ function createVoice(opts) {
         if (!cached) {
             var used = usage.get(uKey) || 0;
             var cap = guest ? cfg.dailyGuest : cfg.dailyAccount;
-            if (used + text.length > cap) return null;
+            if (used + text.length > cap && !(who && who.noCap)) {
+                capHits.set(_day(), (capHits.get(_day()) || 0) + 1);
+                console.warn('[JEREMIE VOIX] plafond du jour atteint (' + (guest ? 'invité' : 'compte') + ', ' + used + ' car.) : réponse écrite sans voix');
+                return null;
+            }
             usage.set(uKey, used + text.length);
         }
         var ticket = 'JV-' + crypto.randomBytes(16).toString('hex');
@@ -636,6 +642,8 @@ function createVoice(opts) {
                             return new Promise(function (res) { setTimeout(res, 1200); }).then(function () { return synth(k, 1, seedOverride); });
                         }
                         console.warn('[JEREMIE VOIX] ElevenLabs ' + r.status + ' : ' + String(txt || '').slice(0, 300));
+                        var _code = (/"(?:status|code)"\s*:\s*"([a-z_]+)"/.exec(String(txt || '')) || [])[1] || '';
+                        lastError = { status: r.status, code: _code, at: new Date(now()).toISOString() };
                         return { ok: false, status: 502, error: 'provider_' + r.status };
                     });
                 }
@@ -676,7 +684,10 @@ function createVoice(opts) {
         return p;
     }
 
-    return { isEnabled: isEnabled, issueTicket: issueTicket, audioForTicket: audioForTicket, _tickets: tickets, _usage: usage };
+    function status() {
+        return { last_error: lastError, no_voice_today: capHits.get(_day()) || 0, stt: sttOff ? 'off (clé sans accès)' : 'on' };
+    }
+    return { isEnabled: isEnabled, issueTicket: issueTicket, audioForTicket: audioForTicket, status: status, _tickets: tickets, _usage: usage };
 }
 
 module.exports = { numbersToWordsFr: numbersToWordsFr, frNumber: frNumber, speechDiff: speechDiff, speechIsBad: speechIsBad, splitStablePhrases: splitStablePhrases, createVoice: createVoice, cleanForSpeech: cleanForSpeech, speakUnits: speakUnits, SPEECH_ALIASES: SPEECH_ALIASES, splitForSpeech: splitForSpeech, leadContext: leadContext, stripMp3Headers: stripMp3Headers, joinWithFfmpeg: joinWithFfmpeg, CHUNK_CHARS: CHUNK_CHARS, config: config, voiceSettings: voiceSettings, MAX_CHARS: MAX_CHARS };
