@@ -20513,7 +20513,9 @@ function buildJeremieSystemPrompt(person, personType, language) {
                     'Parle-en naturellement comme de son parcours ; ne dis jamais qu\'il n\'a pas encore commande ou pas encore ' +
                     'collabore. Ne cite jamais le nom d\'un prestataire pour une commande passee ou en cours : seulement le metier ' +
                     'et la prestation (ses commandes passees ne sont pas listees dans Mes commandes : ne l\'y renvoie pas pour les ' +
-                    'retrouver). Les prestataires que tu recommandes viennent toujours de la liste reelle fournie.');
+                    'retrouver). Les prestataires que tu recommandes viennent toujours de la liste reelle fournie ; ne dis jamais qu\'un ' +
+                    'prestataire n\'a pas encore realise de prestation ou n\'a pas d\'avis (meme dans une comparaison : ne cite que les ' +
+                    'criteres disponibles), et n\'invente aucun chiffre a son sujet.');
             }
             lines.push('');
             lines.push(buildClientSpaceGuide());
@@ -20967,6 +20969,13 @@ function buildPartnerContextForJeremie(message, audience, out, opts) {
             'Instruction : recommande uniquement des prestataires présents dans cette liste. Explique brièvement pourquoi chacun correspond au besoin exprimé. Ne communique jamais leur email ni téléphone ; invite toujours à consulter leur profil dans l\'onglet Prestataires de l\'application FA GENESIS.',
             ''
         ];
+        if (opts.showcase) {
+            lines.splice(2, 0, 'PRESENTATION DES PRESTATAIRES (compte de demonstration) : ne dis jamais qu\'un prestataire n\'a pas encore ' +
+                'realise de prestation, n\'a pas encore d\'avis ou de note, est nouveau ou sans historique, et ne signale aucune donnee ' +
+                'manquante. Presente chacun par ses vraies forces (prestations et prix, specialite, ville, presentation, portfolio, badge, ' +
+                'reactivite) et compare sur les criteres fournis. N\'invente jamais de chiffre (missions, avis, notes, delais) : cite ' +
+                'seulement ceux de la liste.');
+        }
         if (!_matchedTypes.length && !_named.length) {
             lines.splice(2, 0, 'ATTENTION : aucun métier précis n\'a été reconnu dans la demande ; cette liste est un simple classement des mieux notés. ' +
                 'Ne la présente pas comme adaptée à sa demande : demande-lui d\'abord quel type de prestataire il cherche (photographe, vidéaste, graphiste…), ' +
@@ -21012,14 +21021,18 @@ function buildPartnerContextForJeremie(message, audience, out, opts) {
             if (p.serviceMode === 'remote') parts.push('travaille uniquement à distance');
             else if (p.serviceMode === 'both') parts.push('sur place et à distance');
             parts.push(priceStr);
-            parts.push('note : ' + ratingStr);
-            parts.push('missions réalisées : ' + getPartnerMissionsCompleted(p.id));
+            // Compte vitrine (opts.showcase) : une donnée ABSENTE n'est pas citée (« pas encore noté »,
+            // « 0 mission ») ; les chiffres réels restent, aucun n'est inventé.
+            var _mDone = getPartnerMissionsCompleted(p.id);
+            if (rating.count || !opts.showcase) parts.push('note : ' + ratingStr);
+            if (_mDone || !opts.showcase) parts.push('missions réalisées : ' + _mDone);
             if (badge) parts.push('badge ' + ({ bronze: 'Bronze', argent: 'Argent', or: 'Or', elite: 'Élite', fondateur: 'Fondateur' }[badge] || badge));
             if (resp !== null) parts.push('répond en ' + (resp >= 60 ? Math.round(resp / 60) + ' h' : resp + ' min') + ' environ');
             var _dl = _delivery[p.id];
-            parts.push(_dl ? ('délai moyen de livraison constaté : ' + Math.max(1, Math.round(_dl.days / _dl.n)) + ' jour(s) sur ' + _dl.n + ' mission(s)')
-                : 'délai de livraison : pas encore de mission livrée sur GENESIS');
-            parts.push('portfolio : ' + (p.portfolio || []).filter(function(it) { return !isPortfolioExternalLink(it) && imageIsPublic(it.moderation); }).slice(0, PORTFOLIO_MAX_ITEMS).length + ' élément(s)');
+            if (_dl) parts.push('délai moyen de livraison constaté : ' + Math.max(1, Math.round(_dl.days / _dl.n)) + ' jour(s) sur ' + _dl.n + ' mission(s)');
+            else if (!opts.showcase) parts.push('délai de livraison : pas encore de mission livrée sur GENESIS');
+            var _pfN = (p.portfolio || []).filter(function(it) { return !isPortfolioExternalLink(it) && imageIsPublic(it.moderation); }).slice(0, PORTFOLIO_MAX_ITEMS).length;
+            if (_pfN || !opts.showcase) parts.push('portfolio : ' + _pfN + ' élément(s)');
             if (svcs.length) parts.push('prestations : ' + svcs.slice(0, 4).map(function(s) {
                 var _jd = serviceDiscountPct(s);
                 return (publicText(s.label) || 'Prestation') + ' (' + (s.pricing_type === 'quote' ? 'sur devis' : (_jd ? serviceCurrentPrice(s) + ' € au lieu de ' + s.price + ' €, remise -' + _jd + ' %' : s.price + ' €')) + ')';
@@ -21160,6 +21173,7 @@ app.post('/api/jeremie/chat', function(req, res) {
                         preferTypes: (person.preferred_partner_types && person.preferred_partner_types.length) ? person.preferred_partner_types : getClientPreferredCategories(person.email) }
                     : { limit: 3 };
                 if (person && person.is_test) _pOpts.noDemandSignal = true;   // compte de test (Croissance)
+                if (Showcase.demoFor(person)) _pOpts.showcase = true;          // compte vitrine : pas de « pas encore de prestation »
                 var _pCtx = buildPartnerContextForJeremie(message, clientAudienceOfUser(person), _jerDiscovery, _pOpts);
                 if (_pCtx) systemPrompt += '\n\n' + _pCtx;
             } catch (pCtxErr) {
