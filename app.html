@@ -2779,7 +2779,7 @@ a.sh-a{display:flex!important;align-items:center;justify-content:center;gap:8px;
 <script src="app-i18n.js?v=20261018c"></script>
 <script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient chargés à chaque
    ouverture de l'app (web et applis natives). Changer de langue recharge la page (AppI18n.setAppLanguage). */
-(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261214a"><\/script>');})();</script>
+(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261217a"><\/script>');})();</script>
 <!-- Détecteur de liens externes / coordonnées : MÊME fichier que le serveur (server/link-guard.js),
      pour que l'app refuse exactement ce que le serveur refuse. Facultatif côté app : s'il ne
      charge pas, le serveur bloque quand même (voir les gardes `window.LinkGuard`). -->
@@ -4819,6 +4819,9 @@ var _profilScrollPos = 0;
 var _profilBackTarget = null;
 
 function nav(tab){
+  // Écran inexistant (ex. ancien nav('resa') du panier, 2026-12-17) : sinon tous les onglets sont
+  // masqués et l'app reste sur une page noire, y compris au redémarrage (onglet mémorisé).
+  if(!document.getElementById('tab-'+tab)){ try{ console.warn('[NAV] écran inconnu : '+tab); }catch(e){} tab='home'; }
   _stopCmdRefresh();
   if(tab !== 'messages') _clearChatPoll();
   _prevNav={tab:_navCurrentTab,scrollTop:(document.getElementById('content')||{}).scrollTop||0};
@@ -15978,9 +15981,15 @@ function cartCheckout(){
         payAcceptedRequest(ptnrItem.partnerId, ptnrItem.serviceId, ptnrItem.serviceLabel, ptnrTotal, ptnrItem.partnerName);
       }, 400);
     } else {
-      // Multi-prestataires → Projet GENESIS
+      // Plusieurs prestations : chacune suit le parcours d'une prestation seule (contrat puis
+      // paiement), l'une après l'autre — voir _pbQueueStart.
+      uniquePtnrItems.forEach(function(u){
+        u._total = ptnrItems
+          .filter(function(it){ return it.partnerId===u.partnerId && it.serviceId===u.serviceId; })
+          .reduce(function(sum,it){ return sum+(it.priceNum||0)*(it.quantity||1); }, 0);
+      });
       closeCart();
-      setTimeout(function(){ _checkoutGenesisProject(uniquePtnrItems); }, 400);
+      setTimeout(function(){ _pbQueueConfirm(uniquePtnrItems); }, 400);
     }
     return;
   }
@@ -15988,7 +15997,7 @@ function cartCheckout(){
   var total = cartTotal();
   if(total <= 0){
     closeCart();
-    setTimeout(function(){ nav('contact'); }, 400);
+    setTimeout(function(){ nav('home'); }, 400);
     return;
   }
   var cartSnap = APP_CART.slice();
@@ -15996,40 +16005,53 @@ function cartCheckout(){
   setTimeout(function(){ openPayOverlay(total, cartSnap); }, 450);
 }
 
-// ── CHECKOUT PROJET GENESIS (multi-prestataires) ─────────────
-function _checkoutGenesisProject(ptnrItems){
+// ── PANIER À PLUSIEURS PRESTATIONS (2026-12-17) ──────────────
+// Avant : « Créer un Projet GENESIS » créait des commandes sans contrat, absentes de « Mes
+// commandes » (donc impossibles à payer), puis ouvrait un écran inexistant (page noire). Désormais
+// chaque prestation passe par le parcours éprouvé d'une prestation seule (payAcceptedRequest :
+// contrat, commande, paiement GENESIS SAFE™), puis l'écran de succès propose la suivante.
+var _pbQueue = null;            // { items:[...], idx: index de la prestation en cours }
+var _pbQueueAdvancing = false;  // vrai pendant le passage à la prestation suivante
+function _pbQueueConfirm(items){
   if(!USER||GUEST){ showLoginSheet(); return; }
-  var clientInfo = {
-    firstName: USER.prenom||USER.firstName||'',
-    lastName: USER.nom||USER.lastName||'',
-    email: USER.email||'',
-    phone: USER.telephone||USER.phone||'',
-    clientType: (function(){ var oid=(USER.activeOfferId||USER.offre||'').toLowerCase(); if(oid.indexOf('etudiant')!==-1)return'etudiant'; if(oid.indexOf('entreprise')!==-1)return'entreprise'; return'particulier'; })()
-  };
-  var partnerServiceItems = ptnrItems.map(function(it){
-    return { partnerId: it.partnerId, serviceId: it.serviceId, requestedInstallments: it.selectedInstallments||1 };
-  });
-  var totalEst = ptnrItems.reduce(function(s,it){ return s+(it.priceNum||0)*(it.quantity||1); },0);
-  // Demander confirmation avant de créer le projet
-  var names = ptnrItems.map(function(it){ return it.serviceLabel; }).join(' + ');
-  showConfirmModal('Créer un Projet GENESIS ?\n\n'+names+'\n\nTotal estimé : '+totalEst+' €\n\nVous serez redirigé vers le paiement de chaque prestation.', {danger:false, confirmLabel:'Créer'}).then(function(ok){
+  var total = Math.round(items.reduce(function(sm,it){ return sm+(it._total||0); },0)*100)/100;
+  var names = items.map(function(it){ return '• '+it.serviceLabel; }).join('\n');
+  showConfirmModal(names+'\n\n'+_tr('Total')+' : '+String(total).replace('.',',')+' €\n\n'+_tr('Chaque prestation a son contrat et son paiement : elles s’ouvrent l’une après l’autre.'),
+    {danger:false, title:items.length+' '+_tr('prestations à régler'), confirmLabel:_tr('Commencer')}).then(function(ok){
     if(!ok) return;
-    fetch((window.FA_GENESIS_API||API)+'/api/orders/create',{
-      method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+USER._token},
-      body:JSON.stringify({ clientInfo: clientInfo, partnerServiceItems: partnerServiceItems })
-    }).then(function(r){ return r.json().then(function(d){ return {ok:r.ok,data:d}; }); })
-    .then(function(res){
-      if(!res.ok||!res.data||!res.data.projectId) throw new Error((res.data&&res.data.error)||'Erreur création projet');
-      // Vider le panier des prestations
-      APP_CART = APP_CART.filter(function(it){ return it.type!=='partner_service'; });
-      _saveCart(); renderCartBody();
-      showToast('Projet GENESIS créé !', res.data.prestations+' prestations • Total '+totalEst+' €', 'success');
-      // Naviguer vers Mes réservations
-      setTimeout(function(){ nav('resa'); }, 800);
-    }).catch(function(err){
-      showToast('Erreur', err.message||'Impossible de créer le projet', 'error');
-    });
+    _pbQueue = { items: items, idx: 0 };
+    _pbQueueOpen();
   });
+}
+function _pbQueueOpen(){
+  if(!_pbQueue) return;
+  var it = _pbQueue.items[_pbQueue.idx];
+  if(!it){ _pbQueue = null; return; }
+  _pbSelectedInstallments = it.selectedInstallments||1;
+  payAcceptedRequest(it.partnerId, it.serviceId, it.serviceLabel, it._total||it.priceNum||0, it.partnerName);
+  if(_pbQueue.items.length > 1) showToast(_tr('Prestation')+' '+(_pbQueue.idx+1)+' / '+_pbQueue.items.length, it.serviceLabel, 'info');
+}
+// Écran de succès : true si une prestation suivante attend (le bouton est affiché).
+function _pbQueueOfferNext(){
+  var nb=document.getElementById('pb-next-btn'); if(nb) nb.remove();
+  if(!_pbQueue || _pbQueue.idx+1 >= _pbQueue.items.length){ _pbQueue = null; return false; }
+  var sc=document.getElementById('pb-success'); if(!sc) return false;
+  var next=_pbQueue.items[_pbQueue.idx+1];
+  var btn=document.createElement('button');
+  btn.id='pb-next-btn'; btn.className='cwb-btn cwb-btn-yellow';
+  btn.style.cssText='width:100%;margin-top:16px;';
+  btn.innerHTML='<span>'+_escHtml(_tr('Prestation suivante'))+'</span> <span data-i18n-skip>('+(_pbQueue.idx+2)+' / '+_pbQueue.items.length+')</span><div style="font-size:11px;font-weight:700;opacity:.75;margin-top:3px;" data-i18n-skip>'+_escHtml(next.serviceLabel)+'</div>';
+  btn.onclick=_pbQueueNext;
+  var msg=document.getElementById('pb-success-msg');
+  if(msg && msg.nextSibling) sc.insertBefore(btn, msg.nextSibling); else sc.appendChild(btn);
+  return true;
+}
+function _pbQueueNext(){
+  if(!_pbQueue) return;
+  _pbQueue.idx++;
+  _pbQueueAdvancing = true;
+  closePartnerBooking();
+  setTimeout(function(){ _pbQueueAdvancing = false; _pbQueueOpen(); }, 520);
 }
 
 // ── PAYMENT OVERLAY ──────────────────────────────────────────
@@ -19873,6 +19895,7 @@ function payAcceptedRequest(partnerId, serviceId, serviceLabel, price, partnerNa
 }
 function closePartnerBooking(){
   var sheet=document.getElementById('pb-sheet'); var overlay=document.getElementById('pb-overlay');
+  if(!_pbQueueAdvancing){ _pbQueue = null; var _nb=document.getElementById('pb-next-btn'); if(_nb) _nb.remove(); }
   if(!sheet||!overlay) return;
   sheet.classList.remove('up');
   setTimeout(function(){ overlay.classList.remove('open'); }, 460);
@@ -20096,6 +20119,7 @@ function _pbShowSuccessScreen(){
   var sm=document.getElementById('pb-success-msg');
   if(sm) sm.textContent = 'Paiement confirmé ! Votre paiement est sécurisé par GENESIS SAFE™. Les fonds seront versés au prestataire à la livraison. Retrouvez votre contrat dans "Mes contrats".';
   launchConfetti(); showToast('Paiement sécurisé !','Protégé par GENESIS SAFE™','success');
+  if(_pbQueueOfferNext()){ localStorage.setItem('_fa_recent_payment', String(Date.now())); return; }
   setTimeout(function(){ showToast('Mission lancée !','Votre prestataire va être notifié.','success'); }, 1600);
   setTimeout(function(){ showToast('Contrat disponible','Téléchargez votre contrat dans "Mes contrats"','info'); }, 3200);
   localStorage.setItem('_fa_recent_payment', String(Date.now()));
