@@ -1800,7 +1800,8 @@ app.use(cors({
     ].filter(Boolean),
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     credentials: true,
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key']
+    // X-File-Name : nom du fichier joint aux e-mails de prospection (admin › Prospects).
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key', 'X-File-Name']
 }));
 
 // Empêcher toute mise en cache HTTP conditionnelle (ETag → 304 Not Modified) sur l'API.
@@ -17706,6 +17707,9 @@ const MEDIA_ID_RE = /^VID-[a-f0-9]{24}$/;
 // — jamais servis par /api/media, jamais touchés par le ménage des vidéos du portfolio — lisibles
 // uniquement par l'admin, et supprimés dès que le dossier est validé (seul le résultat est gardé).
 const privateDocStore = MediaStore.create({ dataDir: DATA_DIR, getDb: function() { return persistentStore.getDb ? persistentStore.getDb() : null; }, bucket: 'partner_documents', subdir: 'private_documents' });
+// Fichiers joints aux e-mails de prospection (admin › Prospects, 2026-12-17) : bucket séparé,
+// servis publiquement par /api/prospects/files/:id (liens des e-mails), supprimés après PROSPECT_FILE_TTL_DAYS.
+const prospectFileStore = MediaStore.create({ dataDir: DATA_DIR, getDb: function() { return persistentStore.getDb ? persistentStore.getDb() : null; }, bucket: 'prospect_files', subdir: 'prospect_files' });
 const DOC_ID_RE = /^DOC-[a-f0-9]{24}$/;
 var VERIF_DOC_LABELS = { identity: 'pièce d’identité (recto)', identity_back: 'pièce d’identité (verso)', face_video: 'vidéo de votre visage', selfie: 'selfie avec la pièce', registration: 'preuve d’immatriculation', activity: 'preuve d’activité' };
 var VERIF_LOCKED_MSG = 'Vos justificatifs sont déjà envoyés. Pour les modifier, contactez l’assistance.';
@@ -27168,17 +27172,151 @@ app.post('/api/admin/prospects/:id/find-email', async (req, res) => {
 });
 
 // Envoi d'UN e-mail de prospection (lien de désinscription toujours ajouté par le serveur).
-async function _sendProspectMail(prospects, p, subject, body) {
+async function _sendProspectMail(prospects, p, subject, body, mailFiles) {
     if (!p.optout_token) p.optout_token = require('crypto').randomBytes(16).toString('hex');
     var unsub = Prospecting.relayBase() + '/api/prospects/optout/' + p.optout_token;
-    var result = await emailService.sendProspectContactEmail(p, Prospecting.personalize(subject, p), Prospecting.personalize(body, p), { unsubscribeUrl: unsub });
+    mailFiles = mailFiles || {};
+    var result = await emailService.sendProspectContactEmail(p, Prospecting.personalize(subject, p), Prospecting.personalize(body, p), { unsubscribeUrl: unsub, attachments: mailFiles.attachments, linksHtml: mailFiles.linksHtml });
     if (!result || !result.success) return { ok: false, error: (result && (result.error || result.reason)) || 'inconnu' };
     var nowIso = new Date().toISOString();
     if (p.status === 'new' || p.status === 'to_contact') p.status = 'contacted';
     p.last_contact_at = nowIso;
-    p.contacts = (p.contacts || []).concat([{ at: nowIso, subject: Prospecting.personalize(subject, p).slice(0, 200) }]).slice(-10);
+    var contact = { at: nowIso, subject: Prospecting.personalize(subject, p).slice(0, 200) };
+    if (mailFiles.names && mailFiles.names.length) contact.files = mailFiles.names;
+    p.contacts = (p.contacts || []).concat([contact]).slice(-10);
     return { ok: true };
 }
+
+// ── Fichiers joints aux e-mails de prospection (2026-12-17, demande FA GENESIS) ──
+// Règles dans prospecting.js : liste fermée d'extensions, signature vérifiée, images et documents
+// joints sous 4 Mo au total, vidéos et fichiers lourds en lien hébergé par GENESIS.
+var PROSPECT_FILE_RE = /^PF-[a-f0-9]{24}$/;
+function _prospectFileKind(ct) { return /^image\//.test(ct || '') ? 'image' : (/^video\//.test(ct || '') ? 'video' : 'document'); }
+function _streamToBuffer(st) {
+    return new Promise(function(resolve, reject) { var parts = []; st.on('data', function(c) { parts.push(c); }); st.on('error', reject); st.on('end', function() { resolve(Buffer.concat(parts)); }); });
+}
+// ids → { attachments: [{filename, content}], linksHtml, names } | { error }
+async function _prospectMailFiles(ids) {
+    if (ids == null) return { attachments: [], linksHtml: '', names: [] };
+    if (!Array.isArray(ids)) return { error: 'Pièces jointes invalides.' };
+    var uniq = [];
+    ids.forEach(function(x) { x = String(x); if (uniq.indexOf(x) === -1) uniq.push(x); });
+    if (uniq.length > Prospecting.MAX_FILES_PER_MAIL) return { error: Prospecting.MAX_FILES_PER_MAIL + ' fichiers maximum par e-mail.' };
+    var files = [];
+    for (var i = 0; i < uniq.length; i++) {
+        if (!PROSPECT_FILE_RE.test(uniq[i])) return { error: 'Pièce jointe introuvable.' };
+        var inf = await prospectFileStore.info(uniq[i]);
+        if (!inf || !inf.size) return { error: 'Pièce jointe introuvable (supprimée ?). Ajoutez-la de nouveau.' };
+        files.push({ id: uniq[i], name: inf.name || 'fichier', size: inf.size, contentType: inf.contentType, kind: _prospectFileKind(inf.contentType), inf: inf });
+    }
+    var plan = Prospecting.planAttachments(files);
+    var attachments = [];
+    for (var j = 0; j < plan.attach.length; j++) {
+        var f = plan.attach[j];
+        attachments.push({ filename: f.name, content: await _streamToBuffer(prospectFileStore.openStream(f.id, f.inf, 0, f.size - 1)) });
+    }
+    return { attachments: attachments, linksHtml: Prospecting.linksHtml(plan.links, Prospecting.relayBase()), names: files.map(function(f) { return f.name; }), attached: plan.attach.length, linked: plan.links.length };
+}
+
+/**
+ * POST /api/admin/prospects/files — corps = le fichier brut ; en-tête X-File-Name = nom (encodeURIComponent).
+ */
+app.post('/api/admin/prospects/files', function(req, res) {
+    var name = '';
+    try { name = decodeURIComponent(String(req.headers['x-file-name'] || '')); } catch (e) { name = ''; }
+    var declared = parseInt(req.headers['content-length'], 10);
+    var pre = Prospecting.classifyFile(name, null, isNaN(declared) ? null : declared);
+    if (!pre.ok) { req.resume(); return res.status(/trop lourd/.test(pre.error) ? 413 : 400).json({ error: pre.error }); }
+    var id = 'PF-' + crypto.randomBytes(12).toString('hex');
+    var tmp = path.join(require('os').tmpdir(), 'fag-' + id + '.upload');
+    var out = fs.createWriteStream(tmp);
+    var size = 0, head = [], headLen = 0, done = false;
+    function cleanup() { fs.unlink(tmp, function() {}); }
+    function fail(status, msg) {
+        if (done) return;
+        done = true;
+        try { req.unpipe(out); } catch (e) {}
+        out.destroy(); cleanup(); req.resume();
+        res.status(status).json({ error: msg });
+    }
+    req.on('data', function(chunk) {
+        size += chunk.length;
+        if (headLen < 16) { head.push(chunk); headLen += chunk.length; }
+        if (size > pre.max) fail(413, 'Fichier trop lourd (' + Math.round(pre.max / 1048576) + ' Mo maximum).');
+    });
+    req.on('aborted', function() { if (!done) { done = true; out.destroy(); cleanup(); } });
+    req.on('error', function() { if (!done) { done = true; out.destroy(); cleanup(); } });
+    out.on('error', function() { fail(500, 'Enregistrement du fichier impossible. Réessayez.'); });
+    out.on('finish', function() {
+        if (done) return;
+        if (!size) return fail(400, 'Fichier vide.');
+        var cls = Prospecting.classifyFile(name, Buffer.concat(head), size);
+        if (!cls.ok) return fail(400, cls.error);
+        prospectFileStore.put(id, tmp, { owner: 'admin', contentType: cls.mime, kind: cls.kind, name: cls.name, processed: true }).then(function() {
+            done = true; cleanup();
+            res.json({ success: true, file: { id: id, name: cls.name, size: size, kind: cls.kind, content_type: cls.mime, url: Prospecting.relayBase() + '/api/prospects/files/' + id } });
+        }).catch(function(e) {
+            console.error('[PROSPECTS] Stockage du fichier impossible:', e && e.message);
+            fail(500, 'Enregistrement du fichier impossible. Réessayez.');
+        });
+    });
+    req.pipe(out);
+});
+
+// Lecture publique (liens des e-mails), par morceaux (vidéos sur iPhone).
+app.get('/api/prospects/files/:id', function(req, res) {
+    var id = req.params.id;
+    if (!PROSPECT_FILE_RE.test(id)) return res.status(404).end();
+    prospectFileStore.info(id).then(function(inf) {
+        if (!inf || !inf.size) return res.status(404).send('Ce fichier n’est plus disponible.');
+        var size = inf.size, start = 0, end = size - 1, status = 200;
+        var range = String(req.headers.range || '').trim();
+        if (range) {
+            var m = /^bytes=(\d*)-(\d*)$/.exec(range);
+            if (m && (m[1] !== '' || m[2] !== '')) {
+                if (m[1] === '') { start = Math.max(0, size - parseInt(m[2], 10)); }
+                else { start = parseInt(m[1], 10); if (m[2] !== '') end = Math.min(parseInt(m[2], 10), size - 1); }
+                if (start > end || start >= size) { res.status(416).set('Content-Range', 'bytes */' + size); return res.end(); }
+                status = 206;
+            }
+        }
+        var name = Prospecting.cleanFileName(inf.name || 'fichier');
+        var ascii = name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '');
+        var kind = _prospectFileKind(inf.contentType);
+        var inline = kind !== 'document' || inf.contentType === 'application/pdf';
+        res.status(status);
+        res.set({
+            'Content-Type': inf.contentType || 'application/octet-stream',
+            'Content-Disposition': (inline ? 'inline' : 'attachment') + '; filename="' + ascii + '"; filename*=UTF-8\'\'' + encodeURIComponent(name),
+            'Accept-Ranges': 'bytes',
+            'Content-Length': String(end - start + 1),
+            'Cache-Control': 'public, max-age=86400',
+            'X-Content-Type-Options': 'nosniff',
+            'X-Robots-Tag': 'noindex',
+            'Cross-Origin-Resource-Policy': 'cross-origin'
+        });
+        if (status === 206) res.set('Content-Range', 'bytes ' + start + '-' + end + '/' + size);
+        if (req.method === 'HEAD') return res.end();
+        var st = prospectFileStore.openStream(id, inf, start, end);
+        st.on('error', function() { if (!res.headersSent) res.status(500).end(); else res.destroy(); });
+        st.pipe(res);
+    }).catch(function() { if (!res.headersSent) res.status(500).end(); });
+});
+
+// Ménage : fichiers supprimés PROSPECT_FILE_TTL_DAYS jours après leur ajout (90 par défaut) —
+// les liens des e-mails ne mènent plus qu'à « Ce fichier n’est plus disponible ».
+function _sweepProspectFiles() {
+    var days = parseInt(process.env.PROSPECT_FILE_TTL_DAYS, 10);
+    if (!(days > 0)) days = 90;
+    var limit = Date.now() - days * 86400000;
+    return prospectFileStore.list().then(function(rows) {
+        return Promise.all(rows.filter(function(r) { var t = Date.parse(r.created_at || ''); return t && t < limit; }).map(function(r) { return prospectFileStore.remove(r.id); }));
+    }).catch(function(e) { console.error('[PROSPECTS] Ménage des fichiers:', e && e.message); });
+}
+(function() {
+    var t = setTimeout(_sweepProspectFiles, 10 * 60 * 1000); if (t && t.unref) t.unref();
+    var iv = setInterval(_sweepProspectFiles, 12 * 3600 * 1000); if (iv && iv.unref) iv.unref();
+})();
 
 /**
  * POST /api/admin/prospects/:id/send-email — Body: { subject, body }
@@ -27196,7 +27334,9 @@ app.post('/api/admin/prospects/:id/send-email', async (req, res) => {
         // Un e-mail individuel peut relancer un prospect déjà contacté (choix de l'équipe), jamais un désinscrit.
         if (why && why !== 'déjà contacté' && why !== 'adresse déjà contactée') return res.status(409).json({ error: 'Envoi impossible : ' + why + '.' });
         if (Prospecting.sentToday(prospects) >= Prospecting.dailyMax()) return res.status(429).json({ error: 'Limite du jour atteinte (' + Prospecting.dailyMax() + ' e-mails de prospection).' });
-        var sent = await _sendProspectMail(prospects, p, subject, body);
+        var mf = await _prospectMailFiles(req.body.files);
+        if (mf.error) return res.status(400).json({ error: mf.error });
+        var sent = await _sendProspectMail(prospects, p, subject, body, mf);
         if (!sent.ok) return res.status(500).json({ error: 'Erreur d’envoi : ' + sent.error });
         saveProspects(prospects);
         res.json({ success: true, status: p.status });
@@ -27207,7 +27347,7 @@ app.post('/api/admin/prospects/:id/send-email', async (req, res) => {
 });
 
 /**
- * POST /api/admin/prospects/mailing — Body: { ids: [...] (10 max par appel), subject, body }
+ * POST /api/admin/prospects/mailing — Body: { ids: [...] (10 max par appel), subject, body, files: [PF-…] (5 max) }
  * {nom} = nom de l'établissement. Ne part qu'aux prospects jamais contactés, non désinscrits,
  * non inscrits ; l'app envoie la liste par lots de 10 (délai Cloudflare de 100 s).
  */
@@ -27218,6 +27358,8 @@ app.post('/api/admin/prospects/mailing', async (req, res) => {
         var body = String(req.body.body || '').trim().slice(0, 8000);
         if (!ids.length) return res.status(400).json({ error: 'Aucun destinataire.' });
         if (!subject || !body) return res.status(400).json({ error: 'Objet et message requis.' });
+        var mf = await _prospectMailFiles(req.body.files);
+        if (mf.error) return res.status(400).json({ error: mf.error });
         var prospects = loadProspects();
         var max = Prospecting.dailyMax();
         var out = { sent: [], skipped: [], failed: [], limit_reached: false };
@@ -27226,7 +27368,7 @@ app.post('/api/admin/prospects/mailing', async (req, res) => {
             var why = Prospecting.mailBlockReason(p, prospects);
             if (why) { out.skipped.push({ id: ids[i], reason: why }); continue; }
             if (Prospecting.sentToday(prospects) >= max) { out.limit_reached = true; out.skipped.push({ id: ids[i], reason: 'limite du jour atteinte' }); continue; }
-            var sent = await _sendProspectMail(prospects, p, subject, body);
+            var sent = await _sendProspectMail(prospects, p, subject, body, mf);
             if (sent.ok) out.sent.push(p.id); else out.failed.push({ id: p.id, reason: sent.error });
         }
         if (out.sent.length) {

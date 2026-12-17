@@ -826,6 +826,18 @@
         .ps-empty { text-align: center; padding: 3rem 1rem !important; color: #666; font-weight: 800; }
         .ps-act { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
         .ps-act a, .ps-act .ps-link { font-size: 11px; white-space: nowrap; background: none; border: none; padding: 0; cursor: pointer; text-align: left; }
+        .ps-drop { border: 1.5px dashed rgba(255,255,255,.18); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, background .15s; }
+        .ps-drop.over { border-color: #FFD700; background: rgba(255,215,0,.06); }
+        .ps-drop-empty { font-size: 12px; color: #777; text-align: center; padding: 8px 4px; }
+        .ps-file { display: flex; align-items: center; gap: 10px; background: #161616; border: 1px solid #2a2a2a; border-radius: 10px; padding: 7px 10px; font-size: 12.5px; }
+        .ps-file i.ps-fi { color: #FFD700; width: 16px; text-align: center; }
+        .ps-file .ps-fn { color: #eee; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+        .ps-file .ps-fs { color: #888; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .ps-file .ps-fx { background: none; border: none; color: #888; cursor: pointer; font-size: 15px; padding: 0 4px; }
+        .ps-file .ps-fx:hover { color: #fff; }
+        .ps-file.err { border-color: rgba(239,68,68,.45); }
+        .ps-file .ps-bar { height: 3px; background: #2a2a2a; border-radius: 3px; overflow: hidden; margin-top: 4px; }
+        .ps-file .ps-bar span { display: block; height: 100%; background: #FFD700; }
         .ps-act .btn-ghost, .ps-act .neo-btn-yellow { font-size: 11px; padding: 4px 10px; white-space: nowrap; border-radius: 8px; cursor: pointer; }
 
         /* 13 ── Exception finale : jaune toujours visible et lisible */
@@ -2357,7 +2369,15 @@
                     <label style="display:block;font-size:11px;color:#888;font-weight:700;text-transform:uppercase;margin-bottom:5px;">Message</label>
                     <textarea id="prospectComposeBody" rows="14" style="width:100%;background:#0a0a0a;border:1px solid #333;color:#fff;padding:10px 12px;font-size:13px;border-radius:6px;resize:vertical;box-sizing:border-box;line-height:1.6;" placeholder="Rédigez votre message..."></textarea>
                 </div>
-                <p id="prospectComposeNote" style="font-size:11.5px;color:#888;margin:-8px 0 14px;line-height:1.5;"></p>
+                <div style="margin-bottom:14px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;">
+                        <span style="font-size:11px;color:#888;font-weight:700;text-transform:uppercase;">Fichiers joints</span>
+                        <button type="button" class="btn-ghost" style="padding:6px 12px;font-size:12px;" onclick="document.getElementById('prospectFileInput').click()"><i class="fas fa-paperclip mr-1"></i>Ajouter des fichiers</button>
+                    </div>
+                    <input type="file" id="prospectFileInput" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.mp4,.m4v,.mov,.webm" style="display:none;" onchange="addProspectFiles(this.files);this.value='';">
+                    <div id="prospectFilesList" class="ps-drop" ondragover="event.preventDefault();this.classList.add('over');" ondragleave="this.classList.remove('over');" ondrop="event.preventDefault();this.classList.remove('over');addProspectFiles(event.dataTransfer.files);"></div>
+                </div>
+                <p id="prospectComposeNote" style="font-size:11.5px;color:#888;margin:0 0 14px;line-height:1.5;"></p>
                 <div id="prospectComposeFeedback" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:6px;font-size:13px;font-weight:700;"></div>
                 <div style="display:flex;gap:10px;justify-content:flex-end;">
                     <button onclick="closeProspectCompose()" style="background:transparent;border:1px solid #444;color:#aaa;padding:10px 20px;font-size:13px;font-weight:700;cursor:pointer;border-radius:6px;">Annuler</button>
@@ -7529,7 +7549,93 @@
         var _prospectComposeId = null;
         var _prospectMailingIds = null;
 
+        // ── Fichiers joints (2026-12-17) : envoyés au serveur dès qu'on les ajoute (barre de progression).
+        // Images et documents joints sous 4 Mo au total ; vidéos et fichiers plus lourds = lien de
+        // téléchargement dans l'e-mail (même règle que Prospecting.planAttachments côté serveur).
+        var _psFiles = [], _psFileSeq = 0;
+        var PS_FILE_EXT = { jpg: 'image', jpeg: 'image', png: 'image', gif: 'image', webp: 'image', pdf: 'document', doc: 'document', docx: 'document', xls: 'document', xlsx: 'document', ppt: 'document', pptx: 'document', mp4: 'video', m4v: 'video', mov: 'video', webm: 'video' };
+        var PS_ATTACH_MAX = 4 * 1048576;
+        function _psFmtSize(n) { n = n || 0; return n >= 1048576 ? (Math.round(n / 104857.6) / 10).toString().replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko'; }
+        function _psFileIcon(f) {
+            var e = (/\.([a-z0-9]+)$/i.exec(f.name) || [])[1] || '';
+            e = e.toLowerCase();
+            if (f.kind === 'video') return 'fa-film';
+            if (f.kind === 'image') return 'fa-image';
+            if (e === 'pdf') return 'fa-file-pdf';
+            if (/^doc/.test(e)) return 'fa-file-word';
+            if (/^xls/.test(e)) return 'fa-file-excel';
+            if (/^ppt/.test(e)) return 'fa-file-powerpoint';
+            return 'fa-file';
+        }
+        function _psFilesReset() {
+            _psFiles.forEach(function(f) { if (f.xhr && !f.id) { try { f.xhr.abort(); } catch (e) {} } });
+            _psFiles = [];
+            _psRenderFiles();
+        }
+        function addProspectFiles(list) {
+            var arr = [].slice.call(list || []);
+            arr.forEach(function(file) {
+                var ext = ((/\.([a-z0-9]+)$/i.exec(file.name) || [])[1] || '').toLowerCase();
+                var kind = PS_FILE_EXT[ext];
+                var item = { key: ++_psFileSeq, name: file.name, size: file.size, kind: kind || 'document', progress: 0, id: null, error: null, xhr: null };
+                var ok = _psFiles.filter(function(f) { return !f.error; }).length;
+                if (!kind) item.error = 'Format non accepté';
+                else if (ok >= 5) item.error = '5 fichiers maximum';
+                else if (file.size > (kind === 'video' ? 95 : 20) * 1048576) item.error = 'Trop lourd (' + (kind === 'video' ? 95 : 20) + ' Mo max)';
+                _psFiles.push(item);
+                if (!item.error) _psUploadFile(item, file);
+            });
+            _psRenderFiles();
+        }
+        function _psUploadFile(item, file) {
+            var xhr = new XMLHttpRequest();
+            item.xhr = xhr;
+            xhr.open('POST', API_BASE_URL + '/api/admin/prospects/files');
+            xhr.setRequestHeader('Authorization', 'Bearer ' + (localStorage.getItem('fa_genesis_admin_token') || ''));
+            xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
+            xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+            xhr.upload.onprogress = function(e) { if (e.lengthComputable) { item.progress = Math.round(e.loaded / e.total * 100); _psRenderFiles(); } };
+            xhr.onload = function() {
+                var data = null; try { data = JSON.parse(xhr.responseText); } catch (e) {}
+                if (xhr.status === 200 && data && data.file) { item.id = data.file.id; item.name = data.file.name; item.size = data.file.size; item.kind = data.file.kind; item.progress = 100; }
+                else item.error = (data && data.error) || ('Envoi impossible (' + xhr.status + ')');
+                _psRenderFiles();
+            };
+            xhr.onerror = function() { item.error = 'Erreur réseau'; _psRenderFiles(); };
+            xhr.send(file);
+        }
+        function removeProspectFile(key) {
+            _psFiles = _psFiles.filter(function(f) {
+                if (f.key !== key) return true;
+                if (f.xhr && !f.id && !f.error) { try { f.xhr.abort(); } catch (e) {} }
+                return false;
+            });
+            _psRenderFiles();
+        }
+        function _psFilesUploading() { return _psFiles.some(function(f) { return !f.id && !f.error; }); }
+        function _psFileIds() { return _psFiles.filter(function(f) { return f.id; }).map(function(f) { return f.id; }); }
+        function _psRenderFiles() {
+            var box = document.getElementById('prospectFilesList');
+            if (!box) return;
+            if (!_psFiles.length) { box.innerHTML = '<div class="ps-drop-empty"><i class="fas fa-cloud-arrow-up mr-1"></i>Glissez ici des images, documents ou vidéos</div>'; return; }
+            var total = 0;
+            box.innerHTML = _psFiles.map(function(f) {
+                var mode = '';
+                if (f.id) {
+                    if (f.kind !== 'video' && total + f.size <= PS_ATTACH_MAX) { total += f.size; mode = 'Pièce jointe'; }
+                    else mode = 'Lien de téléchargement';
+                }
+                var status = f.error ? '<span style="color:#f87171;">' + escHtml(f.error) + '</span>'
+                    : (f.id ? '<span class="tag ' + (mode === 'Pièce jointe' ? 'tag-green' : 'tag-blue') + '">' + mode + '</span>' : '<span class="ps-fs">' + f.progress + ' %</span>');
+                return '<div class="ps-file' + (f.error ? ' err' : '') + '"><i class="fas ' + _psFileIcon(f) + ' ps-fi"></i>'
+                    + '<div style="flex:1;min-width:0;"><div style="display:flex;gap:8px;align-items:center;"><span class="ps-fn" title="' + escHtml(f.name) + '">' + escHtml(f.name) + '</span><span class="ps-fs">' + _psFmtSize(f.size) + '</span></div>'
+                    + (!f.id && !f.error ? '<div class="ps-bar"><span style="width:' + f.progress + '%;"></span></div>' : '') + '</div>'
+                    + status + '<button type="button" class="ps-fx" aria-label="Retirer ' + escHtml(f.name) + '" onclick="removeProspectFile(' + f.key + ')">&times;</button></div>';
+            }).join('');
+        }
+
         function _psOpenCompose(title, recipient, subject, body, note) {
+            _psFilesReset();
             var g = function(id) { return document.getElementById(id); };
             if (g('prospectComposeTitle')) g('prospectComposeTitle').innerHTML = '<i class="fas fa-envelope mr-2"></i>' + escHtml(title);
             if (g('prospectComposeRecipient')) g('prospectComposeRecipient').textContent = recipient;
@@ -7579,13 +7685,15 @@
             if (!subject) { showProspectComposeFeedback('Saisissez un objet.', false); return; }
             if (!body) { showProspectComposeFeedback('Saisissez un message.', false); return; }
             if (/\[à compléter/i.test(subject + body)) { showProspectComposeFeedback('Complétez le texte avant l’envoi.', false); return; }
+            if (_psFilesUploading()) { showProspectComposeFeedback('Attendez la fin de l’envoi des fichiers.', false); return; }
+            var fileIds = _psFileIds();
             var st = _psS();
             function resetBtn() { if (sendBtn) { sendBtn.disabled = false; sendBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Envoyer'; } }
             if (sendBtn) { sendBtn.disabled = true; sendBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Envoi…'; }
 
             if (_prospectComposeId) {
                 var id = _prospectComposeId;
-                fetch(API_BASE_URL + '/api/admin/prospects/' + id + '/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject: subject, body: body }) })
+                fetch(API_BASE_URL + '/api/admin/prospects/' + id + '/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject: subject, body: body, files: fileIds }) })
                     .then(function(r) { return r.json(); })
                     .then(function(data) {
                         if (!data.success) { showProspectComposeFeedback(data.error || 'Erreur d’envoi.', false); resetBtn(); return; }
@@ -7610,7 +7718,7 @@
             function batch() {
                 var ids = queue.splice(0, 10);
                 if (!ids.length || limit) return Promise.resolve();
-                return fetch(API_BASE_URL + '/api/admin/prospects/mailing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids, subject: subject, body: body }) })
+                return fetch(API_BASE_URL + '/api/admin/prospects/mailing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids, subject: subject, body: body, files: fileIds }) })
                     .then(function(r) { return r.json(); })
                     .then(function(data) {
                         if (data.error) { failed += ids.length; skipped.push({ reason: data.error }); return; }

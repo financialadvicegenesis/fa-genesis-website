@@ -42,7 +42,7 @@ function create(opts) {
     }
 
     // Range le fichier tmpPath comme (nouvelle) version de la vidéo id.
-    // meta : { owner, contentType, processed }
+    // meta : { owner, contentType, processed, name (nom d'origine, facultatif) }
     function put(id, tmpPath, meta) {
         var b = bucket();
         var now = new Date().toISOString();
@@ -52,7 +52,7 @@ function create(opts) {
                 return new Promise(function(resolve, reject) {
                     var up = b.openUploadStream(id, {
                         contentType: meta.contentType,
-                        metadata: { media_id: id, owner: meta.owner, kind: meta.kind || 'video', processed: !!meta.processed, created_at: created }
+                        metadata: { media_id: id, owner: meta.owner, kind: meta.kind || 'video', name: meta.name || null, processed: !!meta.processed, created_at: created }
                     });
                     fs.createReadStream(tmpPath).on('error', reject).pipe(up).on('error', reject).on('finish', function() { resolve({ fileId: up.id, previous: prev }); });
                 });
@@ -68,7 +68,7 @@ function create(opts) {
                 try { old = JSON.parse(fs.readFileSync(p.meta, 'utf8')); } catch (e) {}
                 fs.copyFileSync(tmpPath, p.file + '.part');
                 fs.renameSync(p.file + '.part', p.file); // remplacement d'un seul coup
-                fs.writeFileSync(p.meta, JSON.stringify({ owner: meta.owner, contentType: meta.contentType, processed: !!meta.processed, created_at: old.created_at || now }));
+                fs.writeFileSync(p.meta, JSON.stringify({ owner: meta.owner, contentType: meta.contentType, name: meta.name || null, processed: !!meta.processed, created_at: old.created_at || now }));
                 resolve();
             } catch (e) { reject(e); }
         });
@@ -82,14 +82,14 @@ function create(opts) {
                 var f = rows[0];
                 if (!f) return null;
                 var md = f.metadata || {};
-                return { size: f.length, contentType: f.contentType || 'video/mp4', owner: md.owner, created_at: md.created_at || (f.uploadDate && f.uploadDate.toISOString()), processed: !!md.processed, attempts: md.transcode_attempts || 0, fileId: f._id };
+                return { size: f.length, contentType: f.contentType || 'video/mp4', owner: md.owner, name: md.name || null, created_at: md.created_at || (f.uploadDate && f.uploadDate.toISOString()), processed: !!md.processed, attempts: md.transcode_attempts || 0, fileId: f._id };
             });
         }
         try {
             var p = localPaths(id);
             if (!fs.existsSync(p.file)) return Promise.resolve(null);
             var m = JSON.parse(fs.readFileSync(p.meta, 'utf8'));
-            return Promise.resolve({ size: fs.statSync(p.file).size, contentType: m.contentType || 'video/mp4', owner: m.owner, created_at: m.created_at, processed: !!m.processed, attempts: m.transcode_attempts || 0, fileId: null });
+            return Promise.resolve({ size: fs.statSync(p.file).size, contentType: m.contentType || 'video/mp4', owner: m.owner, name: m.name || null, created_at: m.created_at, processed: !!m.processed, attempts: m.transcode_attempts || 0, fileId: null });
         } catch (e) { return Promise.resolve(null); }
     }
 

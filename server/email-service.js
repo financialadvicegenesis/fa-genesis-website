@@ -138,6 +138,12 @@ async function sendViaBrevo(mailOptions) {
         body.replyTo = { email: replyEmail };
     }
     if (mailOptions.headers && typeof mailOptions.headers === 'object') body.headers = mailOptions.headers;
+    // Pièces jointes (format nodemailer { filename, content: Buffer }) → format Brevo { name, content base64 }.
+    if (Array.isArray(mailOptions.attachments) && mailOptions.attachments.length) {
+        body.attachment = mailOptions.attachments.map(function(f) {
+            return { name: f.filename, content: Buffer.isBuffer(f.content) ? f.content.toString('base64') : String(f.content || '') };
+        });
+    }
 
     console.log(`[EMAIL] Brevo API -> ${body.to[0].email} | Sujet: ${body.subject}`);
 
@@ -2602,6 +2608,8 @@ async function sendProspectContactEmail(prospect, subject, bodyText, opts) {
         var bodyHtml = String(bodyText).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g, '<br>');
         var content = '<p style="color:#333333;font-size:15px;line-height:1.8;">' + bodyHtml + '</p>';
         var unsub = /^https:\/\/[^\s"<>]+$/.test(String(opts.unsubscribeUrl || '')) ? String(opts.unsubscribeUrl) : '';
+        // Fichiers trop lourds pour être joints (vidéos…) : liens préparés par prospecting.linksHtml.
+        if (opts.linksHtml) content += String(opts.linksHtml);
         if (unsub) content += '<p style="color:#888888;font-size:12px;line-height:1.6;margin-top:24px;">Vous ne souhaitez plus recevoir nos messages ? <a href="' + unsub + '" style="color:#888888;">Se désinscrire</a></p>';
         var html = getEmailTemplate(content, subject);
         var adminEmail = process.env.EMAIL_ADMIN_ADDRESS || process.env.EMAIL_FROM_ADDRESS || process.env.SMTP_USER;
@@ -2613,6 +2621,7 @@ async function sendProspectContactEmail(prospect, subject, bodyText, opts) {
             html: html
         };
         if (unsub) mailOptions.headers = { 'List-Unsubscribe': '<' + unsub + '>' };
+        if (Array.isArray(opts.attachments) && opts.attachments.length) mailOptions.attachments = opts.attachments.map(function(f) { return { filename: f.filename, content: f.content }; });
         var result = await transporter.sendMail(mailOptions);
         console.log('[EMAIL] Prospect contacté : ' + prospect.email + ' | sujet : ' + subject);
         return { success: true, messageId: result.messageId };

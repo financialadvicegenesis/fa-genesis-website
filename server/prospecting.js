@@ -219,6 +219,104 @@ function relayBase(env) {
     return String(env.PUBLIC_API_URL || env.RENDER_EXTERNAL_URL || 'https://fa-genesis-website.onrender.com').replace(/\/+$/, '');
 }
 
+// ── Fichiers joints aux e-mails de prospection (2026-12-17, demande FA GENESIS) ──
+// Brevo : 20 Mo maximum par e-mail, pièces jointes conseillées sous 4 Mo ; une grosse pièce jointe
+// dans un premier e-mail le fait aussi classer en indésirable. Règle : images et documents joints
+// tant que leur total reste sous PROSPECT_ATTACH_MAX_MB (4 Mo) ; vidéos et fichiers plus lourds
+// = lien de téléchargement hébergé par GENESIS (/api/prospects/files/:id).
+// Liste FERMÉE d'extensions, contenu vérifié par signature (jamais le type annoncé) : aucun HTML,
+// script ou exécutable ne peut être servi depuis notre domaine.
+var FILE_TYPES = {
+    jpg:  { mime: 'image/jpeg', kind: 'image', sig: 'jpeg' },
+    jpeg: { mime: 'image/jpeg', kind: 'image', sig: 'jpeg' },
+    png:  { mime: 'image/png', kind: 'image', sig: 'png' },
+    gif:  { mime: 'image/gif', kind: 'image', sig: 'gif' },
+    webp: { mime: 'image/webp', kind: 'image', sig: 'webp' },
+    pdf:  { mime: 'application/pdf', kind: 'document', sig: 'pdf' },
+    docx: { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', kind: 'document', sig: 'zip' },
+    xlsx: { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', kind: 'document', sig: 'zip' },
+    pptx: { mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', kind: 'document', sig: 'zip' },
+    doc:  { mime: 'application/msword', kind: 'document', sig: 'ole' },
+    xls:  { mime: 'application/vnd.ms-excel', kind: 'document', sig: 'ole' },
+    ppt:  { mime: 'application/vnd.ms-powerpoint', kind: 'document', sig: 'ole' },
+    mp4:  { mime: 'video/mp4', kind: 'video', sig: 'ftyp' },
+    m4v:  { mime: 'video/mp4', kind: 'video', sig: 'ftyp' },
+    mov:  { mime: 'video/quicktime', kind: 'video', sig: 'ftyp' },
+    webm: { mime: 'video/webm', kind: 'video', sig: 'ebml' }
+};
+var FILE_MAX_BYTES = { image: 20 * 1024 * 1024, document: 20 * 1024 * 1024, video: 95 * 1024 * 1024 };
+var MAX_FILES_PER_MAIL = 5;
+
+function _sigOk(sig, b) {
+    if (!b || b.length < 4) return false;
+    switch (sig) {
+        case 'jpeg': return b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF;
+        case 'png': return b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47;
+        case 'gif': return b.slice(0, 4).toString('latin1') === 'GIF8';
+        case 'webp': return b.length >= 12 && b.slice(0, 4).toString('latin1') === 'RIFF' && b.slice(8, 12).toString('latin1') === 'WEBP';
+        case 'pdf': return b.slice(0, 4).toString('latin1') === '%PDF';
+        case 'zip': return b[0] === 0x50 && b[1] === 0x4B && b[2] === 0x03 && b[3] === 0x04;
+        case 'ole': return b[0] === 0xD0 && b[1] === 0xCF && b[2] === 0x11 && b[3] === 0xE0;
+        case 'ftyp': return b.length >= 8 && b.slice(4, 8).toString('latin1') === 'ftyp';
+        case 'ebml': return b[0] === 0x1A && b[1] === 0x45 && b[2] === 0xDF && b[3] === 0xA3;
+    }
+    return false;
+}
+
+// Nom affiché / proposé au téléchargement : sans chemin ni caractère de contrôle, 100 car. max.
+function cleanFileName(name) {
+    var n = String(name || '').split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f"<>|*?:]/g, '').replace(/\s+/g, ' ').trim();
+    if (n.length > 100) { var m = /\.[A-Za-z0-9]{1,5}$/.exec(n); n = n.slice(0, 100 - (m ? m[0].length : 0)) + (m ? m[0] : ''); }
+    return n || 'fichier';
+}
+function extOf(name) { var m = /\.([A-Za-z0-9]{1,5})$/.exec(String(name || '')); return m ? m[1].toLowerCase() : ''; }
+
+// → { ok:true, name, ext, mime, kind, max } | { ok:false, error }
+function classifyFile(name, head, size) {
+    var clean = cleanFileName(name), ext = extOf(clean), t = FILE_TYPES[ext];
+    if (!t) return { ok: false, error: 'Type de fichier non accepté. Formats acceptés : images (JPG, PNG, GIF, WebP), PDF, Word, Excel, PowerPoint, vidéos (MP4, MOV, WebM).' };
+    var max = FILE_MAX_BYTES[t.kind];
+    if (size != null && size > max) return { ok: false, error: 'Fichier trop lourd (' + Math.round(max / 1048576) + ' Mo maximum pour ' + (t.kind === 'video' ? 'une vidéo' : 'ce type de fichier') + ').' };
+    if (head && !_sigOk(t.sig, head)) return { ok: false, error: 'Le contenu du fichier ne correspond pas à son extension (.' + ext + ').' };
+    return { ok: true, name: clean, ext: ext, mime: t.mime, kind: t.kind, max: max };
+}
+
+function attachMaxBytes(env) {
+    var v = parseFloat((env || process.env).PROSPECT_ATTACH_MAX_MB);
+    return Math.round(((v > 0 && v <= 15) ? v : 4) * 1048576);
+}
+
+// files = [{ id, name, size, contentType, kind }] → { attach: [...], links: [...] }
+// Joints dans l'ordre tant que le total reste sous la limite ; vidéos toujours en lien.
+function planAttachments(files, env) {
+    var max = attachMaxBytes(env), total = 0, attach = [], links = [];
+    (files || []).forEach(function(f) {
+        if (f.kind !== 'video' && total + (f.size || 0) <= max) { attach.push(f); total += (f.size || 0); }
+        else links.push(f);
+    });
+    return { attach: attach, links: links };
+}
+
+function fmtSize(n) {
+    n = n || 0;
+    if (n >= 1048576) return (Math.round(n / 104857.6) / 10).toString().replace('.', ',') + ' Mo';
+    return Math.max(1, Math.round(n / 1024)) + ' Ko';
+}
+
+// Bloc HTML des fichiers en lien (e-mail).
+function linksHtml(links, base) {
+    if (!links || !links.length) return '';
+    function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    return '<div style="margin-top:22px;padding:14px 16px;border:1px solid #e6e6e6;border-radius:10px;background:#fafafa;">'
+        + '<p style="margin:0 0 8px;font-size:13px;font-weight:700;color:#555555;">' + (links.length > 1 ? 'Fichiers' : 'Fichier') + '</p>'
+        + links.map(function(f) {
+            var url = base + '/api/prospects/files/' + f.id;
+            var verb = f.kind === 'video' ? 'Voir la vidéo' : (f.kind === 'image' ? 'Voir l’image' : 'Ouvrir le document');
+            return '<p style="margin:6px 0;font-size:14px;line-height:1.5;"><a href="' + esc(url) + '" style="color:#b8860b;font-weight:700;text-decoration:none;">' + verb + ' : ' + esc(f.name) + '</a> <span style="color:#999999;font-size:12px;">(' + fmtSize(f.size) + ')</span></p>';
+        }).join('')
+        + '</div>';
+}
+
 // Listes envoyées à l'admin (sans les requêtes Google).
 function publicCategories() {
     var out = {};
@@ -246,5 +344,13 @@ module.exports = {
     sentToday: sentToday,
     dailyMax: dailyMax,
     relayBase: relayBase,
-    publicCategories: publicCategories
+    publicCategories: publicCategories,
+    FILE_TYPES: FILE_TYPES,
+    MAX_FILES_PER_MAIL: MAX_FILES_PER_MAIL,
+    cleanFileName: cleanFileName,
+    classifyFile: classifyFile,
+    attachMaxBytes: attachMaxBytes,
+    planAttachments: planAttachments,
+    fmtSize: fmtSize,
+    linksHtml: linksHtml
 };
