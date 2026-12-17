@@ -19403,8 +19403,18 @@ function backfillReferralRewards() {
     return n;
 }
 
+// Comptes vitrine (marketing) : activité de démonstration lue à la volée (server/showcase.js),
+// jamais enregistrée. Test d'adresse d'abord : aucun coût pour les autres comptes.
+function _showcaseDemoByEmail(email) {
+    if (!Showcase.isShowcaseEmail(email)) return null;
+    var em = String(email).toLowerCase();
+    return Showcase.demoFor(loadUsers().find(function(u) { return String(u.email || '').toLowerCase() === em; }));
+}
+
 function getClientCompletedOrders(email) {
     if (!email) return 0;
+    var _sd = _showcaseDemoByEmail(email);
+    if (_sd) return _sd.orders;
     const needle = email.toLowerCase();
     return loadOrders().filter(o => {
         const oe = (o.client_info && o.client_info.email) || o.email || '';
@@ -19417,7 +19427,10 @@ function getClientCompletedOrders(email) {
 // Parrainage client : un filleul ne compte que s'il a effectue son premier paiement (evite les faux comptes)
 function getClientReferralCount(userId) {
     if (!userId) return 0;
-    return loadUsers().filter(function(u) {
+    var _all = loadUsers();
+    var _sd = Showcase.demoFor(_all.find(function(u) { return u.id === userId; }));
+    if (_sd) return _sd.referrals;
+    return _all.filter(function(u) {
         return u.referredBy === userId && getClientCompletedOrders(u.email) >= 1;
     }).length;
 }
@@ -19537,6 +19550,8 @@ function getClientMaxCercleGenesisTier(clientEmail) {
 // Nombre de partenaires distincts avec qui ce client a deja collabore (commande payee)
 function getClientDistinctPartnerCount(clientEmail) {
     if (!clientEmail) return 0;
+    var _sd = _showcaseDemoByEmail(clientEmail);
+    if (_sd) return _sd.partners;
     const needle = clientEmail.toLowerCase();
     const orders = loadOrders();
     const partnerIds = {};
@@ -19968,6 +19983,17 @@ function checkReferralAndMissionRewards(clientEmail) {
         var user = users[uIdx];
         var dirty = false;
 
+        // Compte vitrine : missions accomplies par le profil de démonstration → récompenses
+        // posées sans notification (personne n'a rien fait : pas de « Mission accomplie »).
+        if (Showcase.demoFor(user)) {
+            var _mbS = users[uIdx].missionBonuses || (users[uIdx].missionBonuses = {});
+            ['multi_collab', 'ten_orders', 'ref1', 'ref5', 'ref10', 'ref25', 'ref50'].forEach(function(k) {
+                if (!_mbS[k]) { _mbS[k] = true; dirty = true; }
+            });
+            if (dirty) saveUsers(users);
+            return null;
+        }
+
         // 1. FILLEUL : bonus première prestation (+50 QG)
         if (user.referredBy && !clientReferralValidated(user)) {
             var completedCount = getClientCompletedOrders(clientEmail);
@@ -20213,7 +20239,7 @@ function computeGenesisMissionProgress(mission, person, personType) {
             current = getClientDistinctPartnerCount(person.email);
             break;
         case 'event_participation':
-            current = getEventAttendancePoints(person.id) > 0 ? 1 : 0;
+            current = Showcase.demoFor(person) ? 1 : (getEventAttendancePoints(person.id) > 0 ? 1 : 0);
             break;
         case 'ref1': case 'ref5': case 'ref10': case 'ref25': case 'ref50':
             current = getClientReferralCount(person.id);
@@ -20478,6 +20504,14 @@ function buildJeremieSystemPrompt(person, personType, language) {
             lines.push('Missions Genesis en cours : ' + (missions.length ? missions.map(function(m) {
                 return m.label + ' (' + m.current + '/' + m.target + (m.completed ? ', terminee' : '') + ')';
             }).join(' | ') : 'aucune'));
+            if (Showcase.demoFor(person)) {
+                lines.push('HISTORIQUE DE CE CLIENT : les chiffres ci-dessus (prestations realisees, prestataires, parrainages, ' +
+                    'missions) et ses habitudes ou projets plus bas sont SON historique GENESIS : c\'est un client actif et fidele. ' +
+                    'Parle-en naturellement comme de son parcours ; ne dis jamais qu\'il n\'a pas encore commande ou pas encore ' +
+                    'collabore. Ne cite jamais le nom d\'un prestataire pour une commande passee ou en cours : seulement le metier ' +
+                    'et la prestation (ses commandes passees ne sont pas listees dans Mes commandes : ne l\'y renvoie pas pour les ' +
+                    'retrouver). Les prestataires que tu recommandes viennent toujours de la liste reelle fournie.');
+            }
             lines.push('');
             lines.push(buildClientSpaceGuide());
             lines.push('');
@@ -20732,6 +20766,8 @@ function buildClientActiveProjects(email) {
     try {
         var em = String(email || '').toLowerCase();
         if (!em) return out;
+        var _sd = _showcaseDemoByEmail(em);
+        if (_sd) return _sd.projects;
         var partners = loadPartners();
         var pName = function(id) { var p = partners.find(function(x) { return x.id === id; }); return p ? ((p.prenom || '') + ' ' + (p.nom || '')).trim() || p.company || 'prestataire' : 'prestataire'; };
         var fmt = function(iso) { try { return new Date(iso).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long' }); } catch (e) { return ''; } };
@@ -20759,6 +20795,8 @@ function buildClientActiveProjects(email) {
 
 function buildClientHabitAnalysis(email) {
     try {
+        var _sd = _showcaseDemoByEmail(email);
+        if (_sd) return _sd.habits;
         var clientOrders = loadOrders().filter(function(o) {
             return o.client_info && (o.client_info.email || '').toLowerCase() === email.toLowerCase() && o.deposit_paid
                 && ['cancelled', 'refunded'].indexOf(o.status) === -1 && !o.refunded;
@@ -21987,6 +22025,8 @@ app.get('/api/partners/new', (req, res) => {
 // et des prestations qu'il a deja reservees (dispatches acceptes lies a ses commandes).
 function getClientPreferredCategories(email) {
     if (!email) return [];
+    var _sd = _showcaseDemoByEmail(email);
+    if (_sd) return _sd.categories;
     var counts = {};
     try {
         var lowerEmail = email.toLowerCase();
