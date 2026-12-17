@@ -19,7 +19,9 @@ var crypto = require('crypto');
 
 var API_BASE = 'https://api.elevenlabs.io';
 var DEFAULT_MODEL = 'eleven_multilingual_v2';
-var MAX_CHARS = 2500;               // une réponse plus longue est lue jusqu'à la fin de phrase précédente
+var MAX_CHARS = 6000;               // toute la réponse (Jérémie : 1600 jetons max ≈ 6000 caractères) ; au-delà, coupé en fin de phrase
+var CHUNK_CHARS = 420;             // morceaux courts : sur un long texte d'un bloc, le modèle saute des phrases
+var CHUNK_CONCURRENCY = 2;         // appels simultanés vers ElevenLabs (limite des petites offres)
 var TICKET_TTL_MS = 30 * 60 * 1000; // ticket valable 30 min
 var MAX_TICKETS = 3000;
 var CACHE_MAX_BYTES = 40 * 1024 * 1024; // 40 Mo d'audio en mémoire au plus
@@ -78,23 +80,119 @@ function speakUnits(text, lang) {
 }
 
 // Texte → ce qui doit être prononcé : pas de markdown, de liens, d'émojis ni de symboles lus à voix haute.
+var SPEECH_WORDS = {
+    fr: { of: 'sur', then: ', puis ', euro: ['euro', 'euros'], pct: 'pour cent', and: 'et', no: 'numéro' },
+    en: { of: 'out of', then: ', then ', euro: ['euro', 'euros'], pct: 'percent', and: 'and', no: 'number' },
+    es: { of: 'sobre', then: ', luego ', euro: ['euro', 'euros'], pct: 'por ciento', and: 'y', no: 'número' },
+    pt: { of: 'em', then: ', depois ', euro: ['euro', 'euros'], pct: 'por cento', and: 'e', no: 'número' },
+    it: { of: 'su', then: ', poi ', euro: ['euro', 'euro'], pct: 'per cento', and: 'e', no: 'numero' },
+    de: { of: 'von', then: ', dann ', euro: ['Euro', 'Euro'], pct: 'Prozent', and: 'und', no: 'Nummer' }
+};
+// Texte → ce qui doit être prononcé, MOT POUR MOT (2026-12-17, FA GENESIS : « tous les mots
+// correctement, sans aucune faute ») : pas de markdown, de liens, d'émojis ; chaque ligne (titre,
+// élément de liste, nom de prestataire) devient une phrase terminée par un point (sans point, le
+// modèle enchaînait ou sautait la ligne) ; « Profil > Mes commandes » → « Profil, puis Mes
+// commandes » ; symboles en mots (€, %, &, n°) ; guillemets retirés ; durées en mots (speakUnits).
+// Montant lu pour l'accord « euro / euros » : « 1.500 » et « 1,500 » = mille cinq cents (séparateur de milliers).
+function _amount(n) {
+    var v = String(n);
+    if (/^\d{1,3}([.,]\d{3})+$/.test(v)) v = v.replace(/[.,]/g, '');
+    return parseFloat(v.replace(',', '.')) || 0;
+}
+
 function cleanForSpeech(text, lang) {
-    var t = String(text || '');
+    var L = String(lang || 'fr').slice(0, 2).toLowerCase();
+    var w = SPEECH_WORDS[L] || null;
+    var t = String(text || '').replace(/\r/g, '');
     t = t.replace(/```[\s\S]*?```/g, ' ');
     t = t.replace(/\[([^\]]+)\]\((?:[^)]+)\)/g, '$1');          // [texte](lien) → texte
     t = t.replace(/\bhttps?:\/\/\S+/gi, ' ');
     t = t.replace(/\bwww\.\S+/gi, ' ');
+    if (w) t = t.replace(/\s+(?:>|›|→|➜|➔)\s+/g, w.then);       // chemin dans l'app
+    t = t.replace(/[→➜➔›]/g, ' ');
     t = t.replace(/[*_`#>~|]+/g, ' ');
-    t = t.replace(/^\s*[-•▪◦–]\s+/gm, '');                       // puces
+    t = t.replace(/^\s*(?:[-•▪◦–—]|\d+[.)])\s+/gm, '');          // puces et listes numérotées
     try { t = t.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]/gu, ' '); } catch (e) {}
+    t = t.replace(/["“”«»„‟]/g, ' ');                           // guillemets (jamais lus)
     t = speakUnits(t, lang);
-    t = t.replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').replace(/\n{2,}/g, '\n').trim();
+    if (w) {
+        t = t.replace(/(\d+(?:[.,]\d+)?)\s?€/g, function (_, n) { return n + ' ' + w.euro[_amount(n) >= 2 ? 1 : 0]; });
+        t = t.replace(/€\s?(\d+(?:[.,]\d+)?)/g, function (_, n) { return n + ' ' + w.euro[_amount(n) >= 2 ? 1 : 0]; });
+        t = t.replace(/(\d)\s?%/g, '$1 ' + w.pct);
+        t = t.replace(/\s&\s/g, ' ' + w.and + ' ');
+        t = t.replace(/\b[Nn]°\s?(\d)/g, w.no + ' $1');
+        // Notes : « 4,8/5 » → « 4,8 sur 5 » (seulement sur 5, 10, 20 ou 100 : jamais une date)
+        t = t.replace(/(\d+(?:[.,]\d+)?)\s?\/\s?(5|10|20|100)(?![\d\/])/g, '$1 ' + w.of + ' $2');
+        // Décimales : « 4.8 » se dit « 4 virgule 8 » hors anglais (« 1.500 » = millier, inchangé)
+        if (L !== 'en') t = t.replace(/(\d)\.(\d{1,2})(?![\d.])/g, '$1,$2');
+    }
+    // Lignes → phrases
+    t = t.split('\n').map(function (line) {
+        line = line.replace(/[ \t]+/g, ' ').trim();
+        if (!line) return '';
+        if (!/[.!?…:;,]$/.test(line)) line += '.';
+        return line;
+    }).filter(Boolean).join('\n');
+    t = t.replace(/[ \t]+/g, ' ').replace(/ +([.,])/g, '$1').trim();
     if (t.length > MAX_CHARS) {
         var cut = t.slice(0, MAX_CHARS);
         var end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '), cut.lastIndexOf('.\n'));
         t = (end > MAX_CHARS * 0.5 ? cut.slice(0, end + 1) : cut).trim();
     }
     return t;
+}
+
+// Découpe en morceaux de phrases entières (≤ CHUNK_CHARS) ; une phrase trop longue est coupée à une
+// virgule, jamais au milieu d'un mot.
+function splitForSpeech(text, max) {
+    max = max || CHUNK_CHARS;
+    var sentences = String(text).match(/[^.!?…\n]+(?:[.!?…]+|\n|$)/g) || [String(text)];
+    var parts = [];
+    sentences.forEach(function (sn) {
+        sn = sn.replace(/\s+/g, ' ').trim();
+        if (!sn) return;
+        while (sn.length > max) {
+            var cut = sn.lastIndexOf(', ', max);
+            if (cut < max * 0.4) cut = sn.lastIndexOf(' ', max);
+            if (cut < 1) cut = max;
+            parts.push(sn.slice(0, cut + 1).trim());
+            sn = sn.slice(cut + 1).trim();
+        }
+        if (sn) parts.push(sn);
+    });
+    var chunks = [], cur = '';
+    parts.forEach(function (p) {
+        if (cur && (cur.length + 1 + p.length) > max) { chunks.push(cur); cur = p; }
+        else cur = cur ? cur + ' ' + p : p;
+    });
+    if (cur) chunks.push(cur);
+    return chunks;
+}
+
+// MP3 : en-têtes retirés avant d'assembler les morceaux (sinon l'en-tête « Info »/« Xing » du 1er
+// morceau annonce SA durée et Safari s'arrête à la fin du 1er morceau).
+var _MP3_BR = { 1: [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], 2: [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160] };
+var _MP3_SR = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] };
+function stripMp3Headers(buf) {
+    if (!buf || buf.length < 10) return buf;
+    var off = 0, end = buf.length;
+    if (buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33) {           // ID3v2
+        var size = ((buf[6] & 0x7f) << 21) | ((buf[7] & 0x7f) << 14) | ((buf[8] & 0x7f) << 7) | (buf[9] & 0x7f);
+        off = 10 + size + ((buf[5] & 0x10) ? 10 : 0);
+    }
+    if (end - 128 > off && buf[end - 128] === 0x54 && buf[end - 127] === 0x41 && buf[end - 126] === 0x47) end -= 128; // ID3v1
+    var i = off;
+    while (i + 4 < end && !(buf[i] === 0xff && (buf[i + 1] & 0xe0) === 0xe0)) i++;
+    if (i + 4 >= end) return buf.slice(off, end);
+    var ver = (buf[i + 1] >> 3) & 3, layer = (buf[i + 1] >> 1) & 3;
+    var bri = buf[i + 2] >> 4, sri = (buf[i + 2] >> 2) & 3, pad = (buf[i + 2] >> 1) & 1;
+    if (layer === 1 && _MP3_SR[ver] && sri < 3 && bri > 0 && bri < 15) {   // MPEG Layer III
+        var br = (ver === 3 ? _MP3_BR[1] : _MP3_BR[2])[bri] * 1000, sr = _MP3_SR[ver][sri];
+        var flen = Math.floor((ver === 3 ? 144 : 72) * br / sr) + pad;
+        var head = buf.slice(i, Math.min(end, i + flen)).toString('latin1');
+        if (/Xing|Info|VBRI/.test(head)) i += flen;                          // trame d'information, pas de son
+    }
+    return buf.slice(i, end);
 }
 
 function createVoice(opts) {
@@ -170,23 +268,52 @@ function createVoice(opts) {
         if (hit) return Promise.resolve({ ok: true, audio: hit, cached: true });
         if (inflight.has(h)) return inflight.get(h);
         var url = API_BASE + '/v1/text-to-speech/' + encodeURIComponent(cfg.voice) + '?output_format=mp3_44100_128';
-        var p = fetchFn(url, {
-            method: 'POST',
-            headers: { 'xi-api-key': cfg.key, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
-            body: JSON.stringify({ text: t.text, model_id: cfg.model }),
-            timeout: FETCH_TIMEOUT_MS
-        }).then(function (r) {
-            if (!r.ok) {
-                return r.text().catch(function () { return ''; }).then(function (body) {
-                    console.warn('[JEREMIE VOIX] ElevenLabs ' + r.status + ' : ' + String(body || '').slice(0, 300));
-                    return { ok: false, status: 502, error: 'provider_' + r.status };
+        var chunks = splitForSpeech(t.text, CHUNK_CHARS);
+        // Un morceau : texte + contexte (phrase d'avant / d'après, non lus) pour garder le ton et
+        // l'intonation d'un morceau à l'autre. Un essai de plus en cas d'erreur passagère.
+        function synth(k, attempt) {
+            var body = { text: chunks[k], model_id: cfg.model };
+            if (k > 0) body.previous_text = chunks[k - 1].slice(-300);
+            if (k < chunks.length - 1) body.next_text = chunks[k + 1].slice(0, 300);
+            return fetchFn(url, {
+                method: 'POST',
+                headers: { 'xi-api-key': cfg.key, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
+                body: JSON.stringify(body),
+                timeout: FETCH_TIMEOUT_MS
+            }).then(function (r) {
+                if (!r.ok) {
+                    return r.text().catch(function () { return ''; }).then(function (txt) {
+                        if ((r.status === 429 || r.status >= 500) && !attempt) {
+                            return new Promise(function (res) { setTimeout(res, 1200); }).then(function () { return synth(k, 1); });
+                        }
+                        console.warn('[JEREMIE VOIX] ElevenLabs ' + r.status + ' : ' + String(txt || '').slice(0, 300));
+                        return { ok: false, status: 502, error: 'provider_' + r.status };
+                    });
+                }
+                return r.buffer().then(function (buf) {
+                    if (!buf || !buf.length) return { ok: false, status: 502, error: 'empty_audio' };
+                    return { ok: true, audio: buf };
                 });
-            }
-            return r.buffer().then(function (buf) {
-                if (!buf || !buf.length) return { ok: false, status: 502, error: 'empty_audio' };
-                _cachePut(h, buf);
-                return { ok: true, audio: buf };
             });
+        }
+        var results = new Array(chunks.length), next = 0;
+        function worker() {
+            if (next >= chunks.length) return Promise.resolve();
+            var k = next++;
+            return synth(k, 0).then(function (out) {
+                results[k] = out;
+                if (!out.ok) { next = chunks.length; return; }   // un morceau en échec : on arrête
+                return worker();
+            });
+        }
+        var workers = [];
+        for (var wi = 0; wi < Math.min(CHUNK_CONCURRENCY, chunks.length); wi++) workers.push(worker());
+        var p = Promise.all(workers).then(function () {
+            for (var k = 0; k < chunks.length; k++) { if (!results[k] || !results[k].ok) return results[k] || { ok: false, status: 502, error: 'provider_incomplete' }; }
+            var buf = chunks.length === 1 ? results[0].audio
+                : Buffer.concat(results.map(function (r) { return stripMp3Headers(r.audio); }));
+            _cachePut(h, buf);
+            return { ok: true, audio: buf };
         }).catch(function (e) {
             console.warn('[JEREMIE VOIX] appel impossible : ' + (e && e.message));
             return { ok: false, status: 502, error: 'provider_unreachable' };
@@ -198,4 +325,4 @@ function createVoice(opts) {
     return { isEnabled: isEnabled, issueTicket: issueTicket, audioForTicket: audioForTicket, _tickets: tickets, _usage: usage };
 }
 
-module.exports = { createVoice: createVoice, cleanForSpeech: cleanForSpeech, speakUnits: speakUnits, config: config, MAX_CHARS: MAX_CHARS };
+module.exports = { createVoice: createVoice, cleanForSpeech: cleanForSpeech, speakUnits: speakUnits, splitForSpeech: splitForSpeech, stripMp3Headers: stripMp3Headers, CHUNK_CHARS: CHUNK_CHARS, config: config, MAX_CHARS: MAX_CHARS };

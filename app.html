@@ -2343,6 +2343,10 @@ a.sh-a{display:flex!important;align-items:center;justify-content:center;gap:8px;
 .jeremie-avatar-clip{width:100%;height:100%;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative;background:radial-gradient(circle at 30% 24%,#1c2c52,#0d1730 60%,#05070f 100%);}
 .jeremie-avatar-inner{position:absolute;inset:0;animation:jeremieBreathe 4.5s ease-in-out infinite;}
 .jeremie-avatar{display:block;width:100%;height:100%;object-fit:cover;}
+/* Geste de réflexion : calque au-dessus de l'icône fixe, fondu enchaîné à l'entrée et à la sortie. */
+.jeremie-think-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s cubic-bezier(.4,0,.2,1);pointer-events:none;}
+.jeremie-think-layer:not([src]){visibility:hidden;}
+body.jt-on .jeremie-think-layer{opacity:1;}
 .is-talking .jeremie-avatar-inner{animation:jeremieListenGlow .55s ease-in-out infinite,jeremieBreathe 4.5s ease-in-out infinite;}
 .is-listening .jeremie-avatar-inner{animation:jeremieListenGlow 1s ease-in-out infinite,jeremieBreathe 4.5s ease-in-out infinite;}
 .jeremie-emotion-badge{position:absolute;top:-2px;right:-2px;font-size:13px;background:#0d0d0d;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;opacity:0;transform:scale(.5);transition:opacity .25s,transform .25s;border:1.5px solid #FFD700;pointer-events:none;z-index:2;}
@@ -11944,6 +11948,7 @@ function _jeremieAvatarMarkup(){
   // reste pleinement visible et cliquable (juste sans le portrait), jamais invisible.
   return '<div class="jeremie-avatar-inner">'
     +'<img class="jeremie-avatar" src="'+JEREMIE_BLINK_FRAMES[0]+'" alt="Jérémie" draggable="false" onerror="this.style.display=\'none\'" onload="this.style.display=\'\'">'
+    +'<img class="jeremie-think-layer" alt="" aria-hidden="true" draggable="false">'
     +'</div>';
 }
 // Préchargées une fois pour que la bascule de src pendant le clignement soit instantanée
@@ -11977,17 +11982,21 @@ function _jeremieInitAvatars(){
   _jeremieStartBlinkLoop();
   _jeremieInitVoiceOutput();
 }
-// ── GESTE DE RÉFLEXION (2026-12-17, vidéo fournie par FA GENESIS) ─────────────
+// ── GESTE DE RÉFLEXION (2026-12-17, vidéo « couleurs harmonisées » de FA GENESIS) ─────────────
 // Pendant que Jérémie prépare sa réponse, son icône porte la main au menton et regarde autour de
-// lui ; à la réponse, il a son « déclic » et redevient normal. Images recadrées comme l'avatar
-// (assets/images/jeremie-think/tNN.webp, 192 px, 12 images/s) : t00→t10 = la main monte,
-// t10↔t48 = réflexion (aller-retour tant que la réponse n’est pas là), t48→t70 = déclic et retour (3 premières et 3 dernières images fondues avec l’icône fixe).
-// Réponse arrivée pendant que la main monte : elle redescend. Rien sous « réduire les animations »
-// (l'émoji 🤔 reste alors le signe de réflexion). Images chargées à l'ouverture de la conversation.
-var JEREMIE_THINK_V = '20261217c';
-var JT_INTRO_END = 10, JT_LOOP_END = 48, JT_LAST = 70;
+// lui ; à la réponse, il a son « déclic » et redevient normal. Images recadrées et étalonnées sur
+// l'avatar (assets/images/jeremie-think/tNNN.webp, 160 px) jouées dans un calque posé AU-DESSUS de
+// l'icône fixe (.jeremie-think-layer) : FONDU ENCHAÎNÉ de 0,5 s à l'entrée et à la sortie (demande
+// FA GENESIS : pas de changement brusque), pendant que Jérémie est encore immobile dans la vidéo.
+// t000→t020 = la main monte (24 i/s), t020↔t058 = réflexion (12 i/s, aller-retour tant que la
+// réponse n'est pas là), t058→t102 = déclic et retour (24 i/s). Réponse arrivée pendant la montée :
+// la main redescend. Rien sous « réduire les animations » (l'émoji 🤔 reste alors le signe de
+// réflexion). Images chargées à l'ouverture de la conversation.
+var JEREMIE_THINK_V = '20261217d';
+var JT_INTRO_END = 20, JT_LOOP_END = 58, JT_LAST = 102, JT_TICK = 42, JT_FADE_MS = 500;
 var _jtFrames = null, _jtState = 'idle', _jtIdx = 0, _jtDir = 1, _jtTimer = null, _jtStopReq = false;
-function _jtSrc(i){ return 'assets/images/jeremie-think/t'+(i < 10 ? '0' : '')+i+'.webp?v='+JEREMIE_THINK_V; }
+var _jtShown = false, _jtLooped = false, _jtOdd = false, _jtFadeT = null;
+function _jtSrc(i){ return 'assets/images/jeremie-think/t'+('00'+i).slice(-3)+'.webp?v='+JEREMIE_THINK_V; }
 function _jtReducedMotion(){ try{ return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
 function _jeremieThinkPreload(){
   if(_jtFrames || _jtReducedMotion()) return;
@@ -12000,46 +12009,61 @@ function _jtReady(){
   return true;
 }
 function _jtShow(i){
-  var imgs = document.querySelectorAll('.jeremie-avatar');
-  for(var k = 0; k < imgs.length; k++) imgs[k].src = _jtFrames[i].src;
+  var layers = document.querySelectorAll('.jeremie-think-layer');
+  for(var k = 0; k < layers.length; k++){ if(layers[k].getAttribute('src') !== _jtFrames[i].src) layers[k].src = _jtFrames[i].src; }
 }
+function _jtFade(on){ document.body.classList.toggle('jt-on', !!on); }
 // Renvoie true si le geste est joué (sinon l'appelant garde l'émoji 🤔).
 function _jeremieThinkStart(){
   if(_jtReducedMotion()) return false;
   _jeremieThinkPreload();
-  if(_jtState === 'idle'){ _jtIdx = 0; _jtDir = 1; _jtShown = false; }
+  clearTimeout(_jtFadeT); _jtFadeT = null;
+  if(_jtState === 'idle' || _jtState === 'fadeout'){ _jtIdx = 0; _jtDir = 1; _jtShown = false; _jtLooped = false; }
   _jtStopReq = false; _jtState = 'run';
-  if(!_jtTimer) _jtTimer = setInterval(_jtTick, 83);
+  if(!_jtTimer) _jtTimer = setInterval(_jtTick, JT_TICK);
   return true;
 }
-function _jeremieThinkStop(){ if(_jtState !== 'idle') _jtStopReq = true; }
-var _jtShown = false;
+function _jeremieThinkStop(){ if(_jtState === 'run') _jtStopReq = true; }
 function _jtTick(){
   if(!_jtShown){
     // Images pas encore chargées : l'icône reste normale ; si la réponse arrive avant, rien ne bouge.
     if(!_jtReady()){ if(_jtStopReq) _jtEnd(); return; }
-    _jtShown = true; _jtShow(_jtIdx); return;
+    _jtShown = true; _jtShow(_jtIdx);
+    // Le calque reçoit sa 1re image AVANT de devenir visible (opacité 0 calculée par le navigateur),
+    // puis le fondu démarre à l'image suivante : transition propre depuis l'icône fixe.
+    var ls = document.querySelectorAll('.jeremie-think-layer');
+    for(var q = 0; q < ls.length; q++) void getComputedStyle(ls[q]).opacity;
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ if(_jtState === 'run') _jtFade(true); }); });
+    return;
   }
+  _jtOdd = !_jtOdd;
   if(!_jtStopReq){
     if(_jtIdx < JT_INTRO_END) _jtIdx++;
-    else {
+    else if(_jtOdd){ // réflexion : une image sur deux (12 i/s)
       _jtIdx += _jtDir;
       if(_jtIdx >= JT_LOOP_END){ _jtIdx = JT_LOOP_END; _jtDir = -1; }
       else if(_jtIdx <= JT_INTRO_END){ _jtIdx = JT_INTRO_END; _jtDir = 1; }
-    }
-  } else if(_jtIdx < JT_INTRO_END && _jtDir === 1 && !_jtLooped){
-    _jtIdx--; if(_jtIdx < 0){ _jtEnd(); return; }          // la main redescend
+    } else return;
+  } else if(_jtIdx < JT_INTRO_END && !_jtLooped){
+    _jtIdx--; if(_jtIdx < 0){ _jtIdx = 0; _jtFinish(); return; }   // la main redescend
   } else if(_jtIdx < JT_LOOP_END){
-    _jtIdx = Math.min(JT_LOOP_END, _jtIdx + 2);              // fin de la réflexion, en accéléré
+    _jtIdx++;                                                         // fin de la réflexion, en accéléré
   } else {
-    _jtIdx++; if(_jtIdx > JT_LAST){ _jtEnd(); return; }     // déclic puis retour à la normale
+    _jtIdx++; if(_jtIdx > JT_LAST){ _jtIdx = JT_LAST; _jtFinish(); return; } // déclic puis retour
   }
   if(_jtIdx >= JT_INTRO_END) _jtLooped = true;
   _jtShow(_jtIdx);
 }
-var _jtLooped = false;
-function _jtEnd(){
+// Fin du geste : fondu vers l'icône fixe, puis remise à zéro.
+function _jtFinish(){
   clearInterval(_jtTimer); _jtTimer = null;
+  _jtState = 'fadeout'; _jtFade(false);
+  clearTimeout(_jtFadeT);
+  _jtFadeT = setTimeout(_jtEnd, JT_FADE_MS + 60);
+}
+function _jtEnd(){
+  clearInterval(_jtTimer); _jtTimer = null; clearTimeout(_jtFadeT); _jtFadeT = null;
+  _jtFade(false);
   _jtState = 'idle'; _jtStopReq = false; _jtShown = false; _jtLooped = false; _jtIdx = 0; _jtDir = 1;
   _jeremieApplyFrame(0);
 }
