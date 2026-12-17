@@ -16,16 +16,19 @@
 // - Audio gardé en mémoire (cache) : réécouter ne refacture pas.
 // ============================================================================
 var crypto = require('crypto');
+var fs = require('fs'), os = require('os'), path = require('path');
 
 var API_BASE = 'https://api.elevenlabs.io';
 var DEFAULT_MODEL = 'eleven_multilingual_v2';
 var MAX_CHARS = 6000;               // toute la réponse (Jérémie : 1600 jetons max ≈ 6000 caractères) ; au-delà, coupé en fin de phrase
-var CHUNK_CHARS = 420;             // morceaux courts : sur un long texte d'un bloc, le modèle saute des phrases
+var CHUNK_CHARS = 800;             // morceaux de phrases entières : au-delà d'environ 1 000 car. d'un bloc, le modèle saute des phrases ; en dessous, trop de raccords
 var CHUNK_CONCURRENCY = 2;         // appels simultanés vers ElevenLabs (limite des petites offres)
 var TICKET_TTL_MS = 30 * 60 * 1000; // ticket valable 30 min
 var MAX_TICKETS = 3000;
 var CACHE_MAX_BYTES = 40 * 1024 * 1024; // 40 Mo d'audio en mémoire au plus
 var FETCH_TIMEOUT_MS = 45000;
+var JOIN_GAP_SEC = 0.22;           // pause entre deux morceaux (= fin de phrase naturelle), silences d'origine retirés
+var JOIN_TIMEOUT_MS = 15000;
 
 function _int(v, d) { var n = parseInt(v, 10); return isFinite(n) && n > 0 ? n : d; }
 
@@ -81,12 +84,12 @@ function speakUnits(text, lang) {
 
 // Texte → ce qui doit être prononcé : pas de markdown, de liens, d'émojis ni de symboles lus à voix haute.
 var SPEECH_WORDS = {
-    fr: { of: 'sur', then: ', puis ', euro: ['euro', 'euros'], pct: 'pour cent', and: 'et', no: 'numéro' },
-    en: { of: 'out of', then: ', then ', euro: ['euro', 'euros'], pct: 'percent', and: 'and', no: 'number' },
-    es: { of: 'sobre', then: ', luego ', euro: ['euro', 'euros'], pct: 'por ciento', and: 'y', no: 'número' },
-    pt: { of: 'em', then: ', depois ', euro: ['euro', 'euros'], pct: 'por cento', and: 'e', no: 'número' },
-    it: { of: 'su', then: ', poi ', euro: ['euro', 'euro'], pct: 'per cento', and: 'e', no: 'numero' },
-    de: { of: 'von', then: ', dann ', euro: ['Euro', 'Euro'], pct: 'Prozent', and: 'und', no: 'Nummer' }
+    fr: { to: 'à', of: 'sur', then: ', puis ', euro: ['euro', 'euros'], pct: 'pour cent', and: 'et', no: 'numéro' },
+    en: { to: 'to', of: 'out of', then: ', then ', euro: ['euro', 'euros'], pct: 'percent', and: 'and', no: 'number' },
+    es: { to: 'a', of: 'sobre', then: ', luego ', euro: ['euro', 'euros'], pct: 'por ciento', and: 'y', no: 'número' },
+    pt: { to: 'a', of: 'em', then: ', depois ', euro: ['euro', 'euros'], pct: 'por cento', and: 'e', no: 'número' },
+    it: { to: 'a', of: 'su', then: ', poi ', euro: ['euro', 'euro'], pct: 'per cento', and: 'e', no: 'numero' },
+    de: { to: 'bis', of: 'von', then: ', dann ', euro: ['Euro', 'Euro'], pct: 'Prozent', and: 'und', no: 'Nummer' }
 };
 // Texte → ce qui doit être prononcé, MOT POUR MOT (2026-12-17, FA GENESIS : « tous les mots
 // correctement, sans aucune faute ») : pas de markdown, de liens, d'émojis ; chaque ligne (titre,
@@ -108,6 +111,24 @@ function cleanForSpeech(text, lang) {
     t = t.replace(/\[([^\]]+)\]\((?:[^)]+)\)/g, '$1');          // [texte](lien) → texte
     t = t.replace(/\bhttps?:\/\/\S+/gi, ' ');
     t = t.replace(/\bwww\.\S+/gi, ' ');
+    // Listes à puces : des éléments courts deviennent UNE phrase (« A, B et C. ») au lieu d'une
+    // suite de mots isolés séparés par des silences ; des éléments longs restent des phrases.
+    (function () {
+        var out = [], grp = [], andW = w ? w.and : 'and';
+        function flush() {
+            if (!grp.length) return;
+            var short = grp.length > 1 && grp.every(function (x) { return x.replace(/[*_`]/g, '').length <= 70 && !/[.!?;:]$/.test(x); });
+            if (short) { var last = grp.pop(); out.push(grp.join(', ') + ' ' + andW + ' ' + last + '.'); }
+            else grp.forEach(function (x) { out.push(x); });
+            grp = [];
+        }
+        t.split('\n').forEach(function (line) {
+            var m = /^\s*(?:[-•▪◦*–—]|\d+[.)])\s+(.*\S)\s*$/.exec(line);
+            if (m) grp.push(m[1]); else { flush(); out.push(line); }
+        });
+        flush();
+        t = out.join('\n');
+    })();
     if (w) t = t.replace(/\s+(?:>|›|→|➜|➔)\s+/g, w.then);       // chemin dans l'app
     t = t.replace(/[→➜➔›]/g, ' ');
     t = t.replace(/[*_`#>~|]+/g, ' ');
@@ -118,25 +139,37 @@ function cleanForSpeech(text, lang) {
     // élisions françaises écrites avec ’ (« Qu’est-ce que je peux faire pour vous aujourd’hui ? »).
     t = t.replace(/[’‘‛ʼ´`]/g, "'");
     t = speakUnits(t, lang);
+    // Ponctuation qui casse le débit à l'oral → virgules (intonation continue, sans silence)
+    t = t.replace(/\s*\(([^()\n]{1,160})\)/g, ', $1,');             // (Montpellier, dans vos favoris)
+    t = t.replace(/(\D)\s+[—–-]\s+/g, '$1, ');                  // « Shooting 1 heure - 7 photos » (pas « 10 - 15 »)
+    t = t.replace(/\s*;\s*/g, ', ');
+    t = t.replace(/\s*(?:…|\.{3,})\s*(?=[A-ZÀ-Ý])/g, '. ');                 // « disponible… À bientôt »
+    t = t.replace(/\s*(?:…|\.{3,})\s*/g, ', ');
     if (w) {
         t = t.replace(/(\d+(?:[.,]\d+)?)\s?€/g, function (_, n) { return n + ' ' + w.euro[_amount(n) >= 2 ? 1 : 0]; });
         t = t.replace(/€\s?(\d+(?:[.,]\d+)?)/g, function (_, n) { return n + ' ' + w.euro[_amount(n) >= 2 ? 1 : 0]; });
         t = t.replace(/(\d)\s?%/g, '$1 ' + w.pct);
         t = t.replace(/\s&\s/g, ' ' + w.and + ' ');
+        // Fourchettes : « 10 - 15 € » → « 10 à 15 euros » (jamais une date 2026-12-17)
+        t = t.replace(/(?<![\d][-–—])\b(\d{1,4})\s?[-–—]\s?(\d{1,4})\b(?![-–—]\d)/g, '$1 ' + w.to + ' $2');
         t = t.replace(/\b[Nn]°\s?(\d)/g, w.no + ' $1');
         // Notes : « 4,8/5 » → « 4,8 sur 5 » (seulement sur 5, 10, 20 ou 100 : jamais une date)
         t = t.replace(/(\d+(?:[.,]\d+)?)\s?\/\s?(5|10|20|100)(?![\d\/])/g, '$1 ' + w.of + ' $2');
         // Décimales : « 4.8 » se dit « 4 virgule 8 » hors anglais (« 1.500 » = millier, inchangé)
         if (L !== 'en') t = t.replace(/(\d)\.(\d{1,2})(?![\d.])/g, '$1,$2');
     }
-    // Lignes → phrases
+    // Lignes → phrases enchaînées (un saut de ligne faisait un long silence)
     t = t.split('\n').map(function (line) {
-        line = line.replace(/[ \t]+/g, ' ').trim();
+        line = line.replace(/[ \t]+/g, ' ').replace(/^[,\s]+/, '').trim();
         if (!line) return '';
-        if (!/[.!?…:;,]$/.test(line)) line += '.';
+        line = line.replace(/,+$/, '');
+        if (!/[.!?:]$/.test(line)) line += '.';
         return line;
-    }).filter(Boolean).join('\n');
-    t = t.replace(/[ \t]+/g, ' ').replace(/ +([.,])/g, '$1').trim();
+    }).filter(Boolean).join(' ');
+    t = t.replace(/[ \t]+/g, ' ').replace(/ +([.,])/g, '$1');
+    for (var _i = 0; _i < 3; _i++) t = t.replace(/,\s*,/g, ',');                  // « ,, »
+    t = t.replace(/,\s*([.!?:])/g, '$1').replace(/:\s*\./g, '.');             // « ,. » « , : » « :. »
+    t = t.replace(/:(?=[^\s\d])/g, ': ').replace(/ {2,}/g, ' ').trim();
     if (t.length > MAX_CHARS) {
         var cut = t.slice(0, MAX_CHARS);
         var end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '), cut.lastIndexOf('.\n'));
@@ -210,6 +243,46 @@ var LEAD_CONTEXT = {
 function leadContext(lang) {
     var L = String(lang || 'fr').slice(0, 2).toLowerCase();
     return LEAD_CONTEXT[L] || LEAD_CONTEXT.fr;
+}
+
+// Assemble les morceaux en UNE piste : silences de début / fin de chaque morceau retirés, puis une
+// pause régulière de fin de phrase entre deux morceaux (avant : un raccord faisait jusqu'à ~0,7 s de
+// silence). Réencodé en MP3 (en-tête de durée juste pour Safari). Échec ou ffmpeg absent → null.
+function joinWithFfmpeg(ffmpegPath, bufs, gapSec, timeoutMs) {
+    return new Promise(function (resolve) {
+        var dir = null;
+        function done(v) { try { if (dir) fs.rmSync(dir, { recursive: true, force: true }); } catch (e) {} resolve(v); }
+        try { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jv-')); } catch (e) { return resolve(null); }
+        var args = ['-hide_banner', '-loglevel', 'error', '-y'], chains = [], labels = '';
+        try {
+            bufs.forEach(function (b, i) { var f = path.join(dir, 'c' + i + '.mp3'); fs.writeFileSync(f, b); args.push('-i', f); });
+        } catch (e) { return done(null); }
+        var trim = 'silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.03';
+        bufs.forEach(function (_, i) {
+            chains.push('[' + i + ':a]aresample=44100,' + trim + ',areverse,' + trim + ',areverse'
+                + (i < bufs.length - 1 ? ',apad=pad_dur=' + gapSec : '') + '[a' + i + ']');
+            labels += '[a' + i + ']';
+        });
+        chains.push(labels + 'concat=n=' + bufs.length + ':v=0:a=1[out]');
+        var out = path.join(dir, 'out.mp3');
+        args.push('-filter_complex', chains.join(';'), '-map', '[out]', '-c:a', 'libmp3lame', '-b:a', '128k', '-ar', '44100', '-ac', '1', out);
+        var cp;
+        try { cp = require('child_process').spawn(ffmpegPath, args, { stdio: ['ignore', 'ignore', 'pipe'] }); } catch (e) { return done(null); }
+        var err = '', timer = setTimeout(function () { try { cp.kill('SIGKILL'); } catch (e) {} }, timeoutMs || JOIN_TIMEOUT_MS);
+        cp.stderr.on('data', function (d) { if (err.length < 2000) err += d; });
+        cp.on('error', function () { clearTimeout(timer); done(null); });
+        cp.on('close', function (code) {
+            clearTimeout(timer);
+            if (code !== 0) { if (err) console.warn('[JEREMIE VOIX] assemblage ffmpeg : ' + err.slice(0, 300)); return done(null); }
+            var buf = null; try { buf = fs.readFileSync(out); } catch (e) {}
+            done(buf && buf.length ? buf : null);
+        });
+    });
+}
+
+function _ffmpegPath(env) {
+    if (String((env || process.env).JEREMIE_VOICE_JOIN || '').trim().toLowerCase() === 'off') return null;
+    try { var p = require('ffmpeg-static'); return (p && fs.existsSync(p)) ? p : null; } catch (e) { return null; }
 }
 
 function createVoice(opts) {
@@ -328,10 +401,15 @@ function createVoice(opts) {
         for (var wi = 0; wi < Math.min(CHUNK_CONCURRENCY, chunks.length); wi++) workers.push(worker());
         var p = Promise.all(workers).then(function () {
             for (var k = 0; k < chunks.length; k++) { if (!results[k] || !results[k].ok) return results[k] || { ok: false, status: 502, error: 'provider_incomplete' }; }
-            var buf = chunks.length === 1 ? results[0].audio
-                : Buffer.concat(results.map(function (r) { return stripMp3Headers(r.audio); }));
-            _cachePut(h, buf);
-            return { ok: true, audio: buf };
+            if (chunks.length === 1) { _cachePut(h, results[0].audio); return { ok: true, audio: results[0].audio }; }
+            var raw = results.map(function (r) { return r.audio; });
+            var ff = opts.ffmpeg !== undefined ? opts.ffmpeg : _ffmpegPath(env);
+            return (ff ? joinWithFfmpeg(ff, raw, JOIN_GAP_SEC) : Promise.resolve(null)).then(function (joined) {
+                // Repli : simple mise bout à bout (en-têtes retirés), comme avant.
+                var buf = joined || Buffer.concat(raw.map(stripMp3Headers));
+                _cachePut(h, buf);
+                return { ok: true, audio: buf, joined: !!joined };
+            });
         }).catch(function (e) {
             console.warn('[JEREMIE VOIX] appel impossible : ' + (e && e.message));
             return { ok: false, status: 502, error: 'provider_unreachable' };
@@ -343,4 +421,4 @@ function createVoice(opts) {
     return { isEnabled: isEnabled, issueTicket: issueTicket, audioForTicket: audioForTicket, _tickets: tickets, _usage: usage };
 }
 
-module.exports = { createVoice: createVoice, cleanForSpeech: cleanForSpeech, speakUnits: speakUnits, splitForSpeech: splitForSpeech, leadContext: leadContext, stripMp3Headers: stripMp3Headers, CHUNK_CHARS: CHUNK_CHARS, config: config, MAX_CHARS: MAX_CHARS };
+module.exports = { createVoice: createVoice, cleanForSpeech: cleanForSpeech, speakUnits: speakUnits, splitForSpeech: splitForSpeech, leadContext: leadContext, stripMp3Headers: stripMp3Headers, joinWithFfmpeg: joinWithFfmpeg, CHUNK_CHARS: CHUNK_CHARS, config: config, MAX_CHARS: MAX_CHARS };

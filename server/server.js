@@ -21079,6 +21079,20 @@ app.patch('/api/user/language', function(req, res) {
     }
 });
 
+// Réponse lue en note vocale (voix activée) : Jérémie écrit pour l'oreille (2026-12-17, demande FA
+// GENESIS : phrases fluides, sans silences, avec intonation, prononciation et orthographe parfaites).
+function jeremieOralRule() {
+    return '\n\nREPONSE LUE A VOIX HAUTE (note vocale, prime sur toute consigne de mise en forme ci-dessus) : ' +
+        'ecris dans un francais (ou la langue de la conversation) impeccable, avec tous les accents, les apostrophes et une ' +
+        'ponctuation soignee, comme quelqu\'un qui parle : des phrases completes et naturelles qui s\'enchainent, avec des mots ' +
+        'de liaison (d\'abord, ensuite, puis, enfin, d\'ailleurs). Pas de listes a puces, de tirets, de numeros de liste, de ' +
+        'titres, de tableaux, de parentheses ni d\'emojis : pour plusieurs elements, une phrase qui les enumere avec des virgules ' +
+        'et « et » ; pour des etapes, « D\'abord…, ensuite…, enfin… ». Aucune abreviation ni symbole : ecris « 1 heure », ' +
+        '« 110 euros », « 10 pour cent », « numero », « rendez-vous ». Donne du ton : une vraie question avec « ? », un ' +
+        'enthousiasme sincere avec « ! », des phrases de longueurs variees. Reste concis : 2 a 5 phrases sauf si on te demande ' +
+        'une explication detaillee.';
+}
+
 app.post('/api/jeremie/chat', function(req, res) {
     try {
         var authHeader = req.headers.authorization;
@@ -21096,6 +21110,7 @@ app.post('/api/jeremie/chat', function(req, res) {
             }
             var guestLang = (req.body && typeof req.body.language === 'string') ? req.body.language : 'fr';
             var guestPrompt = buildJeremieSystemPrompt(null, 'guest', guestLang);
+            if (req.body && req.body.voice === true && jeremieVoice.isEnabled()) guestPrompt += jeremieOralRule();
             return aiService.askJeremie(guestPrompt, [], message).then(function(result) {
                 if (!result.success) {
                     return res.status(503).json({ error: result.error || 'Jeremie est momentanement indisponible.' });
@@ -21125,6 +21140,7 @@ app.post('/api/jeremie/chat', function(req, res) {
         var entry = memory[person.id] || { messages: [] };
         var history = (entry.messages || []).slice(-20).map(function(m) { return { role: m.role, content: m.content }; });
         var systemPrompt = buildJeremieSystemPrompt(person, personType, person.language || (req.body && req.body.language) || 'fr');
+        if (req.body && req.body.voice === true && jeremieVoice.isEnabled()) systemPrompt += jeremieOralRule();
 
         // Suggestion de prestataires réels (décision FA GENESIS, 2026-11-15) : DÈS L'INSCRIPTION,
         // 3 prestataires adaptés à la demande ; à partir de Créateur, suggestions enrichies (8 prestataires,
