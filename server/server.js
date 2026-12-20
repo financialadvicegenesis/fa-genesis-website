@@ -20356,7 +20356,7 @@ function buildClientSpaceGuide() {
     g.push('PROFIL (toutes les sections) : Mes commandes ; Mes paiements ; Portefeuille GENESIS SAFE ; Mes reservations ; Mes contrats ; Suivi des prestations ; Mes livrables ; Mes favoris ; Offres promotionnelles (les promotions en cours des prestataires) ; Mes Niveaux GENESIS (QG et avantages de chaque niveau) ; Missions GENESIS (defis qui rapportent des QG) ; Hall of Fame GENESIS (classement des clients de sa categorie, du mois ou de tous les temps ; on peut y masquer sa photo et son prenom) ; Mon palmares (niveau, anciennete, chiffres) ; Assistance (ecrire a l\'equipe FA GENESIS) ; Messages ; Mes litiges ; Espace partenaire (pour proposer ses services comme prestataire) ; Langue (10 langues) ; Gestion des donnees personnelles ; Gestion des cookies ; Notifications ; Parametres du compte (modifier son profil, changer son mot de passe) ; Aide, Mentions legales, CGU, CGV, Protection des donnees personnelles, Cookies (pages informatives) ; code de parrainage a copier ou partager en bas du Profil ; "Desactiver temporairement mon compte", "Supprimer mon compte" et "Deconnexion". Sur l\'app, deverrouillage par empreinte ou Face ID possible.');
     g.push('STATUT ETUDIANT ET ENTREPRISE : un etudiant envoie son certificat de scolarite pour etre "Etudiant verifie" (valable jusqu\'au 31 octobre suivant, a renouveler chaque annee) et voir les tarifs etudiants ; une entreprise fait verifier son SIRET. Un particulier n\'a rien a fournir.');
     g.push('FAVORIS ET AVIS : coeur sur une carte ou une fiche -> Profil > Mes favoris (filtre "Deja travaille avec vous"). Apres une prestation terminee, le client recoit une demande d\'avis (note de 1 a 5 et commentaire) ; chaque avis rapporte +30 QG et le prestataire le voit dans son espace.');
-    g.push('JEREMIE IA : poser une question ou decrire un besoin ; Jeremie propose de vrais prestataires de GENESIS (cartes a faire defiler a partir du niveau Createur). Quand Jeremie trouve des professionnels du metier demande, leurs cartes s\'ouvrent directement par-dessus la conversation : glisser a droite ou toucher le coeur = ajouter a ses favoris (aucune demande n\'est envoyee), glisser a gauche ou la croix = passer, la fleche = profil precedent, le bonhomme = fiche complete ; le bouton "Conversation" en haut des cartes ramene a la conversation, ou le bouton "Revoir les professionnels" les rouvre ; les cartes sont dans l\'ordre ou Jeremie presente les prestataires. Dans la conversation : la corbeille sous une reponse efface cet echange, la corbeille en haut efface toute la conversation ; le bouton haut-parleur active la voix de Jeremie : il repond alors par message vocal (lecture automatique, bouton lecture/pause, vitesse 1x / 1,5x / 2x, "Afficher le texte" pour lire la reponse ; les messages vocaux restent dans la conversation et se reecoutent) ; si le client ouvre la fiche ou la messagerie d\'un prestataire depuis les cartes pendant que Jeremie parle, sa voix continue ; pour revenir a la conversation : fermer la fiche puis "Conversation" en haut des cartes, ou toucher l\'icone de Jeremie ; le bouton d\'agrandissement passe en plein ecran.');
+    g.push('JEREMIE IA : poser une question ou decrire un besoin ; Jeremie propose de vrais prestataires de GENESIS (cartes a faire defiler a partir du niveau Createur). Quand Jeremie trouve des professionnels du metier demande, leurs cartes s\'ouvrent directement par-dessus la conversation : glisser a droite ou toucher le coeur = ajouter a ses favoris (aucune demande n\'est envoyee), glisser a gauche ou la croix = passer, la fleche = profil precedent, le bonhomme = fiche complete ; le bouton "Conversation" en haut des cartes ramene a la conversation, ou le bouton "Revoir les professionnels" les rouvre ; les cartes sont dans l\'ordre ou Jeremie presente les prestataires, et seuls ceux qu\'il recommande y figurent ; pendant sa note vocale, Jeremie fait defiler lui-meme les cartes et ouvre la fiche de chaque prestataire sur ses Prestations au moment ou il en annonce les prix (toucher l\'ecran reprend la main). Dans la conversation : la corbeille sous une reponse efface cet echange, la corbeille en haut efface toute la conversation ; le bouton haut-parleur active la voix de Jeremie : il repond alors par message vocal (lecture automatique, bouton lecture/pause, vitesse 1x / 1,5x / 2x, "Afficher le texte" pour lire la reponse ; les messages vocaux restent dans la conversation et se reecoutent) ; si le client ouvre la fiche ou la messagerie d\'un prestataire depuis les cartes pendant que Jeremie parle, sa voix continue ; pour revenir a la conversation : fermer la fiche puis "Conversation" en haut des cartes, ou toucher l\'icone de Jeremie ; le bouton d\'agrandissement passe en plein ecran.');
     if (COWORKING_BOOKING_ENABLED) {
         g.push('RESERVER UN ESPACE COWORKING : onglet Prestataires > Espaces Coworking, ouvrir la fiche de l\'espace : ses offres en grandes cartes photo ("Par poste / journee", "Par journee", "Format 4h"), bouton "Reserver" ; chaque carte indique la capacite ("N postes", "Jusqu\'a N personnes", ou pour une salle "Reunion : 20 pers." et "Conference / theatre : 60 pers."). Pour une salle a dispositions, choisir d\'abord la "Disposition de la salle" (elle fixe le nombre maximum de personnes). Choisir le jour, l\'heure d\'arrivee et de depart (dans les horaires d\'ouverture), le nombre de personnes, puis payer (Evenement / soiree en Format 4h : 1 fois, Acompte + reste ou Plusieurs fois selon l\'espace). Dans Mes reservations : code d\'arrivee a 4 chiffres, adresse et instructions d\'acces (visibles seulement apres le paiement), reste a payer avec "Regler depuis mon Wallet". Annulation gratuite et remboursement complet jusqu\'a 24 h avant le creneau ("Annuler la reservation"), plus apres. A l\'arrivee, donner le code a l\'accueil : une fois le code valide par l\'espace, la reservation est reglee. Sans code valide, le client peut "Signaler un probleme" pendant le creneau et jusqu\'a 24 h apres. L\'avis n\'est possible que si le code d\'arrivee a ete valide. Si l\'espace annule, le client est rembourse integralement.');
     }
@@ -20862,12 +20862,16 @@ function detectPartnerSearchIntent(message) {
 // opts.limit : nombre de prestataires fournis (Explorateur = 3, Créateur+ = 8).
 // opts.preferTypes / opts.favorites (Créateur+) : sans métier reconnu dans le message, on part des
 // catégories préférées du client ; ses favoris passent en tête et sont signalés à Jérémie.
-// Cartes des prestataires dans l'ordre où Jérémie les cite (2026-12-18, demande FA GENESIS : la voix
-// et les cartes doivent suivre le même ordre). Cherche le nom complet, la société, puis le nom ou le
-// prénom seul (seulement s'il n'est porté que par un des prestataires proposés). Les prestataires non
-// cités gardent leur place relative, après les autres.
+// Cartes des prestataires = UNIQUEMENT ceux que Jérémie recommande dans sa réponse, dans l'ordre où il
+// les cite (2026-12-18, demandes FA GENESIS : même ordre que la voix ; « ne pas afficher des
+// prestataires que l'utilisateur n'a pas demandés »). Cherche le nom complet, la société, puis le nom
+// ou le prénom seul (seulement s'il n'est porté que par un des prestataires proposés).
 function _speechNorm(t) {
-    return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’']/g, ' ');
+    // Même longueur que le texte d'origine (positions réutilisées pour caler la voix).
+    return String(t || '').split('').map(function(ch) {
+        var b = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        return (b.length === 1 ? b : ch).toLowerCase().charAt(0) || ' ';
+    }).join('').replace(/[’']/g, ' ');
 }
 function _firstMention(text, needle) {
     needle = _speechNorm(needle).trim();
@@ -20881,29 +20885,48 @@ function _firstMention(text, needle) {
         from = i + 1;
     }
 }
-function orderIdsByMention(names, reply) {
+// [{ id, pos }] des prestataires cités dans `text`, triés par première citation.
+function mentionPositions(names, text) {
     if (!Array.isArray(names) || !names.length) return [];
-    var text = _speechNorm(reply);
+    var t = _speechNorm(text);
     function uniq(field, n) {
         var v = _speechNorm(n[field]).trim();
         return v && names.filter(function(m) { return _speechNorm(m[field]).trim() === v; }).length === 1;
     }
-    var ranked = names.map(function(n, idx) {
+    var found = [];
+    names.forEach(function(n, idx) {
         var full = ((n.prenom || '') + ' ' + (n.nom || '')).trim();
         var cands = [full, n.company];
         if (uniq('nom', n)) cands.push(n.nom);
         if (uniq('prenom', n)) cands.push(n.prenom);
         var pos = -1;
-        cands.forEach(function(c) { if (!c) return; var p = _firstMention(text, c); if (p !== -1 && (pos === -1 || p < pos)) pos = p; });
-        return { id: n.id, idx: idx, pos: pos };
+        cands.forEach(function(c) { if (!c) return; var p = _firstMention(t, c); if (p !== -1 && (pos === -1 || p < pos)) pos = p; });
+        if (pos !== -1) found.push({ id: n.id, idx: idx, pos: pos });
     });
-    ranked.sort(function(a, b) {
-        if (a.pos !== -1 && b.pos !== -1) return a.pos - b.pos || a.idx - b.idx;
-        if (a.pos !== -1) return -1;
-        if (b.pos !== -1) return 1;
-        return a.idx - b.idx;
+    found.sort(function(a, b) { return a.pos - b.pos || a.idx - b.idx; });
+    return found;
+}
+function orderIdsByMention(names, reply) {
+    return mentionPositions(names, reply).map(function(m) { return m.id; });
+}
+// Repères pour la voix (0 à 1 dans le texte PRONONCÉ) : `at` = Jérémie nomme le prestataire,
+// `price` = début de la phrase où il annonce un prix de ce prestataire (null s'il n'en dit pas).
+// L'app fait défiler les cartes et ouvre les prestations au bon moment de la note vocale.
+function discoveryVoiceCues(names, spoken) {
+    var t = _speechNorm(spoken), len = t.length;
+    if (!len) return [];
+    var ms = mentionPositions(names, spoken);
+    return ms.map(function(m, i) {
+        var end = i + 1 < ms.length ? ms[i + 1].pos : len;
+        var seg = t.slice(m.pos, end), price = null;
+        var mm = /(^|[^a-z])(euros?|eur)([^a-z]|$)|€/.exec(seg);
+        if (mm) {
+            var at = m.pos + mm.index;
+            var cut = Math.max(t.lastIndexOf('.', at), t.lastIndexOf('!', at), t.lastIndexOf('?', at), t.lastIndexOf(';', at), t.lastIndexOf(':', at));
+            price = Math.max(m.pos, cut + 1);
+        }
+        return { id: m.id, at: Math.round(m.pos / len * 1000) / 1000, price: price === null ? null : Math.round(price / len * 1000) / 1000 };
     });
-    return ranked.map(function(r) { return r.id; });
 }
 function buildPartnerContextForJeremie(message, audience, out, opts) {
     opts = opts || {};
@@ -21006,7 +21029,7 @@ function buildPartnerContextForJeremie(message, audience, out, opts) {
             out.names = top.map(function(p) {
                 return { id: p.id, prenom: p.prenom || '', nom: p.nom || '', company: p.company || p.company_name || '' };
             });
-            out.matched = _matchedTypes.length > 0;
+            out.matched = _matchedTypes.length > 0 || _named.length > 0;
             out.label = _matchedTypes.map(function(t) { return partnerTypeLabelFor(null, t); }).join(', ');
         }
 
@@ -21029,7 +21052,10 @@ function buildPartnerContextForJeremie(message, audience, out, opts) {
         // Jérémie parle ; il les présente dans l'ordre numéroté de la liste (cartes rangées pareil).
         lines.splice(2, 0, 'ORDRE DE PRESENTATION : les prestataires sont numerotes. Quand tu en presentes plusieurs, presente-les ' +
             'dans cet ordre exact (1, puis 2, puis 3...), sans en sauter un pour y revenir apres : l\'application affiche leurs ' +
-            'cartes dans ce meme ordre pendant que tu parles. Ne dis pas les numeros a voix haute.');
+            'cartes dans ce meme ordre pendant que tu parles. Ne dis pas les numeros a voix haute. Presente chaque prestataire d\'un bloc ' +
+            '(son nom complet, puis ses prestations et ses prix) avant de passer au suivant : l\'application ouvre ses prix au moment ou tu les annonces. ' +
+            'SEULS les prestataires que tu nommes sont montres au client : nomme uniquement ceux qui correspondent a ce qu\'il a demande, ' +
+            'jamais un prestataire hors de sa demande pour completer.');
         if (opts.showcase) {
             lines.splice(2, 0, 'PRESENTATION DES PRESTATAIRES (compte de demonstration) : ne dis jamais qu\'un prestataire n\'a pas encore ' +
                 'realise de prestation, n\'a pas encore d\'avis ou de note, est nouveau ou sans historique, et ne signale aucune donnee ' +
@@ -21301,8 +21327,15 @@ app.post('/api/jeremie/chat', function(req, res) {
             _mem2[person.id] = _entry2;
             saveJeremieMemory(_mem2);
             // Découverte interactive : uniquement de vrais prestataires du métier demandé.
-            var _disc = (_jerCards && _jerDiscovery.matched && _jerDiscovery.ids && _jerDiscovery.ids.length)
-                ? { partner_ids: (_jerDiscovery.names ? orderIdsByMention(_jerDiscovery.names, result.reply) : _jerDiscovery.ids), label: _jerDiscovery.label || '' } : null;
+            // Uniquement les prestataires que Jérémie recommande dans SA réponse (aucun cité = aucune carte).
+            var _disc = null;
+            if (_jerCards && _jerDiscovery.matched && _jerDiscovery.names && _jerDiscovery.names.length) {
+                var _cited = orderIdsByMention(_jerDiscovery.names, result.reply);
+                if (_cited.length) {
+                    _disc = { partner_ids: _cited, label: _jerDiscovery.label || '' };
+                    try { _disc.cues = discoveryVoiceCues(_jerDiscovery.names, JerVoice.cleanForSpeech(result.reply, _vLang)); } catch (cErr) {}
+                }
+            }
             res.json({ success: true, reply: result.reply, discovery: _disc, pair: _pair, voice: _aVoice || undefined });
         }).catch(function(err) {
             console.error('[JEREMIE] Erreur askJeremie:', err);
