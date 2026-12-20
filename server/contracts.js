@@ -201,6 +201,28 @@ var PARTNERSHIP_CLAUSES = [
     }
 ];
 
+// ── Contrat de partenariat v5 (2026-12-20, textes validés par FA GENESIS) ──
+// Le moment du versement dépend du mode de paiement (v4 promettait à tort « protégé jusqu’à la
+// validation » dans tous les cas). v5 = NOUVEAUX prestataires seulement : un prestataire qui a déjà
+// signé garde sa version (PARTNERSHIP_CLAUSES ci-dessus, à ne plus modifier).
+var PARTNERSHIP_VERSION = 'v5-2026';
+var PARTNERSHIP_V5_BODIES = {
+    fonctionnement: "FA GENESIS est une plateforme de mise en relation entre des professionnels indépendants (prestataires) et des clients (particuliers, étudiants, entreprises). GENESIS agit en qualité d'intermédiaire de confiance et de gestionnaire des paiements. Le système GENESIS SAFE™ sécurise les paiements effectués sur la plateforme, selon le mode de paiement de chaque prestation, dans les conditions de l’Article 7. Le Prestataire reste juridiquement un professionnel indépendant ; aucun lien de subordination n'existe entre lui et GENESIS.",
+    genesis_safe: "Les paiements des clients sont sécurisés par GENESIS SAFE™. Le moment du versement au Prestataire dépend du mode de paiement de la prestation : (1) paiement en une fois : la somme est conservée par GENESIS SAFE™ jusqu’à la validation de la livraison par le client, ou jusqu’à l’expiration d’un délai de 7 jours sans contestation après la déclaration de fin de prestation ; (2) acompte et solde : l’acompte est versé au Prestataire dès qu’il accepte la mission ; le solde est conservé jusqu’à la validation de la livraison, dans les mêmes conditions ; (3) paiement en plusieurs fois : chaque échéance est versée au Prestataire dès son règlement par le client. Pour une réservation de coworking, la validation du code d’arrivée déclenche le versement. Tant que le client n’a pas validé la prestation, il peut annuler sa commande et être remboursé. Les sommes déjà versées au Prestataire pour cette commande, acompte et échéances compris, sont alors reprises sur son Wallet GENESIS. En cas de litige non résolu par la médiation interne, GENESIS peut décider d’un remboursement partiel ou total au client. Le Prestataire accepte ce mécanisme comme condition d’utilisation de la plateforme.",
+    versement_remunerations: "Dès qu'un paiement client est confirmé sur une mission, le Prestataire dispose d'un délai de 24 heures pour l'accepter ou la refuser. En l'absence de réponse ou en cas de refus dans ce délai, le client est intégralement remboursé et aucune rémunération n'est due au Prestataire. Une fois la mission acceptée, les sommes dues au Prestataire, déduction faite de la commission GENESIS, sont créditées sur son Wallet GENESIS aux échéances prévues à l’Article 7. Le Prestataire peut ensuite demander le retrait de ses gains à tout moment dès que son solde disponible atteint 20 €, vers le moyen de paiement de son choix parmi ceux proposés selon son pays de résidence (virement bancaire SEPA, PayPal, ou mobile money selon les zones géographiques). Le traitement d'une demande de retrait prend généralement entre 5 et 10 jours ouvrés. Les frais éventuels prélevés par les prestataires de paiement tiers lors du versement sont intégralement pris en charge par GENESIS : le Prestataire reçoit toujours le montant intégral demandé, sans déduction supplémentaire."
+};
+var PARTNERSHIP_CLAUSES_V5 = PARTNERSHIP_CLAUSES.map(function(c) {
+    return PARTNERSHIP_V5_BODIES[c.id] ? { id: c.id, title: c.title, body: PARTNERSHIP_V5_BODIES[c.id] } : c;
+});
+// Version applicable à un prestataire : la sienne s'il a déjà signé, sinon la dernière.
+function partnershipVersionFor(partner) {
+    return partner && partner.contract_signed ? (partner.contract_version || 'v4-2026') : PARTNERSHIP_VERSION;
+}
+function partnershipClauses(version) {
+    return version === PARTNERSHIP_VERSION ? PARTNERSHIP_CLAUSES_V5 : PARTNERSHIP_CLAUSES;
+}
+
+
 // ── Clauses du contrat de prestation ─────────────────────────────────────────
 
 var SERVICE_CLAUSES = [
@@ -259,7 +281,7 @@ function generatePartnershipContractHtml(partner, badgeTable, lang) {
     var partnerCountry = partner.country || 'France';
     var standardRate = badgeTable[0] ? badgeTable[0].commissionPct : 5;
 
-    var clausesHtml = PARTNERSHIP_CLAUSES.map(function(c) {
+    var clausesHtml = partnershipClauses(partnershipVersionFor(partner)).map(function(c) {
         return '<div class="clause">' +
             '<h3 class="clause-title">' + translateServerText(c.title, lang) + '</h3>' +
             '<p class="clause-body">' + translateServerText(c.body, lang) + '</p>' +
@@ -563,7 +585,7 @@ function generatePdfBuffer(contract, lang, callback) {
         }
 
         // Clauses
-        var clauses = isPartnership ? PARTNERSHIP_CLAUSES : SERVICE_CLAUSES;
+        var clauses = isPartnership ? partnershipClauses(contract.contract_version) : SERVICE_CLAUSES;
         clauses.forEach(function(c) {
             if (doc.y > 700) doc.addPage();
             doc.fontSize(10).font('Helvetica-Bold').fillColor('#000').text(T(c.title));
@@ -690,6 +712,9 @@ module.exports = {
     loadContracts,
     saveContracts,
     generatePartnershipContractHtml,
+    PARTNERSHIP_VERSION,
+    partnershipVersionFor,
+    partnershipClauses,
     generateServiceContractHtml,
     generatePdfBuffer,
     CONTRACT_VERSION,

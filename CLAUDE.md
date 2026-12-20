@@ -531,3 +531,6 @@ Pendant qu'une question est en cours (`sendJeremieMessage`), l'icône (`.jeremie
 
 ## GENESIS SAFE : ne jamais promettre « conservé jusqu’à la livraison » pour tous les modes (2026-12-20)
 Réglé en une fois : tout est conservé jusqu’à la validation. Acompte : versé à l’acceptation de la mission, seul le reste est conservé. Mensualités : versées à chaque paiement. La formulation exacte est `Growth.SAFE_FACT` (server/growth.js), donnée à l’expert marketing, au brouillon de contact et au connecteur Claude : tout nouvel assistant IA la réutilise, ne pas la recopier ni la raccourcir.
+
+## Contrat de partenariat v5 (2026-12-20) : versions par signataire
+`server/contracts.js` : `PARTNERSHIP_CLAUSES` = v4 (FIGÉ, contrats déjà signés) ; `PARTNERSHIP_CLAUSES_V5` = articles 2, 7 et 8 réécrits (versement selon le mode de paiement), pour les NOUVEAUX signataires. Toujours passer par `partnershipVersionFor(partner)` / `partnershipClauses(version)`. Une v6 = nouveau jeu de clauses, jamais modifier un texte signé. Le contrat de prestation garde `CONTRACT_VERSION`.

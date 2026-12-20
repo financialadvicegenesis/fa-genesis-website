@@ -25781,7 +25781,7 @@ app.get('/api/invoices/:id/pdf', function(req, res) {
     }
 });
 
-var PARTNER_CONTRACT_VERSION = contractService.CONTRACT_VERSION;
+// Version du contrat de partenariat : contractService.partnershipVersionFor(partner).
 // Taux standard lu dynamiquement depuis GENESIS_TIER_BENEFITS (bronze = taux de base)
 var PARTNER_COMMISSION_RATE = (GENESIS_TIER_BENEFITS['bronze'] || GENESIS_TIER_BENEFITS['null'] || { commissionPct: 25 }).commissionPct;
 
@@ -25809,6 +25809,8 @@ app.post('/api/partner/contract/sign', authenticatePartner, function(req, res) {
                 return { badge: k.charAt(0).toUpperCase() + k.slice(1), commissionPct: b.commissionPct };
             });
 
+        var signVersion = contractService.partnershipVersionFor(partner);
+
         // Créer l'enregistrement dans contracts.json
         var contracts = contractService.loadContracts();
         var existing = contracts.find(function(c) { return c.type === 'partnership' && c.partner_id === partner.id && c.status === 'signed'; });
@@ -25829,7 +25831,7 @@ app.post('/api/partner/contract/sign', authenticatePartner, function(req, res) {
             signature_data: signatureData,
             badge_table: badgeTableSnapshot,
             commission_rate: PARTNER_COMMISSION_RATE,
-            contract_version: PARTNER_CONTRACT_VERSION,
+            contract_version: signVersion,
             events: [{ type: 'signed', at: now, ip: signIp, detail: 'Signature partenaire' }],
             created_at: now,
             updated_at: now
@@ -25845,7 +25847,7 @@ app.post('/api/partner/contract/sign', authenticatePartner, function(req, res) {
         partners[idx].contract_signed = true;
         partners[idx].contract_signed_at = now;
         partners[idx].contract_signature_name = signatureName;
-        partners[idx].contract_version = PARTNER_CONTRACT_VERSION;
+        partners[idx].contract_version = signVersion;
         partners[idx].contract_commission_rate = PARTNER_COMMISSION_RATE;
         partners[idx].contract_signature_ip = signIp;
         partners[idx].contract_id = contractId;
@@ -25859,7 +25861,7 @@ app.post('/api/partner/contract/sign', authenticatePartner, function(req, res) {
             '/app.html#partner:contract:' + contractId);
 
         console.log('[CONTRACT] Signature electronique partenariat:', partner.email, '(' + contractId + ')');
-        res.json({ success: true, contract_signed: true, contract_signed_at: now, contract_version: PARTNER_CONTRACT_VERSION, contract_id: contractId });
+        res.json({ success: true, contract_signed: true, contract_signed_at: now, contract_version: signVersion, contract_id: contractId });
     } catch(e) {
         console.error('[CONTRACT] Erreur signature:', e);
         res.status(500).json({ error: 'Erreur serveur' });
@@ -27567,7 +27569,7 @@ app.get('/api/partner/contract/partnership', authenticatePartner, function(req, 
         var partner = req.partner;
         var lang = getUserLanguage(req.partner.email, 'partner');
         var html = contractService.generatePartnershipContractHtml(partner, _contractBadgeTable(), lang);
-        res.json({ html: html, already_signed: partner.contract_signed === true, contract_version: contractService.CONTRACT_VERSION });
+        res.json({ html: html, already_signed: partner.contract_signed === true, contract_version: contractService.partnershipVersionFor(partner) });
     } catch(e) {
         console.error('[CONTRACT] Erreur génération contrat partenariat:', e);
         res.status(500).json({ error: 'Erreur serveur' });

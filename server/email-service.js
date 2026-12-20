@@ -1658,7 +1658,7 @@ async function sendPartnerWelcomeEmail(partner) {
         + _deliverooStep('1', '#FFD700', 'Complétez votre profil', 'Ajoutez votre portfolio, vos prestations et votre zone d\'intervention.')
         + _deliverooStep('2', '#00ccbc', 'Validation par notre équipe', 'Nous vérifions votre profil sous 24 à 48h pour garantir la qualité de l\'annuaire.')
         + _deliverooStep('3', '#ff9f00', 'Recevez des missions', 'Les clients vous contactent directement : acceptez ou déclinez librement.')
-        + _deliverooStep('4', '#22cc66', 'Soyez payé en sécurité', 'GENESIS SAFE™ protège vos paiements jusqu\'à la livraison validée par le client.', true)
+        + _deliverooStep('4', '#22cc66', 'Soyez payé en sécurité', 'Vos clients paient dans l’application avec GENESIS SAFE™. La date de votre versement dépend du mode de paiement de chaque prestation.', true)
         + '</table>'
         + '</td></tr>'
 
