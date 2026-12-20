@@ -698,6 +698,7 @@ function loadWallets() {
     } catch(e) { return []; }
 }
 function saveWallets(data) {
+    try { applyWalletDebts(data); } catch (e) { console.error('[WALLET] Erreur retenue:', e.message); }
     try { fs.writeFileSync(WALLETS_FILE, JSON.stringify(data, null, 2), 'utf8'); }
     catch(e) { console.error('[WALLET] Erreur sauvegarde:', e); }
     persistentStore.persistToCloud('wallets', data).catch(function(e) {});
@@ -773,6 +774,87 @@ function _partnerDepositShare(order, dispatch) {
     var depositAmt = parseFloat(order.deposit_amount || order.total_amount || 0);
     return parseFloat((depositAmt * partnerPct / 100).toFixed(2));
 }
+
+// ── SOMMES DUES PAR UN PRESTATAIRE (2026-12-20, décision FA GENESIS, contrat de partenariat v6) ──
+// Le client est remboursé même si le prestataire a déjà retiré son versement : le manque devient une
+// dette (wallet.debts), retenue sur ses PROCHAINS gains. applyWalletDebts() est appelée par
+// saveWallets : TOUT crédit du Wallet passe donc par elle, avant qu'un retrait soit possible.
+var WALLET_DEBT_DAYS = 30;
+function _cents(v) { return Math.round((parseFloat(v) || 0) * 100); }
+function _eurTxt(v) { return (parseFloat(v) || 0).toFixed(2).replace('.', ','); }
+function _wtxId() { return 'WTX-' + Math.random().toString(36).substring(2, 10).toUpperCase(); }
+function applyWalletDebts(wallets) {
+    (wallets || []).forEach(function(w) {
+        (w.debts || []).forEach(function(d) {
+            var take = Math.min(_cents(d.remaining), _cents(w.balance_available));
+            if (take <= 0) return;
+            d.remaining = (_cents(d.remaining) - take) / 100;
+            w.balance_available = (_cents(w.balance_available) - take) / 100;
+            if (!d.remaining) d.settled_at = new Date().toISOString();
+            if (!Array.isArray(w.transactions)) w.transactions = [];
+            w.transactions.push({ id: _wtxId(), type: 'debit', clawback: true, debt_id: d.id, amount: take / 100,
+                description: 'Retenue — somme due sur une mission annulée (' + d.order_id + ')', order_id: d.order_id, status: 'completed', created_at: new Date().toISOString() });
+        });
+    });
+}
+// Reprend `amount` au prestataire : ce qui est disponible tout de suite, le reste en dette.
+function reclaimFromPartner(partnerId, amount, description, orderId) {
+    var total = _cents(amount);
+    if (!partnerId || total <= 0) return { recovered: 0, debt: 0 };
+    var wallets = loadWallets();
+    var w = wallets.find(function(x) { return x.partner_id === partnerId; });
+    if (!w) { w = { partner_id: partnerId, balance_available: 0, balance_pending: 0, currency: 'EUR', transactions: [] }; wallets.push(w); }
+    if (!Array.isArray(w.transactions)) w.transactions = [];
+    var taken = Math.max(0, Math.min(total, _cents(w.balance_available)));
+    if (taken) {
+        w.balance_available = (_cents(w.balance_available) - taken) / 100;
+        w.transactions.push({ id: _wtxId(), type: 'debit', clawback: true, amount: taken / 100, description: description || 'Clawback — remboursement client',
+            order_id: orderId || null, status: 'completed', created_at: new Date().toISOString() });
+    }
+    var rest = (total - taken) / 100;
+    if (rest > 0) {
+        if (!Array.isArray(w.debts)) w.debts = [];
+        w.debts.push({ id: 'DEBT-' + Math.random().toString(36).substring(2, 10).toUpperCase(), order_id: orderId || null, amount: rest, remaining: rest, created_at: new Date().toISOString() });
+    }
+    saveWallets(wallets);
+    console.log('[WALLET] Reprise ' + (taken / 100) + '€, dette ' + rest + '€ — ' + partnerId + ' (' + orderId + ')');
+    return { recovered: taken / 100, debt: rest };
+}
+// Alerte admin après le remboursement : ne JAMAIS demander de rembourser à la main un client déjà remboursé.
+function _alertPartnerDebt(orderId, partnerId, debt, refundOk) {
+    if (!(debt > 0)) return;
+    notifyUser(null, 'admin', 'clawback_needed', 'Somme due par un prestataire',
+        'Commande ' + orderId + ' annulée : le prestataire (' + partnerId + ') avait déjà retiré son versement. ' + _eurTxt(debt) + ' € seront retenus automatiquement sur ses prochains gains. ' +
+        (refundOk ? 'Le client est remboursé automatiquement : ne le remboursez pas à la main.' : 'Le remboursement automatique du client a échoué : à faire à la main (vérifiez d’abord dans Stripe / PayPal).'),
+        '/admin.html#payouts');
+}
+function _partnerDebtMessage(order, debt) {
+    return 'La mission « ' + (order.product_name || 'Prestation') + ' » a été annulée après votre versement. ' + _eurTxt(debt) + ' € restent dus : ils seront retenus sur vos prochains gains.';
+}
+// Une fois par heure : dette de plus de 30 jours → l'admin décide (réclamer, suspendre les missions).
+function processWalletDebts(now) {
+    now = now || Date.now();
+    var wallets = loadWallets(), due = [];
+    wallets.forEach(function(w) {
+        (w.debts || []).forEach(function(d) {
+            if (d.remaining > 0 && !d.overdue_at && now - Date.parse(d.created_at) >= WALLET_DEBT_DAYS * 86400000) {
+                d.overdue_at = new Date(now).toISOString();
+                due.push({ partner_id: w.partner_id, debt: d });
+            }
+        });
+    });
+    if (!due.length) return 0;
+    saveWallets(wallets);
+    due.forEach(function(x) {
+        notifyUser(null, 'admin', 'clawback_needed', 'Somme non remboursée depuis 30 jours',
+            'Prestataire ' + x.partner_id + ' : ' + _eurTxt(x.debt.remaining) + ' € toujours dus (commande ' + x.debt.order_id + '). Vous pouvez lui demander le paiement ou suspendre ses nouvelles missions.', '/admin.html#payouts');
+        var pt = getPartnerById(x.partner_id);
+        if (pt && pt.email) notifyUser(pt.email, 'partner', 'wallet_debt', 'Somme toujours due à GENESIS',
+            _eurTxt(x.debt.remaining) + ' € sont dus depuis plus de 30 jours. GENESIS peut vous en demander le paiement.', '#partner:home');
+    });
+    return due.length;
+}
+setInterval(function() { try { processWalletDebts(); } catch (e) { console.error('[WALLET] Dettes:', e.message); } }, 3600000);
 
 // Débite le wallet GENESIS d'un prestataire (clawback lors d'un remboursement client).
 // Retourne {ok:true} si le solde était suffisant, {ok:false, balance:X} sinon.
@@ -6259,7 +6341,8 @@ app.post('/api/admin/wallets/rebuild-from-payouts', function(req, res) {
             });
 
             var withdrawn = withdrawnByPartner[partnerId] || 0;
-            var correctBalance = parseFloat((totalCredited - withdrawn).toFixed(2));
+            var reclaimed = rebuiltTxns.reduce(function(sum, t) { return t.type === 'debit' && (t.clawback || /^Clawback/.test(t.description || '')) ? sum + (parseFloat(t.amount) || 0) : sum; }, 0);
+            var correctBalance = parseFloat((totalCredited - withdrawn - reclaimed).toFixed(2));
             var currentBalance = existing ? parseFloat(existing.balance_available || 0) : 0;
 
             if (!existing) {
@@ -6329,17 +6412,17 @@ app.post('/api/admin/orders/:orderId/force-refund', async function(req, res) {
         var partnerWalletCredited = !!(order.partner_paid_out);
 
         var _clawbackNeeded = partnerWalletCredited;
+        var _debt = 0, _debtPartner = null;
         var _clawbackOk = false;
         if (_clawbackNeeded && dispatch) {
             var _clawbackPartnerId = dispatch.claimed_by_partner_id || dispatch.partner_id;
             if (_clawbackPartnerId) {
                 var _clawAmt = _partnerDepositShare(order, dispatch);
-                var _clawResult = debitPartnerWallet(_clawbackPartnerId, _clawAmt,
+                var _clawResult = reclaimFromPartner(_clawbackPartnerId, _clawAmt,
                     'Clawback — remboursement admin (' + orderId + ')', orderId);
-                _clawbackOk = _clawResult.ok;
-                if (!_clawbackOk) {
-                    console.warn('[ADMIN-FORCE-REFUND] Clawback impossible — solde wallet insuffisant pour', _clawbackPartnerId, '(solde:', _clawResult.balance, ')');
-                }
+                _clawbackOk = true;
+                _debt = _clawResult.debt;
+                _debtPartner = _clawbackPartnerId;
             }
         }
 
@@ -6363,6 +6446,7 @@ app.post('/api/admin/orders/:orderId/force-refund', async function(req, res) {
         }
 
         var refundOk = await refundClientOrder(order);
+        _alertPartnerDebt(orderId, _debtPartner, _debt, refundOk);
 
         if (_clawbackNeeded && _clawbackOk) {
             updateOrder(orderId, { partner_paid_out: false, client_validated: false });
@@ -6372,8 +6456,8 @@ app.post('/api/admin/orders/:orderId/force-refund', async function(req, res) {
             var ptnr = getPartnerById(dispatch.partner_id || dispatch.claimed_by_partner_id);
             var ptnrEmail = ptnr && (ptnr.email || ptnr.contact_email);
             if (ptnrEmail) {
-                notifyUser(ptnrEmail, 'partner', 'mission_cancelled', 'Mission annulée',
-                    'La mission "' + (order.product_name || 'Prestation') + '" a été annulée et remboursée par l\'équipe GENESIS.' + (_clawbackNeeded ? ' Le montant correspondant a été débité de votre Wallet GENESIS.' : ''),
+                notifyUser(ptnrEmail, 'partner', 'mission_cancelled', _debt > 0 ? 'Somme à rembourser' : 'Mission annulée',
+                    _debt > 0 ? _partnerDebtMessage(order, _debt) : 'La mission "' + (order.product_name || 'Prestation') + '" a été annulée et remboursée par l\'équipe GENESIS.' + (_clawbackNeeded ? ' Le montant correspondant a été débité de votre Wallet GENESIS.' : ''),
                     '#partner:mission:' + orderId);
             }
         }
@@ -6462,23 +6546,18 @@ app.post('/api/orders/:orderId/cancel-refund', async function(req, res) {
         // Si le wallet du prestataire a été crédité (validate-delivery), tenter un clawback.
         // L'argent est encore dans le wallet GENESIS du prestataire (pas encore retiré vers sa banque).
         var _clawbackNeeded = partnerWalletCredited;
+        var _debt = 0, _debtPartner = null;
         var _clawbackOk = false;
         var _clawbackPartnerId = null;
         if (_clawbackNeeded && dispatch) {
             _clawbackPartnerId = dispatch.claimed_by_partner_id || dispatch.partner_id;
             if (_clawbackPartnerId) {
                 var _clawAmt = _partnerDepositShare(order, dispatch);
-                var _clawResult = debitPartnerWallet(_clawbackPartnerId, _clawAmt,
+                var _clawResult = reclaimFromPartner(_clawbackPartnerId, _clawAmt,
                     'Clawback — annulation par client (' + orderId + ')', orderId);
-                _clawbackOk = _clawResult.ok;
-                if (!_clawbackOk) {
-                    // Solde insuffisant (prestataire a déjà retiré) → admin doit gérer
-                    console.warn('[CANCEL-REFUND] Clawback impossible — solde wallet insuffisant pour', _clawbackPartnerId, '(solde:', _clawResult.balance, ')');
-                    notifyUser(null, 'admin', 'clawback_needed',
-                        'Clawback manuel requis',
-                        'Commande ' + orderId + ' — client a annulé mais le partenaire (' + _clawbackPartnerId + ') a déjà retiré son paiement. Remboursement client à effectuer manuellement.',
-                        '/admin.html#payouts');
-                }
+                _clawbackOk = true;
+                _debt = _clawResult.debt;
+                _debtPartner = _clawbackPartnerId;
             }
         }
 
@@ -6511,6 +6590,7 @@ app.post('/api/orders/:orderId/cancel-refund', async function(req, res) {
 
         // Rembourser (Stripe cancel/refund ou PayPal ou route admin)
         var refundOk = await refundClientOrder(order);
+        _alertPartnerDebt(orderId, _debtPartner, _debt, refundOk);
 
         // Si clawback effectué, réinitialiser les flags de paiement partenaire
         if (_clawbackNeeded && _clawbackOk) {
@@ -6527,7 +6607,7 @@ app.post('/api/orders/:orderId/cancel-refund', async function(req, res) {
                 ? 'Le client a annulé la mission "' + (order.product_name || 'Prestation') + '" — la prestation n\'avait pas encore été livrée. Aucune pénalité.'
                 : 'Le client a annulé la mission "' + (order.product_name || 'Prestation') + '" avant acceptation.';
             if (ptnrEmail) {
-                notifyUser(ptnrEmail, 'partner', 'mission_cancelled', 'Mission annulée', _notifMsg, '#partner:mission:' + orderId);
+                notifyUser(ptnrEmail, 'partner', 'mission_cancelled', _debt > 0 ? 'Somme à rembourser' : 'Mission annulée', _debt > 0 ? _partnerDebtMessage(order, _debt) : _notifMsg, '#partner:mission:' + orderId);
             }
         }
 
@@ -18092,6 +18172,7 @@ app.post('/api/coworking/partner/bookings/:orderId/cancel', authenticatePartner,
 
 // Annulation commune (client ou espace) : mission annulée, gain « en attente » retiré, remboursement.
 async function cwCancelAndRefund(order, by) {
+    var _cwDebt = 0, _cwDebtPartner = null;
     var dispatches = loadDispatches();
     var dIdx = dispatches.findIndex(function(d) { return d.order_id === order.id && d.status !== 'cancelled'; });
     if (dIdx !== -1) {
@@ -18101,10 +18182,9 @@ async function cwCancelAndRefund(order, by) {
         var _cwPaidOut = getOrderById(order.id);
         if (_cwPaidOut && _cwPaidOut.partner_paid_out) {
             var _cwClawId = disp.claimed_by_partner_id || disp.partner_id;
-            var _cwClaw = debitPartnerWallet(_cwClawId, _partnerDepositShare(_cwPaidOut, disp), 'Clawback — annulation réservation coworking (' + order.id + ')', order.id);
-            if (!_cwClaw.ok) notifyUser(null, 'admin', 'clawback_needed', 'Clawback manuel requis',
-                'Réservation coworking ' + order.id + ' annulée, mais l’espace (' + _cwClawId + ') a déjà retiré l’acompte. Récupération à effectuer manuellement.', '/admin.html#payouts');
-            else updateOrder(order.id, { partner_paid_out: false });
+            var _cwClaw = reclaimFromPartner(_cwClawId, _partnerDepositShare(_cwPaidOut, disp), 'Clawback — annulation réservation coworking (' + order.id + ')', order.id);
+            _cwDebt = _cwClaw.debt; _cwDebtPartner = _cwClawId;
+            updateOrder(order.id, { partner_paid_out: false });
         }
         dispatches[dIdx] = Object.assign({}, disp, { status: 'cancelled', mission_status: 'cancelled', cancelled_at: new Date().toISOString(), cancelled_reason: 'coworking_cancelled_by_' + by });
         saveDispatches(dispatches);
@@ -18113,6 +18193,8 @@ async function cwCancelAndRefund(order, by) {
     var fresh = getOrderById(order.id) || order;
     updateOrder(order.id, { coworking: Object.assign({}, fresh.coworking, { cancelled_by: by, cancelled_at: new Date().toISOString() }) });
     var refunded = await refundClientOrder(getOrderById(order.id) || order);
+    _alertPartnerDebt(order.id, _cwDebtPartner, _cwDebt, refunded);
+    if (_cwDebt > 0) { var _cwPt = getPartnerById(_cwDebtPartner); if (_cwPt && _cwPt.email) notifyUser(_cwPt.email, 'partner', 'wallet_debt', 'Somme à rembourser', _partnerDebtMessage(order, _cwDebt), '#partner:home'); }
     updateOrder(order.id, { refund_reason: by === 'partner' ? 'Annulation par l\'espace coworking' : 'Annulation par le client (plus de 24 h avant)' });
     return { refunded: refunded };
 }
@@ -21324,7 +21406,8 @@ function buildJeremieSystemPrompt(person, personType, language) {
         'pour chaque prestation : paiement unique (verse au prestataire seulement apres que le client a valide la livraison, ou ' +
         '7 jours apres sa declaration de fin sans contestation), acompte + solde (l\'acompte est verse des qu\'il accepte la ' +
         'mission, le reste apres validation), ou plusieurs fois par mensualites (chaque echeance est versee des qu\'elle est ' +
-        'payee). Commission GENESIS : ' + GENESIS_TIER_BENEFITS[null].commissionPct + '% fixe sur chaque paiement, ' +
+        'payee). Si le client annule avant validation alors que le prestataire a deja retire l\'argent, la somme est retenue sur ses prochains gains ; ' +
+        'apres 30 jours GENESIS peut la reclamer et suspendre les nouvelles missions. Commission GENESIS : ' + GENESIS_TIER_BENEFITS[null].commissionPct + '% fixe sur chaque paiement, ' +
         'identique pour tous les prestataires quel que soit leur badge. Sur l\'accueil prestataire, "Revenus generes" = ' +
         'ce qu\'il a reellement touche, "Commissions versees" = la part revenue a GENESIS ; les deux sont suivis ' +
         'separement, la seconde n\'est jamais deduite de la premiere. Wallet GENESIS : retrait a partir de 20 EUR, vers ' +

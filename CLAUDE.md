@@ -534,3 +534,6 @@ Réglé en une fois : tout est conservé jusqu’à la validation. Acompte : ver
 
 ## Contrat de partenariat v5 (2026-12-20) : versions par signataire
 `server/contracts.js` : `PARTNERSHIP_CLAUSES` = v4 (FIGÉ, contrats déjà signés) ; `PARTNERSHIP_CLAUSES_V5` = articles 2, 7 et 8 réécrits (versement selon le mode de paiement), pour les NOUVEAUX signataires. Toujours passer par `partnershipVersionFor(partner)` / `partnershipClauses(version)`. Une v6 = nouveau jeu de clauses, jamais modifier un texte signé. Le contrat de prestation garde `CONTRACT_VERSION`.
+
+## Sommes dues par un prestataire (2026-12-20, contrat de partenariat v6)
+Une reprise après remboursement client passe par `reclaimFromPartner()` (jamais `debitPartnerWallet`, qui ne prend rien si le solde est insuffisant) : le manque devient `wallet.debts`, retenu par `applyWalletDebts` dans `saveWallets` sur les prochains gains ; `processWalletDebts` alerte l’admin après 30 jours (la suspension reste une décision manuelle). Ne jamais demander à l’admin de rembourser à la main un client déjà remboursé. Contrat : v4 et v5 figés, v6 = v5 + cette règle. Test : scratchpad `debt_test.js`.

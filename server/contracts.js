@@ -205,7 +205,7 @@ var PARTNERSHIP_CLAUSES = [
 // Le moment du versement dépend du mode de paiement (v4 promettait à tort « protégé jusqu’à la
 // validation » dans tous les cas). v5 = NOUVEAUX prestataires seulement : un prestataire qui a déjà
 // signé garde sa version (PARTNERSHIP_CLAUSES ci-dessus, à ne plus modifier).
-var PARTNERSHIP_VERSION = 'v5-2026';
+var PARTNERSHIP_VERSION = 'v6-2026';
 var PARTNERSHIP_V5_BODIES = {
     fonctionnement: "FA GENESIS est une plateforme de mise en relation entre des professionnels indépendants (prestataires) et des clients (particuliers, étudiants, entreprises). GENESIS agit en qualité d'intermédiaire de confiance et de gestionnaire des paiements. Le système GENESIS SAFE™ sécurise les paiements effectués sur la plateforme, selon le mode de paiement de chaque prestation, dans les conditions de l’Article 7. Le Prestataire reste juridiquement un professionnel indépendant ; aucun lien de subordination n'existe entre lui et GENESIS.",
     genesis_safe: "Les paiements des clients sont sécurisés par GENESIS SAFE™. Le moment du versement au Prestataire dépend du mode de paiement de la prestation : (1) paiement en une fois : la somme est conservée par GENESIS SAFE™ jusqu’à la validation de la livraison par le client, ou jusqu’à l’expiration d’un délai de 7 jours sans contestation après la déclaration de fin de prestation ; (2) acompte et solde : l’acompte est versé au Prestataire dès qu’il accepte la mission ; le solde est conservé jusqu’à la validation de la livraison, dans les mêmes conditions ; (3) paiement en plusieurs fois : chaque échéance est versée au Prestataire dès son règlement par le client. Pour une réservation de coworking, la validation du code d’arrivée déclenche le versement. Tant que le client n’a pas validé la prestation, il peut annuler sa commande et être remboursé. Les sommes déjà versées au Prestataire pour cette commande, acompte et échéances compris, sont alors reprises sur son Wallet GENESIS. En cas de litige non résolu par la médiation interne, GENESIS peut décider d’un remboursement partiel ou total au client. Le Prestataire accepte ce mécanisme comme condition d’utilisation de la plateforme.",
@@ -214,12 +214,18 @@ var PARTNERSHIP_V5_BODIES = {
 var PARTNERSHIP_CLAUSES_V5 = PARTNERSHIP_CLAUSES.map(function(c) {
     return PARTNERSHIP_V5_BODIES[c.id] ? { id: c.id, title: c.title, body: PARTNERSHIP_V5_BODIES[c.id] } : c;
 });
+// v6 (2026-12-20, validé par FA GENESIS) = v5 + ce qui se passe quand le Wallet ne suffit pas.
+var PARTNERSHIP_V6_ADD = "Si le solde du Wallet est insuffisant, la somme manquante reste due par le Prestataire et est retenue sur ses prochains gains. À défaut de remboursement complet sous 30 jours, GENESIS peut lui en demander le paiement et suspendre l’attribution de nouvelles missions.";
+var PARTNERSHIP_CLAUSES_V6 = PARTNERSHIP_CLAUSES_V5.map(function(c) {
+    return c.id === 'genesis_safe' ? { id: c.id, title: c.title, body: c.body.replace('En cas de litige non résolu', PARTNERSHIP_V6_ADD + ' En cas de litige non résolu') } : c;
+});
 // Version applicable à un prestataire : la sienne s'il a déjà signé, sinon la dernière.
 function partnershipVersionFor(partner) {
     return partner && partner.contract_signed ? (partner.contract_version || 'v4-2026') : PARTNERSHIP_VERSION;
 }
 function partnershipClauses(version) {
-    return version === PARTNERSHIP_VERSION ? PARTNERSHIP_CLAUSES_V5 : PARTNERSHIP_CLAUSES;
+    if (version === 'v6-2026') return PARTNERSHIP_CLAUSES_V6;
+    return version === 'v5-2026' ? PARTNERSHIP_CLAUSES_V5 : PARTNERSHIP_CLAUSES;
 }
 
 
