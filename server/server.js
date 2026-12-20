@@ -20510,7 +20510,7 @@ function buildPartnerSpaceGuide() {
     var g = [];
     g.push('GUIDE COMPLET DE L\'ESPACE PRESTATAIRE (utilise-le pour expliquer comment faire ; cite les noms exacts des onglets, sections et boutons) :');
     g.push('NAVIGATION : barre du bas a 5 onglets : Accueil, Missions, Messages, Wallet, Profil. Le Profil regroupe trois sections : MON ACTIVITE, MON PROFIL et MON RESEAU.');
-    g.push('ACCUEIL : alertes, "Revenus generes" et "Commissions versees", puis "Mes tarifs & prestations". Pour creer une prestation : onglet de la categorie de clients (Etudiant, Particulier, Entreprise, Promo), "Ajouter une prestation", nom, details (avantages), prix en EUR ou "Devis" (tarif sur devis), photo (toucher le carre photo), mode de paiement GENESIS SAFE (1 fois ; Acompte + reste, avec le % paye a la commande ; Plusieurs fois, de 2 a 8 mensualites), remise facultative, puis TOUJOURS "Enregistrer mes prestations" en bas, sinon rien n\'est sauvegarde. Les photos sont verifiees automatiquement : aucun numero, e-mail ni lien ecrit sur une image (refusee sinon). Le lien "Vous exercez plusieurs metiers ?" mene a Profil > Mes metiers (ajouter des metiers secondaires et choisir le metier de chaque prestation ; sur la fiche publique, les prestations sont classees par metier, sous un titre par metier, le metier parcouru par le client en premier ; une prestation sans metier choisi est rangee sous le metier principal).');
+    g.push('ACCUEIL : alertes, "Revenus generes" et "Commissions versees", puis "Mes tarifs & prestations". Pour creer une prestation : onglet de la categorie de clients (Etudiant, Particulier, Entreprise, Promo), "Ajouter une prestation", nom, details (avantages), prix en EUR ou "Devis" (tarif sur devis), photo (toucher le carre photo), mode de paiement GENESIS SAFE (1 fois ; Acompte + reste, avec le % paye a la commande ; Plusieurs fois, de 2 a 8 mensualites), remise facultative, puis TOUJOURS "Enregistrer mes prestations" en bas, sinon rien n\'est sauvegarde. Les photos sont verifiees automatiquement : aucun numero, e-mail ni lien ecrit sur une image (refusee sinon). Une photo peut aussi etre refusee par l\'equipe GENESIS (coordonnees, lien, QR code ou reseau social visibles ; image sans rapport avec l\'activite ; image floue ou illisible ; contenu inapproprie) : le prestataire recoit une notification et un e-mail avec le nom de la prestation et le motif ; la photo porte la mention "Refusee" et n\'est pas visible des clients, la prestation reste en ligne ; il suffit de toucher le carre photo pour la remplacer puis "Enregistrer mes prestations". Le lien "Vous exercez plusieurs metiers ?" mene a Profil > Mes metiers (ajouter des metiers secondaires et choisir le metier de chaque prestation ; sur la fiche publique, les prestations sont classees par metier, sous un titre par metier, le metier parcouru par le client en premier ; une prestation sans metier choisi est rangee sous le metier principal).');
     g.push('MISSIONS - DEUX CAS. 1) Commande directe (le client a paye une prestation a prix fixe) : notification "Nouvelle commande", le prestataire a 24 h pour accepter ou refuser ; en cas de refus ou sans reponse, le client est rembourse automatiquement. Une fois acceptee, la mission est en cours ; en mode Acompte + reste, l\'acompte est verse des l\'acceptation ; en paiement en 1 fois, l\'argent reste dans GENESIS SAFE jusqu\'a la validation du client. ' +
         '2) Demande de devis : carte "Nouvelle demande" (description, budget, date souhaitee) ; "Accepter" puis envoyer la proposition : lignes (intitule + montant), delai en jours, nombre de revisions incluses, mode de paiement, notes, puis "ENVOYER LA PROPOSITION". Le client signe le contrat GENESIS puis paie, et la mission demarre. Si le client refuse, une nouvelle proposition peut etre envoyee. ' +
         'Il faut repondre dans son temps de reponse annonce (Profil > Temps de reponse, 24 h par defaut, entre 6 h et 48 h), sinon Jeremie transmet la demande a d\'autres prestataires du meme secteur. Les demandes transmises par Jeremie portent la mention "Transmise par Jeremie IA" avec un resume : on a ' + QUOTE_TRANSFER_ROUND_HOURS + ' h pour accepter, puis le client choisit parmi ceux qui ont accepte. Des filtres par statut sont en haut de l\'ecran Missions.');
@@ -30775,16 +30775,86 @@ app.post('/api/admin/image-moderation/rescan', function(req, res) {
     }
 });
 
+// Refus d'une image par l'admin : motif choisi dans une liste fermée (texte envoyé tel quel au
+// prestataire, traduit dans app-i18n-dict-*.js) + précision libre facultative (obligatoire pour « other »).
+var IMAGE_REJECT_REASONS = {
+    contact: 'coordonnées, lien, QR code ou réseau social visibles',
+    unrelated: 'image sans rapport avec votre activité',
+    quality: 'image floue ou illisible',
+    inappropriate: 'contenu inapproprié',
+    other: ''
+};
+// Images visées (prestation ou portfolio) d'un prestataire, avec leur objet de modération.
+function _imageRejectTargets(p, items) {
+    var out = [];
+    (items || []).forEach(function(x) {
+        if (!x || !x.itemId) return;
+        if (x.context === 'service') {
+            var sv = (p.services || []).find(function(y) { return y && y.id === x.itemId; });
+            if (sv && sv.image_moderation) out.push({ context: 'service', itemId: sv.id, label: String(sv.label || '').slice(0, 80), mod: sv.image_moderation });
+        } else if (x.context === 'portfolio') {
+            var it = (p.portfolio || []).find(function(y) { return y && y.id === x.itemId; });
+            if (it && it.moderation) out.push({ context: 'portfolio', itemId: it.id, label: '', mod: it.moderation });
+        }
+    });
+    return out;
+}
+// UNE notification (push + cloche) et UN e-mail pour toutes les images visées : nom de la prestation,
+// motif, précision de l'équipe, lien vers l'écran où la remplacer.
+function notifyImageRejected(p, targets, reason, note) {
+    var why = IMAGE_REJECT_REASONS[reason] || '';
+    note = String(note || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    var allPf = targets.every(function(t) { return t.context === 'portfolio'; });
+    var link = allPf ? '#partner:portfolio' : '#partner:prestations';
+    var reasonPart = why ? ' (' + why + ')' : '';
+    var title, body;
+    if (targets.length === 1 && !allPf) {
+        title = 'Photo de prestation refusée';
+        body = 'La photo de votre prestation « ' + (targets[0].label || 'Sans titre') + ' » n’est pas conforme à la politique de GENESIS' + reasonPart + '. Elle n’est pas visible par les clients : remplacez-la dans Mes tarifs & prestations.';
+    } else if (targets.length === 1) {
+        title = 'Photo du portfolio refusée';
+        body = 'Une photo de votre portfolio n’est pas conforme à la politique de GENESIS' + reasonPart + '. Elle n’est pas visible par les clients : remplacez-la dans votre portfolio.';
+    } else {
+        title = 'Photos refusées';
+        body = targets.length + ' photos ne sont pas conformes à la politique de GENESIS' + reasonPart + '. Elles ne sont pas visibles par les clients : remplacez-les depuis votre espace prestataire.';
+    }
+    if (note) body += ' Précision de l’équipe GENESIS : ' + note;
+    notifyUser(p.email, 'partner', 'image_moderation', title, body, '/app.html' + link, { jeremie: false });
+    var items = targets.map(function(t) { return t.context === 'service' ? 'Photo de la prestation « ' + (t.label || 'Sans titre') + ' »' : 'Photo du portfolio'; });
+    return emailService.sendPartnerImageRejectedEmail(p, { items: items, reason: why, note: note, link: link })
+        .catch(function(e) { console.error('[IMAGE-REFUS] E-mail non envoyé :', e.message); return { success: false }; });
+}
+function _imageRejectInput(b) {
+    var reason = b.reason == null || b.reason === '' ? 'other' : String(b.reason);
+    if (!Object.prototype.hasOwnProperty.call(IMAGE_REJECT_REASONS, reason)) return { error: 'Motif invalide' };
+    var note = String(b.note || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (reason === 'other' && !note && b.reason) return { error: 'Précisez le motif du refus.' };
+    return { reason: reason, note: note };
+}
+function _markImageRejectNotified(targets, reason, note, adminEmail) {
+    var at = new Date().toISOString();
+    targets.forEach(function(t) {
+        t.mod.reject_reason = reason;
+        t.mod.reject_note = note || '';
+        t.mod.notified_at = at;
+        t.mod.notified_by = adminEmail || 'admin';
+        t.mod.notify_count = (t.mod.notify_count || 0) + 1;
+    });
+}
+
 /**
- * POST /api/admin/image-moderation/decide  { partnerId, context: 'portfolio'|'service', itemId, decision: 'approve'|'reject' }
+ * POST /api/admin/image-moderation/decide  { partnerId, context: 'portfolio'|'service', itemId, decision: 'approve'|'reject', reason?, note? }
  * Valide (l'image devient visible des clients) ou refuse (elle reste masquée, le prestataire est
- * prévenu et peut téléverser une version corrigée). L'image d'origine n'est jamais modifiée.
+ * prévenu — notification + e-mail avec le nom de la prestation et le motif — et peut téléverser une
+ * version corrigée). L'image d'origine n'est jamais modifiée.
  */
 app.post('/api/admin/image-moderation/decide', function(req, res) {
     try {
         if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Forbidden' });
         var b = req.body || {};
         if (['approve', 'reject'].indexOf(b.decision) === -1) return res.status(400).json({ error: 'Décision invalide' });
+        var rej = b.decision === 'reject' ? _imageRejectInput(b) : null;
+        if (rej && rej.error) return res.status(400).json({ error: rej.error });
         var partners = loadPartners();
         var p = partners.find(function(x) { return x.id === b.partnerId; });
         if (!p) return res.status(404).json({ error: 'Prestataire introuvable' });
@@ -30800,15 +30870,55 @@ app.post('/api/admin/image-moderation/decide', function(req, res) {
         target.status = b.decision === 'approve' ? 'approved' : 'rejected';
         target.reviewedAt = new Date().toISOString();
         target.reviewedBy = (req.admin && req.admin.email) || 'admin';
+        var rejTargets = null;
+        if (b.decision === 'reject') {
+            rejTargets = _imageRejectTargets(p, [{ context: b.context, itemId: b.itemId }]);
+            _markImageRejectNotified(rejTargets, rej.reason, rej.note, target.reviewedBy);
+        }
         p.updatedAt = new Date().toISOString();
         savePartners(partners);
-        var link = b.context === 'portfolio' ? '#partner:portfolio' : '#partner:profile';
         if (b.decision === 'approve') {
-            notifyUser(p.email, 'partner', 'image_moderation', 'Image validée', 'Votre image a été validée par l\'équipe GENESIS : elle est maintenant visible par les clients.', link);
+            var link = b.context === 'portfolio' ? '#partner:portfolio' : '#partner:prestations';
+            notifyUser(p.email, 'partner', 'image_moderation', 'Image validée', 'Votre image a été validée par l\'équipe GENESIS : elle est maintenant visible par les clients.', '/app.html' + link);
         } else {
-            notifyUser(p.email, 'partner', 'image_moderation', 'Image refusée', imageModeration.MESSAGE_BLOCKED, link);
+            notifyImageRejected(p, rejTargets, rej.reason, rej.note);
         }
         res.json({ ok: true, status: target.status });
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+/**
+ * POST /api/admin/image-moderation/notify  { partnerId, items: [{context, itemId}], reason, note? }
+ * Prévient le prestataire pour des images DÉJÀ refusées (ex. refusées avant l'envoi du motif) :
+ * une seule notification + un seul e-mail pour toutes. Seules les images au statut « rejected »
+ * comptent ; 409 si toutes ont déjà été signalées il y a moins de 24 h.
+ */
+app.post('/api/admin/image-moderation/notify', function(req, res) {
+    try {
+        if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Forbidden' });
+        var b = req.body || {};
+        if (!b.reason) return res.status(400).json({ error: 'Choisissez un motif.' });
+        var rej = _imageRejectInput(b);
+        if (rej.error) return res.status(400).json({ error: rej.error });
+        var partners = loadPartners();
+        var p = partners.find(function(x) { return x.id === b.partnerId; });
+        if (!p) return res.status(404).json({ error: 'Prestataire introuvable' });
+        if (!p.email) return res.status(400).json({ error: 'Ce prestataire n’a pas d’adresse e-mail.' });
+        var items = Array.isArray(b.items) ? b.items.slice(0, 30) : [];
+        var targets = _imageRejectTargets(p, items).filter(function(t) { return t.mod.status === 'rejected'; });
+        if (!targets.length) return res.status(404).json({ error: 'Aucune photo refusée à signaler.' });
+        var dayAgo = Date.now() - 24 * 3600000;
+        if (targets.every(function(t) { return Date.parse(t.mod.notified_at || '') > dayAgo; })) {
+            return res.status(409).json({ error: 'Ce prestataire a déjà été prévenu pour ces photos il y a moins de 24 h.' });
+        }
+        _markImageRejectNotified(targets, rej.reason, rej.note, (req.admin && req.admin.email) || 'admin');
+        p.updatedAt = new Date().toISOString();
+        savePartners(partners);
+        Promise.resolve(notifyImageRejected(p, targets, rej.reason, rej.note)).then(function(r) {
+            res.json({ ok: true, count: targets.length, email: !!(r && r.success), notified_at: targets[0].mod.notified_at });
+        });
     } catch (e) {
         res.status(500).json({ error: e.message });
     }

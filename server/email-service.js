@@ -1964,6 +1964,29 @@ async function sendPartnerProfileReminderEmail(partner, o) {
         o.pricesMissing ? 'Ajoutez vos prestations' : 'Complétez votre profil', content, 'Email relance profil (' + items.length + ' élément(s))');
 }
 
+// Photo(s) refusée(s) par l'équipe : o = { items: [libellés], reason: motif ou '', note: précision ou '',
+// link: '#partner:prestations' | '#partner:portfolio' }.
+async function sendPartnerImageRejectedEmail(partner, o) {
+    o = o || {};
+    const frontUrl = process.env.FRONT_URL || 'https://fagenesis.com';
+    const p = 'margin: 0 0 18px 0; font-size: 16px; color: #333333; line-height: 1.6;';
+    var items = (o.items || []).filter(Boolean);
+    var many = items.length > 1;
+    var box = '<p style="margin: 0 0 12px 0; font-weight: 700; color: #000; font-size: 16px;">' + (many ? 'Photos concernées :' : 'Photo concernée :') + '</p>' + _reminderList(items);
+    if (o.reason) box += '<p style="margin: 14px 0 0 0; color: #333; font-size: 15px; line-height: 1.6;"><strong>Motif :</strong> ' + escapeHtml(o.reason) + '</p>';
+    if (o.note) box += '<p style="margin: 10px 0 0 0; color: #333; font-size: 15px; line-height: 1.6;"><strong>Précision de l’équipe GENESIS :</strong> ' + escapeHtml(o.note) + '</p>';
+    const content = '<p style="' + p + '">Bonjour ' + escapeHtml(partner.prenom || '') + ',</p>'
+        + '<p style="' + p + '">' + (many
+            ? 'Notre équipe a examiné vos photos : elles ne sont pas conformes à la politique de GENESIS et ne sont pas visibles par les clients.'
+            : 'Notre équipe a examiné votre photo : elle n’est pas conforme à la politique de GENESIS et n’est pas visible par les clients.') + '</p>'
+        + '<div style="background-color: #FFF9E6; border-left: 4px solid #FFD700; padding: 18px 20px; margin: 22px 0; border-radius: 8px;">' + box + '</div>'
+        + '<p style="' + p + '">' + (many ? 'Vous pouvez les remplacer à tout moment depuis l’application GENESIS, dans votre espace prestataire.' : 'Vous pouvez la remplacer à tout moment depuis l’application GENESIS, dans votre espace prestataire.') + '</p>'
+        + _reminderButton(frontUrl + '/app.html' + (o.link || '#partner:prestations'), many ? 'Remplacer mes photos' : 'Remplacer ma photo')
+        + _reminderFooter();
+    return _sendPartnerMail(partner, many ? 'Photos refusées sur GENESIS' : 'Photo refusée sur GENESIS',
+        many ? 'Photos refusées' : 'Photo refusée', content, 'Email photo refusée (' + items.length + ')');
+}
+
 // Prestataires historiques (inscrits avant la vérification) qui ont reçu la demande de justificatifs
 // le 2026-11-11 : la vérification devient facultative pour eux (décision de FA GENESIS).
 async function sendPartnerVerificationOptionalEmail(partner) {
@@ -2989,6 +3012,7 @@ module.exports = {
     sendPartnerAddServicesEmail,
     sendPartnerVerificationReminderEmail,
     sendPartnerProfileReminderEmail,
+    sendPartnerImageRejectedEmail,
     htmlToText,
     sendPartnerWelcomeEmail,
     sendQuoteToClient,

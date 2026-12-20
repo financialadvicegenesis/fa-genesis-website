@@ -5483,7 +5483,8 @@
                     var isQuote = sv.pricing_type === 'quote';
                     var price = isQuote ? 'Sur devis' : (parseFloat(sv.price) || 0) + ' €';
                     var disc = (!isQuote && sv.discount_pct) ? ' <span style="color:#4ade80;">-' + sv.discount_pct + ' %' + (sv.discount_ends_at ? ' jusqu’au ' + new Date(sv.discount_ends_at).toLocaleDateString('fr-FR') : '') + '</span>' : '';
-                    var mod = sv.image_moderation && sv.image_moderation.status && sv.image_moderation.status !== 'approved' ? ' <span style="color:#fbbf24;">(photo ' + (sv.image_moderation.status === 'pending' ? 'à vérifier' : 'refusée') + ')</span>' : '';
+                    var im = sv.image_moderation || {};
+                    var mod = im.status && im.status !== 'approved' ? ' <span style="color:#fbbf24;">(photo ' + (im.status === 'pending' ? 'à vérifier' : 'refusée' + (im.notified_at ? ', prestataire prévenu le ' + new Date(im.notified_at).toLocaleDateString('fr-FR') : ', prestataire pas encore prévenu')) + ')</span>' : '';
                     var pay = SVC_PAY_ADMIN[sv.payment_mode || 'single'] || '';
                     if (sv.payment_mode === 'deposit_balance' && sv.deposit_pct != null) pay += ' (' + sv.deposit_pct + ' %)';
                     if (sv.payment_mode === 'installments' && sv.installment_count) pay += ' (' + sv.installment_count + ' fois)';
@@ -5497,6 +5498,16 @@
                         + (feats ? '<ul style="color:#ccc;font-size:11.5px;margin:6px 0 0 16px;padding:0;list-style:disc;">' + feats + '</ul>' : '')
                         + '</div></div>';
                 }).join('') + '</div>';
+            }
+            window._svcAdminPartner = p;
+            var rejected = _rejectedImagesOf(p);
+            if (rejected.length) {
+                var notNotified = rejected.filter(function(x) { return !x.mod.notified_at; }).length;
+                h += '<div style="border-top:1px solid #2a2a2a;padding-top:10px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">'
+                    + '<span style="color:#fca5a5;font-size:12px;font-weight:700;"><i class="fas fa-ban" style="margin-right:5px;"></i>' + rejected.length + ' photo(s) refusée(s)' + (notNotified ? ', dont ' + notNotified + ' sans message au prestataire' : '') + '</span>'
+                    + '<button type="button" onclick="notifyRejectedImages(\'' + String(p.id).replace(/'/g, '') + '\')" style="background:transparent;color:#FFD700;border:1.5px solid #FFD700;border-radius:12px;padding:8px 14px;font-weight:900;font-size:12px;cursor:pointer;"><i class="fas fa-paper-plane" style="margin-right:6px;"></i>Prévenir du refus (notification + e-mail)</button>'
+                    + '<span id="imgRejMsg" style="font-size:11.5px;color:#999;"></span>'
+                    + '</div>';
             }
             if (gaps.length) {
                 h += '<div style="border-top:1px solid #2a2a2a;padding-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">'
@@ -9178,19 +9189,117 @@
                     el.innerHTML = '<div style="color:#f03e3e;padding:12px;">Impossible de charger les images en attente.</div>';
                 });
         }
+        // Motifs de refus d'une image : mêmes clés que IMAGE_REJECT_REASONS (server.js) ; le texte
+        // entre parenthèses est celui que reçoit le prestataire.
+        var IMG_REJECT_REASONS = [
+            { key: 'contact', label: 'Coordonnées, lien, QR code ou réseau social visibles' },
+            { key: 'unrelated', label: 'Image sans rapport avec son activité' },
+            { key: 'quality', label: 'Image floue ou illisible' },
+            { key: 'inappropriate', label: 'Contenu inapproprié' },
+            { key: 'other', label: 'Autre motif (à préciser)' }
+        ];
+        // Fenêtre « motif du refus » : opts = { title, sub, confirmLabel, onConfirm(reason, note, close, showError) }.
+        function _imgRejectDialog(opts) {
+            var old = document.getElementById('imgRejectDlg');
+            if (old) old.remove();
+            var ov = document.createElement('div');
+            ov.id = 'imgRejectDlg';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:100050;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;';
+            var radios = IMG_REJECT_REASONS.map(function(r, i) {
+                return '<label style="display:flex;gap:10px;align-items:center;justify-content:flex-start;text-align:left;padding:10px 12px;border:1px solid #2a2a2a;border-radius:12px;margin-bottom:8px;cursor:pointer;color:#e5e5e5;font-size:13px;font-weight:600;">'
+                    + '<input type="radio" name="imgRejReason" value="' + r.key + '"' + (i === 0 ? ' checked' : '') + ' style="width:16px;height:16px;min-width:16px;flex:0 0 16px;margin:0;padding:0;accent-color:#FFD700;">'
+                    + '<span style="flex:1;text-align:left;">' + r.label + '</span></label>';
+            }).join('');
+            ov.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="imgRejTitle" style="background:#111;border:1px solid #333;border-radius:20px;max-width:460px;width:100%;padding:20px;max-height:90vh;overflow:auto;">'
+                + '<div id="imgRejTitle" style="color:#fff;font-weight:900;font-size:16px;margin-bottom:4px;">' + _escHtml(opts.title || 'Refuser cette photo') + '</div>'
+                + (opts.sub ? '<div style="color:#aaa;font-size:12.5px;margin-bottom:14px;">' + _escHtml(opts.sub) + '</div>' : '')
+                + '<div style="color:#FFD700;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px;">Motif envoyé au prestataire</div>'
+                + radios
+                + '<label for="imgRejNote" style="display:block;color:#aaa;font-size:12px;font-weight:700;margin:12px 0 6px;">Précision (facultative, obligatoire pour « Autre »)</label>'
+                + '<textarea id="imgRejNote" maxlength="300" rows="3" placeholder="Ex. : le numéro de téléphone apparaît en bas de l’affiche." style="width:100%;box-sizing:border-box;background:#0a0a0a;color:#eee;border:1px solid #333;border-radius:14px;padding:10px 12px;font-size:13px;resize:vertical;"></textarea>'
+                + '<div style="color:#888;font-size:11.5px;margin-top:8px;">Le prestataire reçoit une notification et un e-mail avec le nom de la prestation, ce motif et un lien pour remplacer la photo.</div>'
+                + '<div id="imgRejErr" style="color:#f87171;font-size:12px;font-weight:700;margin-top:8px;min-height:1em;"></div>'
+                + '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap;">'
+                + '<button type="button" id="imgRejCancel" class="btn-ghost" style="border-radius:12px;padding:10px 16px;font-weight:800;font-size:13px;cursor:pointer;">Annuler</button>'
+                + '<button type="button" id="imgRejOk" style="background:#FFD700;color:#0a0a0a;border:none;border-radius:12px;padding:10px 16px;font-weight:900;font-size:13px;cursor:pointer;"><i class="fas fa-paper-plane" style="margin-right:6px;"></i>' + _escHtml(opts.confirmLabel || 'Refuser et prévenir') + '</button>'
+                + '</div></div>';
+            document.body.appendChild(ov);
+            var close = function() { ov.remove(); document.removeEventListener('keydown', onKey); };
+            var onKey = function(ev) { if (ev.key === 'Escape') close(); };
+            document.addEventListener('keydown', onKey);
+            ov.addEventListener('click', function(ev) { if (ev.target === ov) close(); });
+            document.getElementById('imgRejCancel').onclick = close;
+            var okBtn = document.getElementById('imgRejOk');
+            var showError = function(msg) { document.getElementById('imgRejErr').textContent = msg || ''; okBtn.disabled = false; okBtn.style.opacity = ''; };
+            okBtn.onclick = function() {
+                var sel = ov.querySelector('input[name="imgRejReason"]:checked');
+                var reason = sel ? sel.value : 'contact';
+                var note = (document.getElementById('imgRejNote').value || '').trim();
+                if (reason === 'other' && !note) { showError('Précisez le motif du refus.'); return; }
+                okBtn.disabled = true; okBtn.style.opacity = '.6';
+                opts.onConfirm(reason, note, close, showError);
+            };
+            okBtn.focus();
+        }
         function _decideImageModeration(i, decision) {
             var it = (window._imageModerationItems || [])[i];
             if (!it) return;
-            if (decision === 'reject' && !confirm('Refuser cette image ? Elle restera masquée et le prestataire sera invité à en envoyer une autre.')) return;
-            var tok = localStorage.getItem('fa_genesis_admin_token') || '';
-            fetch(API_BASE_URL + '/api/admin/image-moderation/decide', {
-                method: 'POST',
-                headers: { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ partnerId: it.partnerId, context: it.context, itemId: it.itemId, decision: decision })
-            }).then(function(r) { return r.json(); }).then(function(d) {
-                if (d.ok) _loadImageModeration();
-                else alert(d.error || 'Erreur');
-            }).catch(function() { alert('Erreur réseau'); });
+            var send = function(extra, close, showError) {
+                var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+                fetch(API_BASE_URL + '/api/admin/image-moderation/decide', {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' },
+                    body: JSON.stringify(Object.assign({ partnerId: it.partnerId, context: it.context, itemId: it.itemId, decision: decision }, extra || {}))
+                }).then(function(r) { return r.json(); }).then(function(d) {
+                    if (d.ok) { if (close) close(); _loadImageModeration(); }
+                    else if (showError) showError(d.error || 'Erreur');
+                    else alert(d.error || 'Erreur');
+                }).catch(function() { if (showError) showError('Erreur réseau'); else alert('Erreur réseau'); });
+            };
+            if (decision !== 'reject') { send(null); return; }
+            _imgRejectDialog({
+                title: 'Refuser cette photo',
+                sub: (it.partnerName || it.email || '') + ' — ' + (it.context === 'service' ? 'photo de la prestation « ' + (it.serviceLabel || 'Sans titre') + ' »' : 'photo du portfolio'),
+                confirmLabel: 'Refuser et prévenir',
+                onConfirm: function(reason, note, close, showError) { send({ reason: reason, note: note }, close, showError); }
+            });
+        }
+        // Fiche prestataire › PRESTATIONS : prévenir après coup pour les photos déjà refusées.
+        function notifyRejectedImages(partnerId) {
+            var p = (window._svcAdminPartner && String(window._svcAdminPartner.id) === String(partnerId)) ? window._svcAdminPartner
+                : (allPartners || []).find(function(x) { return String(x.id) === String(partnerId); });
+            var items = _rejectedImagesOf(p);
+            if (!items.length) return;
+            _imgRejectDialog({
+                title: items.length > 1 ? 'Prévenir du refus de ' + items.length + ' photos' : 'Prévenir du refus de cette photo',
+                sub: items.map(function(x) { return x.context === 'service' ? '« ' + (x.label || 'Sans titre') + ' »' : 'portfolio'; }).join(', '),
+                confirmLabel: 'Envoyer (notification + e-mail)',
+                onConfirm: function(reason, note, close, showError) {
+                    var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+                    fetch(API_BASE_URL + '/api/admin/image-moderation/notify', {
+                        method: 'POST',
+                        headers: { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ partnerId: partnerId, reason: reason, note: note, items: items.map(function(x) { return { context: x.context, itemId: x.itemId }; }) })
+                    }).then(function(r) { return r.json(); }).then(function(d) {
+                        if (!d.ok) { showError(d.error || 'Erreur'); return; }
+                        close();
+                        items.forEach(function(x) { if (x.mod) { x.mod.notified_at = d.notified_at; x.mod.reject_reason = reason; } });
+                        var m = document.getElementById('imgRejMsg');
+                        if (m) { m.style.color = '#4ade80'; m.textContent = 'Prestataire prévenu' + (d.email ? ' (notification + e-mail).' : ' (notification ; e-mail non envoyé).'); }
+                    }).catch(function() { showError('Erreur réseau'); });
+                }
+            });
+        }
+        function _rejectedImagesOf(p) {
+            var out = [];
+            if (!p) return out;
+            (p.services || []).forEach(function(sv) {
+                if (sv && sv.image && sv.image_moderation && sv.image_moderation.status === 'rejected') out.push({ context: 'service', itemId: sv.id, label: sv.label || '', mod: sv.image_moderation });
+            });
+            (p.portfolio || []).forEach(function(it) {
+                if (it && it.moderation && it.moderation.status === 'rejected') out.push({ context: 'portfolio', itemId: it.id, label: '', mod: it.moderation });
+            });
+            return out;
         }
 
         // Audit en lecture seule des liens externes déjà présents dans les profils prestataires

@@ -261,6 +261,7 @@ tiers. Verdicts : `blocked` (refus 400 `image_blocked`), `review` → stocké `m
   (mémoire Render saturée) : variable `IMAGE_MODERATION_DISABLED=1` → plus d'analyse.
 - File humaine : `GET /api/admin/image-moderation` + `POST .../decide` (admin.html › Confiance et sécurité › Images à vérifier).
 - Les vidéos (`video_upload`) ne sont PAS analysées (pas d'ffmpeg sur le serveur).
+- REFUS PAR L'ADMIN = MOTIF + MESSAGE AU PRESTATAIRE (2026-12-20, demande FA GENESIS) : « Refuser » ouvre la fenêtre `_imgRejectDialog` (motifs `IMG_REJECT_REASONS` côté admin = `IMAGE_REJECT_REASONS` côté serveur : contact / unrelated / quality / inappropriate / other avec précision obligatoire) ; `notifyImageRejected(p, targets, reason, note)` envoie UNE notification (titre « Photo de prestation refusée » avec le nom de la prestation, lien `#partner:prestations` ou `#partner:portfolio`) et UN e-mail (`sendPartnerImageRejectedEmail`) pour toutes les images visées. Motif, précision et `notified_at` gardés sur l'objet de modération. Photos DÉJÀ refusées : fiche prestataire › PRESTATIONS › « Prévenir du refus » → `POST /api/admin/image-moderation/notify` (statut `rejected` seulement, 409 si toutes prévenues il y a moins de 24 h). Ne jamais revenir au texte générique « coordonnées » pour tous les refus. Textes traduits dans les 9 `app-i18n-dict-<lang>.js` (la précision libre de l'admin reste en français). Tests : scratchpad `imgreject_test.js` (20) + `zoom/imgreject_admin_check.js` (11).
 
 ## Sécurité serveur (audit du 2026-10-30) — ne pas défaire
 
