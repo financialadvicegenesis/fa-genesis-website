@@ -1822,6 +1822,21 @@ app.use('/api', function(req, res, next) {
     next();
 });
 
+// DÉMARRAGE (2026-12-20) : le serveur écoute AVANT d'avoir restauré les données depuis MongoDB
+// (callback de app.listen). Pendant ces secondes, à chaque redéploiement, data/*.json est encore la
+// vieille copie du dépôt : les comptes récents n'y sont pas, `/api/partner/auth/me` répondait
+// « Session partenaire invalide » et l'app effaçait un jeton VALIDE en laissant l'espace affiché —
+// puis « Token d'authentification requis » à chaque enregistrement (prix, portfolio…). Tant que la
+// restauration n'est pas finie, toute route /api répond 503 `server_starting` (jamais 401).
+// Vrai par défaut (tests qui chargent server.js sans app.listen) ; le vrai démarrage le passe à
+// false dans le rappel de app.listen, exécuté avant toute requête (événement 'listening').
+var _dataReady = true;
+app.use('/api', function(req, res, next) {
+    if (_dataReady || req.path === '/health') return next();
+    res.set('Retry-After', '5');
+    res.status(503).json({ error: 'Le serveur redémarre, réessayez dans quelques secondes.', code: 'server_starting' });
+});
+
 // Stripe webhooks nécessitent le raw body pour vérifier la signature.
 // Ces routes doivent être déclarées AVANT express.json().
 app.post('/api/webhooks/stripe', express.raw({ type: 'application/json' }), async (req, res) => {
@@ -4649,8 +4664,11 @@ app.get('/api/ping', (req, res) => {
 });
 
 app.get('/api/health', (req, res) => {
-    res.json({
-        status: 'ok',
+    // 503 tant que les données ne sont pas restaurées (voir _dataReady) : un contrôle de santé
+    // n'envoie pas le trafic vers une instance qui répondrait avec des comptes manquants.
+    res.status(_dataReady ? 200 : 503).json({
+        status: _dataReady ? 'ok' : 'starting',
+        ready: _dataReady,
         // Version en ligne (Render) : vérifier qu'un correctif est bien déployé avant de le juger.
         version: String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7) || null,
         voice: (function() { try { var c = JerVoice.config(process.env); return c.enabled ? { model: c.model, stability: c.settings ? c.settings.stability : null, verify: c.verify, stt: c.sttModel, chunk: JerVoice.CHUNK_CHARS, state: jeremieVoice.status() } : null; } catch (e) { return null; } })(),
@@ -12633,7 +12651,12 @@ app.get('/api/users/favorites', (req, res) => {
         var partners = loadPartners().filter(function(p) {
             return partnerIsListed(p) && favIds.indexOf(p.id) !== -1;
         });
+        // Prix « à partir de » de la catégorie du client (entreprise / étudiant / particulier), comme
+        // l'annuaire et la fiche (2026-12-20 : un compte entreprise voyait « dès 54 € », prix étudiant,
+        // au lieu de 630 €). Un favori sans offre pour sa catégorie reste listé, sans prix.
+        var aud = clientAudienceOfUser(user);
         var results = partners.map(function(p) {
+            var scoped = scopePartnerForAudience(p, aud);
             return {
                 id: p.id,
                 prenom: p.prenom,
@@ -12641,7 +12664,7 @@ app.get('/api/users/favorites', (req, res) => {
                 partner_type: p.partner_type,
                 photo: p.photo || null,
                 city: partnerPublicCity(p.city),
-                fromPrice: getPartnerFromPrice(p),
+                fromPrice: getPartnerFromPrice(scoped),
                 rating: getPartnerRatingSummary(p.id),
                 badge: getPartnerBadge(p),
                 constellation: getConstellationTier(p),
@@ -30066,6 +30089,9 @@ app.post('/api/admin/client-withdrawals/:order_id/confirm', function(req, res) {
 });
 
 var httpServer = app.listen(PORT, async () => {
+    _dataReady = false;
+    // Sécurité : une restauration bloquée ne doit pas laisser toute l'API en 503 indéfiniment.
+    setTimeout(function() { if (!_dataReady) { console.error('[STARTUP] Restauration toujours en cours après 3 min : API ouverte quand même.'); _dataReady = true; } }, 3 * 60 * 1000).unref();
     // Restaurer les données depuis MongoDB Atlas (si configuré)
     try {
         var mongoConnected = await persistentStore.connect();
@@ -30079,6 +30105,7 @@ var httpServer = app.listen(PORT, async () => {
     } catch (mongoErr) {
         console.error('[STARTUP] Erreur restauration MongoDB:', mongoErr.message);
     }
+    _dataReady = true;
     // Envoi d'une vidéo depuis un téléphone en 4G : peut dépasser les 5 min accordées par défaut
     // par Node pour recevoir une requête entière (connexion coupée en plein envoi sinon).
     try { httpServer.requestTimeout = 30 * 60 * 1000; } catch (e) {}

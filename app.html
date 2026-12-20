@@ -2822,7 +2822,7 @@ body.jt-on .jeremie-think-layer{opacity:1;}
 <script src="app-i18n.js?v=20261018c"></script>
 <script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient chargés à chaque
    ouverture de l'app (web et applis natives). Changer de langue recharge la page (AppI18n.setAppLanguage). */
-(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261218c"><\/script>');})();</script>
+(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261220a"><\/script>');})();</script>
 <!-- Détecteur de liens externes / coordonnées : MÊME fichier que le serveur (server/link-guard.js),
      pour que l'app refuse exactement ce que le serveur refuse. Facultatif côté app : s'il ne
      charge pas, le serveur bloque quand même (voir les gardes `window.LinkGuard`). -->
@@ -16946,7 +16946,7 @@ function _ptnrResyncPendingDeletes(){
   }).catch(function(){});
 }
 
-function _ptnrFetch(path, method, body){
+function _ptnrFetch(path, method, body, _try){
   // Défense en profondeur : si la variable en mémoire n'a pas encore été (re)posée à ce stade
   // précis (ex: appel déclenché très tôt après une navigation venue d'une notification native),
   // on retombe sur localStorage plutôt que d'envoyer "Bearer null" et échouer silencieusement.
@@ -16954,8 +16954,35 @@ function _ptnrFetch(path, method, body){
   var opts = {method: method || 'GET', headers: {'Content-Type':'application/json', 'Authorization':'Bearer '+_tok}};
   if(body) opts.body = JSON.stringify(body);
   return fetch(_ptnrApiUrl() + path, opts).then(function(r){
-    return r.text().then(function(txt){ try{return JSON.parse(txt);}catch(e){throw new Error('Erreur serveur');} });
+    return r.text().then(function(txt){
+      var data; try{ data = JSON.parse(txt); }catch(e){ throw new Error('Erreur serveur'); }
+      // Serveur en cours de redémarrage (données pas encore restaurées) : on réessaie, sans jamais
+      // conclure que la session est invalide (2026-12-20).
+      if(r.status === 503 && data && data.code === 'server_starting' && (_try || 0) < 6){
+        return new Promise(function(res){ setTimeout(res, 4000); }).then(function(){ return _ptnrFetch(path, method, body, (_try || 0) + 1); });
+      }
+      // Session prestataire vraiment absente ou refusée : retour à la connexion avec un message
+      // clair, au lieu d'un espace qui reste affiché et dont chaque enregistrement échoue avec
+      // « Token d’authentification requis ».
+      if(r.status === 401 && data && _PTNR_SESSION_ERRORS.indexOf(data.error) !== -1){
+        _ptnrSessionLost();
+        data = { success: false, error: 'Votre session a expiré. Reconnectez-vous pour enregistrer.', code: 'session_lost' };
+      }
+      if(data && typeof data === 'object') data._status = r.status;
+      return data;
+    });
   });
+}
+var _PTNR_SESSION_ERRORS = ['Token d\u2019authentification requis', "Token d'authentification requis", 'Session partenaire invalide ou expirée'];
+var _ptnrSessionLostAt = 0;
+function _ptnrSessionLost(){
+  if(Date.now() - _ptnrSessionLostAt < 10000) return;
+  _ptnrSessionLostAt = Date.now();
+  try{ _showRoleChoiceAfterDelete(); }catch(e){ try{ _ptnrClearSession(); }catch(e2){} }
+  setTimeout(function(){
+    try{ GUEST = true; showApp(); nav('partner'); _ptnrShowScreen('login'); }catch(e){}
+    try{ showToast('Session expirée', 'Reconnectez-vous à votre espace prestataire.', 'error'); }catch(e){}
+  }, 80);
 }
 
 function _ptnrInit(){
@@ -16990,7 +17017,10 @@ function _ptnrInit(){
       }
       loadNotifInbox();
       if(!window._notifPollStarted){ window._notifPollStarted = true; setInterval(loadNotifInbox, 120000); }
-    } else { _ptnrClearSession(); }
+    } else if(data && data._status === 403){ _ptnrSessionLost(); }
+    // Plus d'effacement silencieux ici (2026-12-20) : une session refusée (401) est traitée par
+    // _ptnrFetch (_ptnrSessionLost : retour à la connexion) ; une erreur serveur (500, 503) ne
+    // prouve pas que le jeton est invalide — on garde la session et l'écran en cache.
   }).catch(function(){
     // BUG CORRIGÉ (2026-10-24) : une erreur ICI est une erreur réseau PURE (fetch() rejette sur
     // absence de connexion, timeout...), jamais une preuve que le token est invalide — ça n'arrive
