@@ -862,6 +862,30 @@
         .pf-apply{background:var(--c-gold);color:#0a0a0a;border:none;border-radius:12px;padding:8px 14px;font-weight:900;font-size:12px;cursor:pointer;}
         .pf-err{color:#f87171;font-weight:700;}
         .pf-range{color:#9ca3af;font-size:12px;font-weight:600;margin:0 0 14px;}
+        /* GENESIS GROWTH INTELLIGENCE (2026-12-20) */
+        .gi-bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px;}
+        .gi-list{display:flex;flex-direction:column;gap:12px;margin-bottom:22px;}
+        .gi-card{display:flex;flex-direction:column;gap:8px;}
+        .gi-card.gi-p-haute{border-color:rgba(239,68,68,.35);}
+        .gi-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+        .gi-cat{font-size:11px;color:#a3a3a3;font-weight:800;text-transform:uppercase;letter-spacing:.05em;}
+        .gi-card h4{margin:0;font-size:15px;font-weight:900;color:#fff;line-height:1.35;}
+        .gi-card p{margin:0;font-size:12.5px;color:#d4d4d4;line-height:1.55;}
+        .gi-data{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 14px;margin:2px 0;}
+        .gi-data div{font-size:11.5px;color:#9ca3af;}
+        .gi-data b{display:block;color:#fff;font-size:13px;font-variant-numeric:tabular-nums;}
+        .gi-metric{font-size:12px;color:#d4d4d4;background:#141414;border:1px solid #262626;border-radius:12px;padding:8px 10px;line-height:1.5;}
+        .gi-metric b{font-variant-numeric:tabular-nums;color:#fff;}
+        .gi-good{color:#22c55e!important;} .gi-bad{color:#f87171!important;}
+        .gi-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+        .gi-acts .gi-state{font-size:11.5px;color:#9ca3af;}
+        .gi-com{display:flex;flex-direction:column;gap:6px;}
+        .gi-com ul{margin:0;padding:0;}
+        .gi-com li{list-style:none;font-size:12px;color:#d4d4d4;border-left:2px solid rgba(255,215,0,.4);padding:2px 0 2px 8px;margin:4px 0;}
+        .gi-com li span{color:#8a8a8a;font-size:11px;margin-right:6px;}
+        .gi-com textarea{background:#0a0a0a;color:#eee;border:1px solid #333;border-radius:12px;padding:8px 10px;font-size:12.5px;min-height:56px;resize:vertical;font-family:inherit;}
+        .gi-com textarea:focus-visible{outline:2px solid var(--c-gold);outline-offset:1px;}
+        .gi-cov li{font-size:11.5px;color:#9ca3af;line-height:1.5;margin:2px 0 2px 16px;list-style:disc;}
         /* GENESIS CONVERSION FUNNEL (2026-12-20) */
         .cv-part{font-size:10.5px;font-weight:900;color:#a3a3a3;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px;}
         .cv-step{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid #1c1c1c;}
@@ -2242,6 +2266,7 @@
                     <button type="button" class="mx-tab" role="tab" data-mx="performance" onclick="setCroissanceTab('performance')"><i class="fas fa-gauge-high"></i>Performance</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="demande" onclick="setCroissanceTab('demande')"><i class="fas fa-magnifying-glass-chart"></i>Demande<span id="diPendingCount" class="mx-count" style="display:none;"></span></button>
                     <button type="button" class="mx-tab" role="tab" data-mx="conversion" onclick="setCroissanceTab('conversion')"><i class="fas fa-filter"></i>Conversion</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="recommandations" onclick="setCroissanceTab('recommandations')"><i class="fas fa-compass"></i>Recommandations<span id="giHighCount" class="mx-count" style="display:none;"></span></button>
                     <button type="button" class="mx-tab" role="tab" data-mx="indicateurs" onclick="setCroissanceTab('indicateurs')"><i class="fas fa-chart-line"></i>Indicateurs</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="visiteurs" onclick="setCroissanceTab('visiteurs')"><i class="fas fa-user-clock"></i>Visiteurs sans compte</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="expert" onclick="setCroissanceTab('expert')"><i class="fas fa-lightbulb"></i>Expert marketing</button>
@@ -2314,6 +2339,17 @@
                         <span id="cvCustomErr" class="pf-err" role="alert"></span>
                     </div>
                     <div id="cvBody" style="color:#e0e0e0;"><p style="color:#aaa;opacity:.6;font-weight:bold;">Chargement…</p></div>
+                </div>
+
+                <div id="grIntelPanel" class="mx-panel" style="display:none;">
+                    <div class="pf-title">GENESIS GROWTH INTELLIGENCE</div>
+                    <div class="gr-intro" style="margin:4px 0 0;">Recommandations calculées par des règles fixes à partir de Performance, Demande et Conversion, sur les 30 derniers jours.</div>
+                    <div class="pf-period" role="group" aria-label="Statut">
+                        <span id="giStatus" class="gi-bar" style="margin:0;"></span>
+                        <button type="button" class="gv-per gv-refresh" onclick="loadIntelligence(true)"><i class="fas fa-rotate-right"></i> Actualiser</button>
+                    </div>
+                    <div id="giCats" class="gi-bar" role="group" aria-label="Catégorie"></div>
+                    <div id="giBody" style="color:#e0e0e0;"><p style="color:#aaa;opacity:.6;font-weight:bold;">Chargement…</p></div>
                 </div>
 
                 <div id="grIndicateursPanel" class="mx-panel" style="display:none;">
@@ -2691,7 +2727,7 @@
                 '#open-clients': ['clients'], '#clients': ['clients'],
                 '#messages': ['messages'], '#open-messages': ['messages'], '#messagerie': ['messagerie'], '#conversations': ['conversations'],
                 '#commandes': ['commandes'], '#open-commandes': ['commandes'],
-                '#croissance': ['croissance'], '#conversion': ['croissance', 'conversion'], '#invites': ['croissance', 'visiteurs'], '#niveaux': ['niveaux'],
+                '#croissance': ['croissance'], '#conversion': ['croissance', 'conversion'], '#recommandations': ['croissance', 'recommandations'], '#invites': ['croissance', 'visiteurs'], '#niveaux': ['niveaux'],
                 '#communication': ['communication'], '#actualites': ['communication', 'actualites'], '#evenements': ['communication', 'evenements']
             };
             hash = String(hash || '');
@@ -3111,12 +3147,13 @@
         // Croissance : Indicateurs, Visiteurs sans compte, Expert marketing, Outils marketing, Comptes de test
         var _grCurrent;
         function setCroissanceTab(tab) {
-            _grCurrent = tab = ({ performance: 1, demande: 1, conversion: 1, indicateurs: 1, visiteurs: 1, expert: 1, outils: 1, tests: 1 })[tab] ? tab : 'performance';
-            _showTabPanel('croissanceSection', { performance: 'grPerfPanel', demande: 'grDemandPanel', conversion: 'grConversionPanel', indicateurs: 'grIndicateursPanel', visiteurs: 'grVisiteursPanel', expert: 'grExpertPanel', outils: 'grOutilsPanel', tests: 'grTestsPanel' }, tab);
+            _grCurrent = tab = ({ performance: 1, demande: 1, conversion: 1, recommandations: 1, indicateurs: 1, visiteurs: 1, expert: 1, outils: 1, tests: 1 })[tab] ? tab : 'performance';
+            _showTabPanel('croissanceSection', { performance: 'grPerfPanel', demande: 'grDemandPanel', conversion: 'grConversionPanel', recommandations: 'grIntelPanel', indicateurs: 'grIndicateursPanel', visiteurs: 'grVisiteursPanel', expert: 'grExpertPanel', outils: 'grOutilsPanel', tests: 'grTestsPanel' }, tab);
             // Fonctions définies dans le <script> plus tardif du document.
             if (tab === 'performance') _whenDefined('loadPerformance', function() { loadPerformance(); });
             else if (tab === 'demande') _whenDefined('loadDemand', function() { loadDemand(); });
             else if (tab === 'conversion') _whenDefined('loadConversion', function() { loadConversion(); });
+            else if (tab === 'recommandations') _whenDefined('loadIntelligence', function() { loadIntelligence(); });
             else if (tab === 'indicateurs') _whenDefined('loadGrowth', function() { loadGrowth(); });
             else if (tab === 'visiteurs') _whenDefined('loadGuestVisits', function() { loadGuestVisits(); });
             else if (tab === 'expert') _whenDefined('loadGrowthAnalysis', function() { loadGrowthAnalysis(); });
@@ -10356,6 +10393,131 @@
                     el.innerHTML = _cvRender(x.j);
                 })
                 .catch(function() { if (seq === _cvSeq) el.innerHTML = '<div style="color:#f87171;padding:12px;font-weight:700;">Connexion impossible au serveur. Réessayez avec « Actualiser ».</div>'; });
+        }
+
+        // ── GENESIS GROWTH INTELLIGENCE (2026-12-20) : GET /api/admin/growth/intelligence ──
+        // Recommandations déterministes + historique (traitée / ignorée / commentaire / évolution de l’indicateur).
+        var _giData = null, _giSeq = 0, _giView = 'todo', _giCat = '';
+        var GI_VIEWS = [
+            { k: 'todo', label: 'À traiter', test: function(x) { return x.active && x.status === 'open'; } },
+            { k: 'done', label: 'Traitées', test: function(x) { return x.status === 'done'; } },
+            { k: 'ignored', label: 'Ignorées', test: function(x) { return x.status === 'ignored'; } },
+            { k: 'gone', label: 'Plus détectées', test: function(x) { return !x.active && x.status === 'open'; } }
+        ];
+        function _giFmt(m, v) { return v === null || v === undefined ? '—' : (m && m.unit === 'pct' ? _cvPct(v) : String(v).replace('.', ',')); }
+        function _giWhen(isoStr) { return isoStr ? new Date(isoStr).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; }
+        function _giEvolution(x) {
+            var m = x.reco.metric, e = x.evolution;
+            function cls(from, to) { if (from === null || to === null || from === to) return ''; return (to > from) === (m.goal === 'up') ? 'gi-good' : 'gi-bad'; }
+            var h = '<div class="gi-metric"><b>À suivre :</b> ' + _pfEsc(m.label) + ' — <b>' + _giFmt(m, e.current) + '</b> au ' + _pfDate(e.current_day, true)
+                + ' <span class="pf-basis">(objectif : ' + (m.goal === 'up' ? 'hausse' : 'baisse') + ')</span>';
+            if (e.days > 1) h += '<br>1re détection le ' + _pfDate(e.first_day, true) + ' : ' + _giFmt(m, e.first) + ' → aujourd’hui <b class="' + cls(e.first, e.current) + '">' + _giFmt(m, e.current) + '</b> <span class="pf-basis">(' + e.days + ' jours mesurés)</span>';
+            if (x.status !== 'open' && e.at_status !== null) h += '<br>Au moment où elle a été ' + (x.status === 'done' ? 'traitée' : 'ignorée') + ' (' + _giWhen(x.status_at) + ') : ' + _giFmt(m, e.at_status) + ' → <b class="' + cls(e.at_status, e.current) + '">' + _giFmt(m, e.current) + '</b>';
+            return h + '</div>';
+        }
+        function _giCardHtml(x, i) {
+            var r = x.reco, pk = r.priority === 'haute' ? 'haute' : (r.priority === 'moyenne' ? 'moyenne' : 'surveiller');
+            var h = '<div class="pf-card gi-card gi-p-' + pk + '" data-key="' + _pfEsc(x.key) + '"><div class="gi-top"><span class="cv-flag cv-p-' + pk + '">' + _pfEsc(r.priority_label) + '</span><span class="gi-cat">' + _pfEsc(r.category_label) + '</span>';
+            if (r.sample && r.sample.small) h += '<span class="cv-flag cv-small">Petit échantillon : ' + r.sample.n + ' ' + _pfEsc(r.sample.label) + ' (moins de ' + r.sample.min + ')</span>';
+            if (x.priority_raised) h += '<span class="cv-flag cv-main">Plus grave depuis qu’elle a été ignorée</span>';
+            if (x.redetected_at && x.status === 'done') h += '<span class="cv-flag cv-main">Détectée à nouveau le ' + _giWhen(x.redetected_at) + '</span>';
+            if (!x.active) h += '<span class="cv-flag cv-p-surveiller">Plus détectée depuis le ' + _giWhen(x.resolved_at) + '</span>';
+            h += '</div><h4>' + _pfEsc(r.title) + '</h4><p>' + _pfEsc(r.explanation) + '</p>';
+            h += '<div class="gi-data">' + r.data.map(function(d) { return '<div>' + _pfEsc(d.label) + '<b>' + _pfEsc(d.value) + '</b></div>'; }).join('') + '</div>';
+            h += _giEvolution(x);
+            h += '<div class="gi-acts">';
+            if (x.active) h += '<button type="button" class="di-act" onclick="_giGo(' + i + ')"><i class="fas fa-arrow-right" style="margin-right:6px;"></i>' + _pfEsc(r.action.label) + '</button>';
+            if (x.status === 'open') h += '<button type="button" class="di-mini di-gold" onclick="_giSetStatus(this,\'done\')"><i class="fas fa-check" style="margin-right:5px;"></i>Marquer comme traitée</button><button type="button" class="di-mini" onclick="_giSetStatus(this,\'ignored\')">Ignorer</button>';
+            else h += '<button type="button" class="di-mini" onclick="_giSetStatus(this,\'open\')"><i class="fas fa-rotate-left" style="margin-right:5px;"></i>Remettre à traiter</button><span class="gi-state">' + (x.status === 'done' ? 'Traitée' : 'Ignorée') + ' le ' + _giWhen(x.status_at) + '</span>';
+            h += '<span class="gi-state">Détectée depuis le ' + _giWhen(x.first_seen) + '</span><span class="di-err pf-err" role="alert"></span></div>';
+            h += '<details class="pf-help gi-com"' + (x.comments.length ? ' open' : '') + '><summary>Commentaires (' + x.comments.length + ')</summary>'
+                + (x.comments.length ? '<ul>' + x.comments.map(function(c) { return '<li><span>' + _giWhen(c.at) + (c.by ? ' · ' + _pfEsc(c.by) : '') + '</span>' + _pfEsc(c.text) + '</li>'; }).join('') + '</ul>' : '')
+                + '<textarea maxlength="500" placeholder="Ce qui a été fait, ce qui reste à faire…" aria-label="Ajouter un commentaire"></textarea><div><button type="button" class="di-mini di-gold" onclick="_giComment(this)">Ajouter le commentaire</button></div></details>';
+            return h + '</div>';
+        }
+        function _giRender() {
+            var d = _giData; if (!d) return;
+            var items = d.items || [];
+            var cnt = {}; GI_VIEWS.forEach(function(v) { cnt[v.k] = items.filter(v.test).length; });
+            document.getElementById('giStatus').innerHTML = GI_VIEWS.map(function(v) {
+                return '<button type="button" class="trade-chip' + (_giView === v.k ? ' on' : '') + '" aria-pressed="' + (_giView === v.k) + '" onclick="_giSetView(\'' + v.k + '\')">' + v.label + ' <b>' + cnt[v.k] + '</b></button>';
+            }).join('');
+            var view = GI_VIEWS.filter(function(v) { return v.k === _giView; })[0];
+            var inView = items.filter(view.test);
+            var cats = d.categories || {};
+            document.getElementById('giCats').innerHTML = '<button type="button" class="trade-chip' + (!_giCat ? ' on' : '') + '" onclick="_giSetCat(\'\')">Toutes <b>' + inView.length + '</b></button>'
+                + Object.keys(cats).map(function(k) { var n = inView.filter(function(x) { return x.category === k; }).length; return '<button type="button" class="trade-chip' + (_giCat === k ? ' on' : '') + '" onclick="_giSetCat(\'' + k + '\')">' + _pfEsc(cats[k]) + ' <b>' + n + '</b></button>'; }).join('');
+            var list = inView.filter(function(x) { return !_giCat || x.category === _giCat; });
+            var b = d.base;
+            var h = b ? '<div class="pf-range">Base : du ' + _pfDate(b.from, true) + ' au ' + _pfDate(b.to, true) + ' · recalculé le ' + new Date(d.generated_at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>' : '';
+            if (d.coverage && d.coverage.length) h += '<details class="di-rules gi-cov" style="margin:0 0 14px;"><summary>Ce que le moteur n’a pas pu évaluer (' + d.coverage.length + ')</summary><ul>' + d.coverage.map(function(c) { return '<li><b>' + _pfEsc(cats[c.category] || c.category) + ' :</b> ' + _pfEsc(c.note) + '</li>'; }).join('') + '</ul></details>';
+            if (!list.length) h += '<div class="pf-card"><div class="pf-sub" style="padding:10px 0;">' + (_giView === 'todo' ? 'Aucune recommandation à traiter : aucun seuil n’est franchi, ou les données sont encore insuffisantes (voir ci-dessus).' : 'Aucune recommandation ici.') + '</div></div>';
+            else h += '<div class="gi-list">' + list.map(function(x) { return _giCardHtml(x, items.indexOf(x)); }).join('') + '</div>';
+            var R = d.rules;
+            h += '<details class="di-rules"><summary>Règles</summary><ul>'
+                + '<li>Recrutement : au moins ' + R.min_demand + ' demandes (recherches + devis) sur 30 jours dans un métier sans prestataire, ou forte demande avec trop peu d’opérationnels. Priorité haute à partir de ' + R.strong_demand + ' demandes ou en cas de hausse.</li>'
+                + '<li>Hausse : au moins ' + R.strong_demand + ' demandes, ' + String(R.rise_factor).replace('.', ',') + ' × et +' + R.rise_min + ' par rapport aux 30 jours précédents, seulement si ces 30 jours étaient entièrement mesurés.</li>'
+                + '<li>Activation : prestataires visibles mais non réservables dans un métier demandé ; au moins ' + R.no_service_min + ' prestataires visibles sans prestation (haute à partir de ' + R.no_service_strong + ') ; au moins ' + R.unfinished_min + ' inscriptions non terminées.</li>'
+                + '<li>Optimisation : au moins ' + R.fiche_views + ' consultations pour moins de ' + R.fiche_quote_rate + ' % de devis (haute à partir de ' + R.fiche_views_strong + ') ; au moins ' + R.photos_min + ' prestataires avec photos manquantes.</li>'
+                + '<li>Acquisition : moins de ' + R.traffic_low + ' appareils sans compte en 30 jours ; baisse de ' + Math.abs(R.traffic_drop_pct) + ' % ou plus des visiteurs (sur au moins ' + R.traffic_drop_min + ') ou des inscriptions (sur au moins ' + R.clients_drop_min + ') ; intérêt d’un métier d’au moins ' + R.interest_min + ' et ' + R.interest_factor + ' × la moyenne.</li>'
+                + '<li>Conversion : fiche → intention sous ' + R.fiche_intent + ' % (au moins ' + R.fiche_intent_min + ' cas), intention → inscription sous ' + R.intent_signup + ' % et inscription → commande payée sous ' + R.signup_paid + ' % (au moins ' + R.intent_signup_min + ' cas), formulaire abandonné à ' + R.signup_form_share + ' % ou plus, au moins ' + R.unpaid_min + ' commandes non payées depuis 24 h, prestation payée non terminée depuis plus de 30 jours.</li>'
+                + '<li>Petit échantillon signalé sous le seuil indiqué sur chaque carte. Une recommandation ignorée n’est jamais rouverte automatiquement.</li>'
+                + '</ul></details>';
+            document.getElementById('giBody').innerHTML = h;
+            var hc = document.getElementById('giHighCount');
+            var high = items.filter(function(x) { return x.active && x.status === 'open' && x.reco.priority === 'haute'; }).length;
+            if (hc) { hc.textContent = high || ''; hc.style.display = high ? '' : 'none'; hc.title = high ? high + ' recommandation' + (high > 1 ? 's' : '') + ' en priorité haute' : ''; }
+        }
+        function _giSetView(k) { _giView = k; _giCat = ''; _giRender(); }
+        function _giSetCat(k) { _giCat = k; _giRender(); }
+        function _giGo(i) {
+            var x = _giData && _giData.items[i]; if (!x) return;
+            var a = x.reco.action;
+            if (a.kind === 'prospects') _diRecruit(a.type);
+            else if (a.kind === 'partners') _diPartners(a.type);
+            else if (a.kind === 'partners_svc') { showSection('partners'); setTimeout(function() { try { setPartnerSvc(a.group); } catch (e) {} }, 300); }
+            else if (a.kind === 'partners_verif') { showSection('partners'); setTimeout(function() { try { setPartnerVerif(a.group); } catch (e) {} }, 300); }
+            else if (a.kind === 'tab') setCroissanceTab(a.tab);
+            else if (a.kind === 'section') showSection(a.section);
+        }
+        function _giPost(btn, url, body, done) {
+            var card = btn.closest('.gi-card'), err = card && card.querySelector('.di-err');
+            if (err) err.textContent = '';
+            btn.disabled = true;
+            var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+            fetch(API_BASE_URL + url, { method: 'POST', headers: { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+                .then(function(r) { return r.json().then(function(j) { return { st: r.status, j: j }; }); })
+                .then(function(x) {
+                    if (!x.j || !x.j.ok) { btn.disabled = false; if (err) err.textContent = (x.j && x.j.error) || 'Enregistrement impossible.'; return; }
+                    if (done) done(x.j);
+                })
+                .catch(function() { btn.disabled = false; if (err) err.textContent = 'Connexion impossible au serveur.'; });
+        }
+        function _giSetStatus(btn, status) {
+            var key = btn.closest('.gi-card').getAttribute('data-key');
+            _giPost(btn, '/api/admin/growth/intelligence/status', { key: key, status: status }, function() { loadIntelligence(true); });
+        }
+        function _giComment(btn) {
+            var card = btn.closest('.gi-card'), ta = card.querySelector('textarea');
+            var text = (ta.value || '').trim();
+            if (text.length < 2) { var e = card.querySelector('.di-err'); if (e) e.textContent = 'Écrivez un commentaire.'; return; }
+            _giPost(btn, '/api/admin/growth/intelligence/comment', { key: card.getAttribute('data-key'), text: text }, function() { loadIntelligence(true); });
+        }
+        function loadIntelligence(fresh) {
+            var el = document.getElementById('giBody');
+            if (!el) return;
+            if (!_giData) el.innerHTML = '<p style="color:#aaa;opacity:.6;font-weight:bold;"><i class="fas fa-spinner fa-spin" style="margin-right:6px;"></i>Analyse en cours…</p>';
+            var seq = ++_giSeq;
+            var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+            fetch(API_BASE_URL + '/api/admin/growth/intelligence' + (fresh ? '?fresh=1' : ''), { headers: { 'Authorization': 'Bearer ' + tok } })
+                .then(function(r) { return r.json().then(function(j) { return { st: r.status, j: j }; }); })
+                .then(function(x) {
+                    if (seq !== _giSeq) return;
+                    if (!x.j || !x.j.ok) { el.innerHTML = '<div style="color:#f87171;padding:12px;font-weight:700;">' + _pfEsc((x.j && x.j.error) || 'Impossible de calculer les recommandations.') + ' Réessayez avec « Actualiser ».</div>'; return; }
+                    _giData = x.j;
+                    _giRender();
+                })
+                .catch(function() { if (seq === _giSeq) el.innerHTML = '<div style="color:#f87171;padding:12px;font-weight:700;">Connexion impossible au serveur. Réessayez avec « Actualiser ».</div>'; });
         }
 
         function loadGrowth(days) {

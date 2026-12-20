@@ -81,7 +81,9 @@ var COLLECTIONS = [
     // Équivalences de métiers validées par l'admin (GENESIS DEMAND INTELLIGENCE, 2026-12-20)
     'trade_aliases',
     // Analyses de la semaine (agent marketing de l'admin → « Croissance »)
-    'growth_analyses'
+    'growth_analyses',
+    // Historique des recommandations (GENESIS GROWTH INTELLIGENCE, 2026-12-20)
+    'growth_recommendations'
 ];
 
 /**

@@ -30,6 +30,7 @@ const Growth = require('./growth');
 const GrowthPerf = require('./growth-performance');
 const DemandIntel = require('./demand-intelligence');
 const ConvFunnel = require('./conversion-funnel');
+const GrowthIntel = require('./growth-intelligence');
 const AdminTodo = require('./admin-todo');
 const ClientCo = require('./client-company');
 const aiService = require('./services/aiService');
@@ -14465,6 +14466,17 @@ function _demandDomains() {
     cats.forEach(function(c) { if (c && c.key) m[c.key] = c.domain; });
     return m;
 }
+function _demandReport(q, src) {
+    src = src || _growthSource();
+    return DemandIntel.buildDemand({
+        partners: src.partners, requests: src.requests, interest: loadInterestSignals(), demand: loadDemandSignals(),
+        aliases: loadTradeAliases(), now: Date.now()
+    }, {
+        types: PARTNER_TYPES, domains: _demandDomains(), partnerIsListed: partnerIsListed, partnerListedInType: partnerListedInType,
+        serviceCategoryOf: serviceCategoryOf, partnerProfileGaps: partnerProfileGaps, serviceBookable: serviceBookable,
+        verificationDone: partnerVerificationDone, cityOf: function(p) { return partnerPublicCity(p.city); }, typeFromText: Growth.typeFromText
+    }, q);
+}
 app.get('/api/admin/growth/demand', function(req, res) {
     try {
         var q = { days: req.query.days, from: req.query.from, to: req.query.to,
@@ -14472,15 +14484,7 @@ app.get('/api/admin/growth/demand', function(req, res) {
         var key = JSON.stringify(q);
         var hit = _demandCache[key];
         if (hit && Date.now() - hit.at < 60000 && req.query.fresh !== '1') return res.json(hit.data);
-        var src = _growthSource();
-        var data = DemandIntel.buildDemand({
-            partners: src.partners, requests: src.requests, interest: loadInterestSignals(), demand: loadDemandSignals(),
-            aliases: loadTradeAliases(), now: Date.now()
-        }, {
-            types: PARTNER_TYPES, domains: _demandDomains(), partnerIsListed: partnerIsListed, partnerListedInType: partnerListedInType,
-            serviceCategoryOf: serviceCategoryOf, partnerProfileGaps: partnerProfileGaps, serviceBookable: serviceBookable,
-            verificationDone: partnerVerificationDone, cityOf: function(p) { return partnerPublicCity(p.city); }, typeFromText: Growth.typeFromText
-        }, q);
+        var data = _demandReport(q);
         if (!data.ok) return res.status(400).json(data);
         data.aliases = loadTradeAliases().map(function(a) { return { term: a.term, target: a.target, label: a.label || '', at: a.at || null }; });
         if (Object.keys(_demandCache).length > 40) _demandCache = {};
@@ -14521,17 +14525,20 @@ app.delete('/api/admin/growth/demand/aliases', function(req, res) {
  * Deux populations jamais reliées : appareils invités (guest_visits) et comptes clients (+ commandes, devis).
  */
 var _convCache = {};
+function _conversionReport(q, src) {
+    src = src || _growthSource();
+    return ConvFunnel.buildConversion({
+        users: src.users.map(function(u) { return { email: u.email, createdAt: u.createdAt || u.created_at }; }),
+        orders: src.orders, requests: src.requests, guests: loadGuestVisits(), ordersSince: src.ordersSince, now: Date.now()
+    }, { clientOrderCompleted: clientOrderCompleted }, q);
+}
 app.get('/api/admin/growth/conversion', function(req, res) {
     try {
         var q = { days: req.query.days, from: req.query.from, to: req.query.to };
         var key = JSON.stringify(q);
         var hit = _convCache[key];
         if (hit && Date.now() - hit.at < 60000 && req.query.fresh !== '1') return res.json(hit.data);
-        var src = _growthSource();
-        var data = ConvFunnel.buildConversion({
-            users: src.users.map(function(u) { return { email: u.email, createdAt: u.createdAt || u.created_at }; }),
-            orders: src.orders, requests: src.requests, guests: loadGuestVisits(), ordersSince: src.ordersSince, now: Date.now()
-        }, { clientOrderCompleted: clientOrderCompleted }, q);
+        var data = _conversionReport(q);
         if (!data.ok) return res.status(400).json(data);
         if (Object.keys(_convCache).length > 30) _convCache = {};
         _convCache[key] = { at: Date.now(), data: data };
@@ -14541,6 +14548,104 @@ app.get('/api/admin/growth/conversion', function(req, res) {
         res.status(500).json({ ok: false, error: 'Erreur serveur' });
     }
 });
+
+/**
+ * GENESIS GROWTH INTELLIGENCE (admin › Croissance › « Recommandations », 2026-12-20) — server/growth-intelligence.js.
+ * Moteur DÉTERMINISTE (règles fixes, aucune IA) nourri par PERFORMANCE, DEMAND INTELLIGENCE et CONVERSION
+ * FUNNEL sur les 30 derniers jours. Historique (collection growth_recommendations) : statut, commentaires,
+ * relevé quotidien de l'indicateur. Relevé aussi fait une fois par jour sans visite de l'admin.
+ * GET  /api/admin/growth/intelligence[?fresh=1]
+ * POST /api/admin/growth/intelligence/status  { key, status: done | ignored | open }
+ * POST /api/admin/growth/intelligence/comment { key, text }
+ */
+var GROWTH_RECOS_FILE = path.join(DATA_DIR, 'growth_recommendations.json');
+var _growthRecos = null, _giCache = null;
+function loadGrowthRecos() {
+    if (_growthRecos) return _growthRecos;
+    try {
+        var d = fs.existsSync(GROWTH_RECOS_FILE) ? JSON.parse(fs.readFileSync(GROWTH_RECOS_FILE, 'utf8')) : [];
+        _growthRecos = Array.isArray(d) ? d.filter(function(h) { return h && h.key; }) : [];
+    } catch (e) { _growthRecos = []; }
+    return _growthRecos;
+}
+function saveGrowthRecos(list) {
+    _growthRecos = list;
+    try { fs.writeFileSync(GROWTH_RECOS_FILE, JSON.stringify(list, null, 2), 'utf8'); }
+    catch (e) { console.error('[INTELLIGENCE] Erreur écriture historique:', e.message); }
+    persistentStore.persistToCloud('growth_recommendations', list).catch(function() {});
+}
+// État d'activation des prestataires (comptes de test exclus).
+function _activationCounts() {
+    var out = { no_service: 0, photos: 0, unfinished: 0 };
+    loadPartners().forEach(function(p) {
+        if (!p || p.is_test || p.deleted || p.deletedAt) return;
+        if (partnerIsListed(p)) {
+            var gaps = partnerProfileGaps(p);
+            if (gaps.indexOf('prices') !== -1) out.no_service++;
+            else if (gaps.length) out.photos++;
+        }
+        if ((p.accountStatus === 'pending' || p.accountStatus === 'active') && partnerVerifGroup(p) === 'unfinished') out.unfinished++;
+    });
+    return out;
+}
+function _growthIntelligence() {
+    var src = _growthSource(), now = Date.now();
+    var cur = GrowthPerf.parseRange({ days: 30 }, now);
+    var prevQ = { from: GrowthPerf.dayKey(cur.prevFrom), to: GrowthPerf.dayKey(cur.prevTo) };
+    var out = GrowthIntel.buildRecommendations({
+        perf: GrowthPerf.buildPerformance(_performanceSourceData(), { clientOrderCompleted: clientOrderCompleted }, { days: 30 }),
+        demand: _demandReport({ days: 30 }, src),
+        demandPrev: _demandReport(prevQ, src),
+        conversion: _conversionReport({ days: 30 }, src),
+        activation: _activationCounts(),
+        now: now
+    });
+    var sync = GrowthIntel.syncHistory(loadGrowthRecos(), out.recommendations, now);
+    if (sync.changed) saveGrowthRecos(sync.history);
+    out.items = GrowthIntel.historyView(sync.history);
+    out.rules = GrowthIntel.RULES;
+    out.categories = GrowthIntel.CATEGORIES;
+    delete out.recommendations;
+    return out;
+}
+app.get('/api/admin/growth/intelligence', function(req, res) {
+    try {
+        if (_giCache && Date.now() - _giCache.at < 60000 && req.query.fresh !== '1') return res.json(_giCache.data);
+        var data = _growthIntelligence();
+        _giCache = { at: Date.now(), data: data };
+        res.json(data);
+    } catch (e) {
+        console.error('[INTELLIGENCE] Erreur:', e);
+        res.status(500).json({ ok: false, error: 'Erreur serveur' });
+    }
+});
+function _giAdminName(req) { return String((req.admin && req.admin.email) || 'admin').split('@')[0].slice(0, 40); }
+app.post('/api/admin/growth/intelligence/status', function(req, res) {
+    try {
+        var list = loadGrowthRecos();
+        var r = GrowthIntel.setStatus(list, String((req.body && req.body.key) || ''), String((req.body && req.body.status) || ''), _giAdminName(req));
+        if (!r.ok) return res.status(r.code || 400).json(r);
+        saveGrowthRecos(list); _giCache = null;
+        res.json({ ok: true });
+    } catch (e) { res.status(500).json({ ok: false, error: 'Erreur serveur' }); }
+});
+app.post('/api/admin/growth/intelligence/comment', function(req, res) {
+    try {
+        var list = loadGrowthRecos();
+        var r = GrowthIntel.addComment(list, String((req.body && req.body.key) || ''), (req.body && req.body.text) || '', _giAdminName(req));
+        if (!r.ok) return res.status(r.code || 400).json(r);
+        saveGrowthRecos(list); _giCache = null;
+        res.json({ ok: true, comments: r.entry.comments });
+    } catch (e) { res.status(500).json({ ok: false, error: 'Erreur serveur' }); }
+});
+// Relevé quotidien (évolution suivie même sans visite de l'admin) : une fois par jour, vérifié chaque heure.
+setInterval(function() {
+    try {
+        var today = new Date().toISOString().slice(0, 10);
+        var done = loadGrowthRecos().some(function(h) { var s = h.snapshots || []; return s.length && s[s.length - 1].day === today; });
+        if (!done) { _growthIntelligence(); _giCache = null; }
+    } catch (e) { console.error('[INTELLIGENCE] Relevé quotidien:', e.message); }
+}, 3600000);
 
 /**
  * GET /api/admin/growth?days=7|30|90|365|0 (0 = depuis le début, défaut 30)
