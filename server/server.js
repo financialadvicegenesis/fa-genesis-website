@@ -12205,6 +12205,13 @@ app.post('/api/auth/login', async (req, res) => {
         const userIndex = users.findIndex(u => u && typeof u.email === 'string' && u.email.trim().toLowerCase() === String(email).trim().toLowerCase());
 
         if (userIndex === -1) {
+            // Mauvais espace (2026-12-20) : un prestataire qui se connecte sur l'écran client recevait
+            // « Email ou mot de passe incorrect » avec de bons identifiants. On ne le dit QUE si le mot
+            // de passe correspond à ce compte prestataire (rien n'est révélé sur une simple adresse).
+            var _otherP = getPartnerByEmail(email);
+            if (_otherP && _otherP.password && await _passwordMatches(password, _otherP.password)) {
+                return res.status(409).json({ code: 'partner_account', error: 'Cette adresse correspond à un compte prestataire. Connectez-vous depuis l’espace prestataire.' });
+            }
             return res.status(401).json({ error: 'Email ou mot de passe incorrect' });
         }
 
@@ -16875,6 +16882,11 @@ app.post('/api/partner/auth/login', async (req, res) => {
         // ── Cas partenaire normal ──
         const partner = getPartnerByEmail(email);
         if (!partner) {
+            // Mauvais espace : compte CLIENT avec ce mot de passe → le dire (voir /api/auth/login).
+            var _otherU = getUserByEmail(email);
+            if (_otherU && _otherU.password && await _passwordMatches(password, _otherU.password)) {
+                return res.status(409).json({ code: 'client_account', error: 'Cette adresse correspond à un compte client. Connectez-vous depuis l’espace client.' });
+            }
             return res.status(401).json({ error: 'Email ou mot de passe incorrect' });
         }
         if (partner.accountStatus === 'deactivated') {
