@@ -27,6 +27,7 @@ const emailService = require('./email-service');
 const antiAbuse = require('./anti-abuse');
 const PartnerVerif = require('./partner-verification');
 const Growth = require('./growth');
+const GrowthPerf = require('./growth-performance');
 const AdminTodo = require('./admin-todo');
 const ClientCo = require('./client-company');
 const aiService = require('./services/aiService');
@@ -14029,7 +14030,7 @@ app.get('/api/admin/client-errors', function(req, res) {
 var GUEST_VISITS_FILE = path.join(DATA_DIR, 'guest_visits.json');
 var GUEST_VISITS_KEEP_MS = 396 * 86400000;
 var GUEST_SCREENS = ['home', 'explorer', 'prestataires', 'reservations', 'messages', 'profil', 'partner'];
-var GUEST_ACTIONS = ['provider_profile', 'jeremie', 'quote_attempt', 'contact_attempt', 'signup_opened', 'login_opened', 'siret_help', 'siret_later'];
+var GUEST_ACTIONS = ['provider_profile', 'service_view', 'booking_attempt', 'jeremie', 'quote_attempt', 'contact_attempt', 'signup_opened', 'login_opened', 'siret_help', 'siret_later'];
 var GUEST_OUTCOMES = ['signup_client', 'signup_partner', 'login'];
 var _guestVisits = null, _guestVisitsDirty = false, _guestVisitsTimer = null;
 function loadGuestVisits() {
@@ -14105,6 +14106,10 @@ app.post('/api/guest/visit', function(req, res) {
             g.screens[name] = (g.screens[name] || 0) + 1;
         } else if (ev === 'action') {
             g.actions[name] = (g.actions[name] || 0) + 1;
+            // Heure de la 1re fois (GENESIS PERFORMANCE : ouverture de l'inscription datée, délais) —
+            // toujours anonyme : aucun lien avec un compte.
+            if (!g.action_first) g.action_first = {};
+            if (!g.action_first[name]) g.action_first[name] = now.toISOString();
         } else if (ev === 'outcome') {
             // Une inscription l'emporte sur une simple connexion (compte déjà existant).
             if (!g.outcome || (g.outcome === 'login' && name !== 'login')) { g.outcome = name; g.outcome_at = now.toISOString(); }
@@ -14252,7 +14257,7 @@ function noteDirectorySearch(req, info, found) {
     var excl = interestViewerExcluded(req);
     var pend = _pendingSearchMiss[key];
     function emit(p) {
-        if (!p.found) { recordDemandSignal(p.sig); return; }
+        if (!p.found) { if (!p.excl) recordDemandSignal(p.sig); return; }
         if (!p.excl) recordInterestSignal('search', p.sig.category || Growth.typeFromText(p.sig.term));
     }
     function settle(s, f) {
@@ -14301,7 +14306,7 @@ function flushInterestSignals() {
     persistentStore.persistToCloud('interest_signals', _interestSignals).catch(function() {});
 }
 function recordInterestSignal(kind, type) {
-    if ((kind !== 'search' && kind !== 'view') || !type || type === 'other' || PARTNER_TYPE_VALUES.indexOf(type) === -1) return;
+    if ((kind !== 'search' && kind !== 'view' && kind !== 'service') || !type || type === 'other' || PARTNER_TYPE_VALUES.indexOf(type) === -1) return;
     var list = loadInterestSignals();
     var day = new Date().toISOString().slice(0, 10);
     var row = list.find(function(s) { return s.day === day && s.kind === kind && s.type === type; });
@@ -14320,16 +14325,101 @@ function interestViewerExcluded(req) {
     } catch (e) { return false; }
 }
 var _profileViewSeen = { day: '', keys: {}, n: 0 };
-function noteProfileView(req, partnerId) {
+function noteProfileView(req, partnerId, cat) {
     var p = loadPartners().find(function(x) { return x && x.id === partnerId; });
     if (!p || p.is_test || !p.partner_type || interestViewerExcluded(req)) return;
+    // Fiche ouverte depuis la liste d'un métier secondaire : comptée pour ce métier-là (avant, toujours
+    // pour le métier principal, alors que les recherches comptent le métier cherché).
+    var type = (cat && cat !== p.partner_type && partnerListedInType(p, cat)) ? cat : p.partner_type;
     var day = new Date().toISOString().slice(0, 10);
     if (_profileViewSeen.day !== day) _profileViewSeen = { day: day, keys: {}, n: 0 };
     var key = crypto.createHash('sha256').update(String(req.ip || '') + '|' + String(req.get('user-agent') || '') + '|' + p.id).digest('hex').slice(0, 20);
     if (_profileViewSeen.keys[key] || _profileViewSeen.n >= 50000) return;
     _profileViewSeen.keys[key] = 1; _profileViewSeen.n++;
-    recordInterestSignal('view', p.partner_type);
+    recordInterestSignal('view', type);
 }
+
+// Prestation consultée (écran détail d'une prestation, openServiceDetail) : compteur par métier et par
+// jour, une fois par visiteur, prestation et jour. Même exclusions que les fiches.
+var _serviceViewSeen = { day: '', keys: {}, n: 0 };
+app.post('/api/interest/service-view', function(req, res) {
+    try {
+        if (!checkRateLimit(req.ip || 'unknown', 'service_view', 240, 600000)) return res.status(429).json({ ok: false });
+        var b = req.body || {};
+        var p = loadPartners().find(function(x) { return x && x.id === b.partnerId && partnerIsListed(x); });
+        var sv = p && (p.services || []).find(function(x) { return x && x.id === b.serviceId && x.active !== false; });
+        if (!p || !sv || p.is_test || interestViewerExcluded(req)) return res.json({ ok: true });
+        var day = new Date().toISOString().slice(0, 10);
+        if (_serviceViewSeen.day !== day) _serviceViewSeen = { day: day, keys: {}, n: 0 };
+        var key = crypto.createHash('sha256').update(String(req.ip || '') + '|' + String(req.get('user-agent') || '') + '|' + p.id + '|' + sv.id).digest('hex').slice(0, 20);
+        if (!_serviceViewSeen.keys[key] && _serviceViewSeen.n < 50000) {
+            _serviceViewSeen.keys[key] = 1; _serviceViewSeen.n++;
+            recordInterestSignal('service', serviceCategoryOf(sv, p));
+        }
+        res.json({ ok: true });
+    } catch (e) { res.json({ ok: true }); }
+});
+
+// Client connecté actif ce jour (GENESIS PERFORMANCE : visiteurs uniques). Seule la liste des JOURS
+// d'activité est gardée sur le compte (400 max), comme lastLogin ; supprimée avec le compte.
+app.post('/api/usage/active', function(req, res) {
+    try {
+        var tok = (req.headers.authorization || '').replace('Bearer ', '').trim();
+        var u = findUserByToken(tok);
+        if (!u) return res.status(401).json({ ok: false });
+        var day = new Date().toISOString().slice(0, 10);
+        if ((u.active_days || []).indexOf(day) !== -1) return res.json({ ok: true });
+        var users = loadUsers();
+        var me = users.find(function(x) { return x.id === u.id; });
+        if (!me) return res.status(401).json({ ok: false });
+        me.active_days = (me.active_days || []).filter(function(d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); });
+        if (me.active_days.indexOf(day) === -1) me.active_days.push(day);
+        if (me.active_days.length > 400) me.active_days = me.active_days.slice(-400);
+        saveUsers(users);
+        res.json({ ok: true });
+    } catch (e) { res.status(500).json({ ok: false }); }
+});
+
+/**
+ * GET /api/admin/growth/performance?days=7|30|90|365|0  ou  ?from=AAAA-MM-JJ&to=AAAA-MM-JJ
+ * GENESIS PERFORMANCE (server/growth-performance.js) : 10 indicateurs vs période précédente, séries,
+ * parcours client, synthèse des 7 derniers jours. Admin seulement (authenticateAdmin sur /api/admin).
+ * Les tableaux ne contiennent aucune donnée personnelle (agrégats). Cache de 60 s par période.
+ */
+var _perfCache = {};
+function _performanceSourceData() {
+    var src = _growthSource();
+    var testEmails = src.testEmails || {}, testPartners = {};
+    loadPartners().forEach(function(p) { if (p && p.is_test) testPartners[p.id] = true; });
+    var contacts = [];
+    loadChat().forEach(function(m) {
+        if (!m || m.from_type !== 'client' || m.to_type !== 'partner' || !m.to_id) return;
+        var em = String(m.from_email || '').toLowerCase();
+        if (!em || testEmails[em] || testPartners[m.to_id]) return;
+        contacts.push({ client: em, partner: m.to_id, at: m.created_at });
+    });
+    return {
+        users: src.users.map(function(u) { return { email: u.email, createdAt: u.createdAt || u.created_at, active_days: u.active_days || [] }; }),
+        orders: src.orders, requests: src.requests, contacts: contacts,
+        guests: loadGuestVisits(), interest: loadInterestSignals(), ordersSince: src.ordersSince, now: Date.now()
+    };
+}
+app.get('/api/admin/growth/performance', function(req, res) {
+    try {
+        var q = { days: req.query.days, from: req.query.from, to: req.query.to };
+        var key = JSON.stringify(q);
+        var hit = _perfCache[key];
+        if (hit && Date.now() - hit.at < 60000 && req.query.fresh !== '1') return res.json(hit.data);
+        var data = GrowthPerf.buildPerformance(_performanceSourceData(), { clientOrderCompleted: clientOrderCompleted }, q);
+        if (!data.ok) return res.status(400).json(data);
+        if (Object.keys(_perfCache).length > 30) _perfCache = {};
+        _perfCache[key] = { at: Date.now(), data: data };
+        res.json(data);
+    } catch (e) {
+        console.error('[PERFORMANCE] Erreur:', e);
+        res.status(500).json({ ok: false, error: 'Erreur serveur' });
+    }
+});
 
 /**
  * GET /api/admin/growth?days=7|30|90|365|0 (0 = depuis le début, défaut 30)
@@ -14337,7 +14427,17 @@ function noteProfileView(req, partnerId) {
  */
 // Données de Croissance SANS les comptes de test (is_test) ni leurs commandes, devis et avis.
 function _growthSource() {
-    return Growth.excludeTestAccounts({ users: loadUsers(), partners: loadPartners(), orders: loadOrders(), requests: loadPartnerRequests() });
+    var src = Growth.excludeTestAccounts({ users: loadUsers(), partners: loadPartners(), orders: loadOrders(), requests: loadPartnerRequests() });
+    // Mêmes commandes que Finance (financeRealData) : ni démonstrations ORD-DEMO-…, ni essais d'avant
+    // FINANCE_REAL_START. Avant, Croissance comptait ces anciens essais dans les commandes et le montant.
+    var before = src.orders.length;
+    src.orders = src.orders.filter(function(o) {
+        var t = Date.parse(o.created_at || o.createdAt || '');
+        return o && !/^ORD-DEMO-/.test(String(o.id || '')) && !isNaN(t) && t >= FINANCE_REAL_START;
+    });
+    src.excluded.orders_before_real_start = before - src.orders.length;
+    src.ordersSince = FINANCE_REAL_START;
+    return src;
 }
 function buildGrowthReport(days) {
     var src = _growthSource();
@@ -22179,7 +22279,7 @@ app.get('/api/partners/:id/reviews', (req, res) => {
         }
         // Fiche ouverte par un visiteur ou un client (?view=1, envoyé par openPartnerDetail seulement :
         // les cartes de Jérémie chargent aussi cette route sans que le client ait choisi la fiche).
-        if (req.query.view === '1') { try { noteProfileView(req, req.params.id); } catch (e) {} }
+        if (req.query.view === '1') { try { noteProfileView(req, req.params.id, typeof req.query.cat === 'string' ? req.query.cat : ''); } catch (e) {} }
         const fromPrice = getPartnerFromPrice(partner);
         const _fichePromos = loadPromotions();
         const activeServices = (partner.services || []).filter(s => s.active !== false)

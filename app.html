@@ -5008,6 +5008,7 @@ function _restoreNavSession(){
   // showApp() pas encore terminé) — posé tout en haut, avant tout retour anticipé, puisque
   // _restoreNavSession() n'est de toute façon appelé qu'une seule fois, APRÈS showApp().
   window._navSessionRestored = true;
+  setTimeout(function(){ if(typeof _usageActive === 'function') _usageActive(); }, 3000);   // défini dans un <script> plus loin
   try{
     // Priorité absolue : notification deep-link en attente (app était fermée au clic).
     // Consommer le ticket ici garantit que la navigation arrive APRÈS showApp(),
@@ -7455,7 +7456,8 @@ function openPartnerDetail(partnerId, onShown, opdOpts){
   var _opdHeaders = (USER && !GUEST && USER._token) ? {'Authorization':'Bearer '+USER._token} : {};
   // ?view=1 : fiche choisie par le visiteur → comptée dans l'intérêt par métier (admin → Croissance).
   // Fiche ouverte par Jérémie pendant sa note vocale (noView) : pas un choix du client, jamais comptée.
-  fetch(API+'/api/partners/'+encodeURIComponent(partnerId)+'/reviews'+(_byJeremie ? '' : '?view=1'), {headers:_opdHeaders})
+  var _opdCat = (_dirPartnerCache[partnerId] && _dirPartnerCache[partnerId].matched_type) || '';
+  fetch(API+'/api/partners/'+encodeURIComponent(partnerId)+'/reviews'+(_byJeremie ? '' : '?view=1'+(_opdCat ? '&cat='+encodeURIComponent(_opdCat) : '')), {headers:_opdHeaders})
     .then(function(r){return r.json();})
     .then(function(data){
       if(!data || !data.success) return;
@@ -7613,6 +7615,7 @@ function openServiceDetail(partnerId, serviceId){
   if(!p) return;
   var service = (p.services||[]).find(function(s){ return s.id===serviceId; });
   if(!service) return;
+  _noteServiceView(partnerId, serviceId);
   var isQuote = service.pricing_type === 'quote';
   var imgSrc = service.image || p.photo || '';
   var isSvcFav = !!_svcFavs[serviceId];
@@ -19987,7 +19990,7 @@ function openPartnerCartRequest(){
   _openPartnerRequestModal(p, selectedServices);
 }
 function _openPartnerRequestModal(p, services){
-  if(!USER||GUEST){ closeDetail(true); showLoginSheet(); return; }
+  if(!USER||GUEST){ _gvAction('booking_attempt'); closeDetail(true); showLoginSheet(); return; }
   _pbPartner = p; _pbServices = services; _pbMode = 'request';
 
   var overlay=document.getElementById('pb-overlay'); var sheet=document.getElementById('pb-sheet');
@@ -20043,8 +20046,30 @@ function sendPartnerRequest(){
   });
 }
 // Ouvre la modal en mode "paiement" : utilisé uniquement après acceptation d'une demande par le partenaire.
+// Prestation consultée (admin → Croissance › Performance) : compteur anonyme par métier et par jour ;
+// pour un invité, aussi l'étape « prestation consultée » de son parcours. Jamais bloquant.
+function _noteServiceView(partnerId, serviceId){
+  try{
+    _gvAction('service_view');
+    var h = {'Content-Type':'application/json'};
+    if(USER && !GUEST && USER._token) h['Authorization'] = 'Bearer '+USER._token;
+    fetch(API+'/api/interest/service-view', { method:'POST', headers:h, body:JSON.stringify({ partnerId: partnerId, serviceId: serviceId }), keepalive:true }).catch(function(){});
+  }catch(e){}
+}
+// Client connecté actif aujourd'hui (visiteurs uniques de Croissance) : un appel par jour au plus.
+function _usageActive(){
+  try{
+    if(!USER || GUEST || !USER._token) return;
+    var day = new Date().toISOString().slice(0,10), mark = day+'|'+(USER.email||'');
+    if(localStorage.getItem('fa_usage_active') === mark) return;
+    fetch(API+'/api/usage/active', { method:'POST', headers:{'Authorization':'Bearer '+USER._token} })
+      .then(function(r){ if(r.ok) try{ localStorage.setItem('fa_usage_active', mark); }catch(e){} }).catch(function(){});
+  }catch(e){}
+}
+document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') _usageActive(); });
+setInterval(_usageActive, 10*60000);
 function openPartnerBooking(partnerId, serviceId){
-  if(!USER||GUEST){ closeDetail(); showLoginSheet(); return; }
+  if(!USER||GUEST){ _gvAction('booking_attempt'); closeDetail(); showLoginSheet(); return; }
   var p = _dirPartnerCache[partnerId];
   if(!p) return;
   var service = (p.services||[]).find(function(s){ return s.id===serviceId; });

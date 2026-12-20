@@ -272,7 +272,9 @@ function _orderPaid(o) {
     return !!o && (o.deposit_paid === true || o.balance_paid === true || o.client_validated === true || Number(o.amount_paid) > 0);
 }
 function _orderCancelled(o) { return !!o && (o.status === 'cancelled' || o.status === 'refunded' || !!o.refunded_at); }
-function _orderPaidAt(o) { return _t(o.deposit_paid_at) || _t(o.paid_at) || _t(o.balance_paid_at) || _t(o.client_validated_at) || _t(o.created_at); }
+// Sans repli sur created_at (2026-12-20) : une commande sans date de paiement n'est rattachée à aucune
+// période, seulement à « Depuis le début ».
+function _orderPaidAt(o) { return _t(o.deposit_paid_at) || _t(o.paid_at) || _t(o.balance_paid_at) || _t(o.client_validated_at); }
 // Montant réellement réglé par le client (même calcul que le « Revenu total » du tableau de bord).
 function _orderAmount(o) {
     var a = 0;
@@ -309,7 +311,7 @@ function buildReport(data, deps) {
     var interest = data.interest || [];   // intérêt par métier (recherches avec résultat, fiches ouvertes), 2026-12-05
     var types = (deps.partnerTypes || []).filter(function(t) { return t.value !== 'other'; });
     var label = deps.typeLabel || function(t) { return t; };
-    function inP(t) { return t !== null && t >= since && t <= now; }
+    function inP(t) { return t === null ? !days : (t >= since && t <= now); }
     function inPrev(t) { return prevSince !== null && t !== null && t >= prevSince && t < since; }
 
     var partnerById = {};
@@ -339,7 +341,8 @@ function buildReport(data, deps) {
         gmv: kpi(function(f) { return _round2(paidOrders.filter(function(o) { return f(_orderPaidAt(o)); }).reduce(function(s, o) { return s + _orderAmount(o); }, 0)); }),
         completed: kpi(function(f) {
             return orders.filter(function(o) {
-                return deps.clientOrderCompleted(o) && f(_t(o.client_validated_at || o.balance_paid_at || o.completed_at || o.updated_at));
+                // Sans repli sur updated_at : une modification ultérieure déplaçait la date de fin.
+                return deps.clientOrderCompleted(o) && f(_t((o.client_validated && o.client_validated_at) || (o.balance_paid && o.balance_paid_at) || o.completed_at || null));
             }).length;
         }),
         guests: kpi(function(f) { return guests.filter(function(g) { return f(_t(g.first_seen)); }).length; })

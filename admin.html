@@ -854,6 +854,62 @@
     <meta name="apple-mobile-web-app-title" content="FA GENESIS">
     <style>
         .gv-per{background:transparent;border:1.5px solid #333;color:#bbb;padding:7px 14px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;}
+        /* GENESIS PERFORMANCE (Croissance › Performance, 2026-12-20) */
+        .pf-title{font-family:'Unbounded',sans-serif;font-weight:900;font-size:18px;color:var(--c-gold);letter-spacing:.04em;}
+        .pf-period{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 10px;}
+        .pf-custom{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px;color:#bbb;font-size:12.5px;font-weight:700;}
+        .pf-custom input{background:#0a0a0a;color:#eee;border:1px solid #333;border-radius:12px;padding:7px 10px;margin-left:4px;color-scheme:dark;}
+        .pf-apply{background:var(--c-gold);color:#0a0a0a;border:none;border-radius:12px;padding:8px 14px;font-weight:900;font-size:12px;cursor:pointer;}
+        .pf-err{color:#f87171;font-weight:700;}
+        .pf-range{color:#9ca3af;font-size:12px;font-weight:600;margin:0 0 14px;}
+        .pf-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:12px;margin-bottom:22px;}
+        .pf-kpi{background:#0d0d0d;border:1px solid rgba(255,215,0,.14);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0;}
+        .pf-kpi .pf-lbl{font-size:11px;color:#a3a3a3;font-weight:800;text-transform:uppercase;letter-spacing:.05em;}
+        .pf-kpi b{font-size:26px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;line-height:1.15;}
+        .pf-kpi.pf-kpi-na b{font-size:15px;color:#9ca3af;}
+        .pf-basis{font-size:11.5px;color:#8a8a8a;font-weight:600;}
+        .pf-trend{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;}
+        .pf-up{color:#22c55e;} .pf-down{color:#ef4444;} .pf-flat{color:#a3a3a3;} .pf-na{color:#9ca3af;font-weight:700;}
+        .pf-prev{font-size:11px;color:#777;font-weight:600;}
+        .pf-partial{display:inline-block;align-self:flex-start;font-size:10.5px;font-weight:800;color:#93c5fd;background:rgba(96,165,250,.1);border:1px solid rgba(96,165,250,.3);border-radius:999px;padding:2px 8px;}
+        .pf-help{font-size:11.5px;color:#9ca3af;line-height:1.45;}
+        .pf-help summary{cursor:pointer;color:#bbb;font-weight:700;list-style:none;}
+        .pf-help summary::-webkit-details-marker{display:none;}
+        .pf-help summary:focus-visible{outline:2px solid var(--c-gold);outline-offset:2px;border-radius:6px;}
+        .pf-sec{font-size:12px;font-weight:900;color:var(--c-gold);text-transform:uppercase;letter-spacing:.06em;margin:6px 0 12px;}
+        .pf-charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-bottom:22px;}
+        .pf-card{background:#0d0d0d;border:1px solid rgba(255,215,0,.12);border-radius:16px;padding:16px;min-width:0;}
+        .pf-card h3{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:800;color:#e5e5e5;margin:0 0 4px;}
+        .pf-card h3 b{color:#fff;font-variant-numeric:tabular-nums;}
+        .pf-sub{font-size:11px;color:#8a8a8a;margin-bottom:10px;}
+        .pf-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:#bbb;margin-bottom:8px;}
+        .pf-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;}
+        .pf-chart{display:flex;align-items:flex-end;gap:2px;height:130px;border-bottom:1px solid #2a2a2a;background-image:linear-gradient(#1c1c1c 1px,transparent 1px);background-size:100% 33.33%;}
+        .pf-col{flex:1;display:flex;flex-direction:column-reverse;gap:2px;height:100%;justify-content:flex-start;min-width:2px;cursor:default;}
+        .pf-col span{display:block;width:100%;}
+        .pf-col span:last-child{border-radius:4px 4px 0 0;}
+        .pf-col.pf-zero span{height:2px!important;background:#333!important;border-radius:2px;}
+        .pf-col.pf-nm{background:repeating-linear-gradient(135deg,transparent 0 4px,rgba(255,255,255,.06) 4px 6px);}
+        .pf-col:hover span{filter:brightness(1.25);}
+        .pf-axis{display:flex;justify-content:space-between;font-size:10.5px;color:#777;margin-top:6px;}
+        .pf-tip{position:fixed;z-index:100060;background:#111;border:1px solid #333;color:#eee;font-size:12px;border-radius:10px;padding:8px 10px;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.5);max-width:260px;}
+        .pf-table-wrap{overflow-x:auto;}
+        .pf-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+        .pf-table th{text-align:left;color:#a3a3a3;font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:800;padding:8px 10px;border-bottom:1px solid #2a2a2a;white-space:nowrap;}
+        .pf-table td{padding:9px 10px;border-bottom:1px solid #1c1c1c;color:#e5e5e5;vertical-align:top;}
+        .pf-table td.pf-n{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;}
+        .pf-pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800;white-space:nowrap;}
+        .pf-pill.pf-up{background:rgba(34,197,94,.12);} .pf-pill.pf-down{background:rgba(239,68,68,.12);} .pf-pill.pf-flat,.pf-pill.pf-na{background:rgba(163,163,163,.1);}
+        .pf-funnels{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-bottom:12px;}
+        .pf-step{margin-bottom:10px;}
+        .pf-step-top{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:#e5e5e5;font-weight:700;}
+        .pf-step-top b{font-variant-numeric:tabular-nums;color:#fff;}
+        .pf-bar{height:12px;background:#1a1a1a;border-radius:999px;overflow:hidden;margin:5px 0 3px;}
+        .pf-bar i{display:block;height:100%;background:var(--c-gold);border-radius:999px;}
+        .pf-rate{font-size:11px;color:#9ca3af;}
+        .pf-note{font-size:11.5px;color:#93c5fd;line-height:1.45;margin-top:6px;}
+        .pf-warn{font-size:11.5px;color:#fbbf24;line-height:1.45;margin-top:6px;}
+        @media (max-width:640px){ .pf-charts,.pf-funnels{grid-template-columns:1fr;} .pf-kpi b{font-size:22px;} }
         .gv-per.on{background:var(--c-gold);border-color:var(--c-gold);color:#000;}
         .gv-per:focus-visible{outline:2px solid var(--c-gold);outline-offset:2px;}
         .gv-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px;}
@@ -2110,6 +2166,7 @@
                     <i class="fas fa-seedling mr-3"></i>CROISSANCE
                 </h2>
                 <div class="mx-tabs" role="tablist" aria-label="Croissance">
+                    <button type="button" class="mx-tab" role="tab" data-mx="performance" onclick="setCroissanceTab('performance')"><i class="fas fa-gauge-high"></i>Performance</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="indicateurs" onclick="setCroissanceTab('indicateurs')"><i class="fas fa-chart-line"></i>Indicateurs</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="visiteurs" onclick="setCroissanceTab('visiteurs')"><i class="fas fa-user-clock"></i>Visiteurs sans compte</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="expert" onclick="setCroissanceTab('expert')"><i class="fas fa-lightbulb"></i>Expert marketing</button>
@@ -2117,7 +2174,33 @@
                     <button type="button" class="mx-tab" role="tab" data-mx="tests" onclick="setCroissanceTab('tests')"><i class="fas fa-flask"></i>Comptes de test<span id="testAccountsCount" class="mx-count" style="display:none;"></span></button>
                 </div>
 
-                <div id="grIndicateursPanel" class="mx-panel">
+                <div id="grPerfPanel" class="mx-panel">
+                    <div class="pf-head">
+                        <div>
+                            <div class="pf-title">GENESIS PERFORMANCE</div>
+                            <div class="gr-intro" style="margin:4px 0 0;">Données réelles de GENESIS, comptes de test exclus.</div>
+                        </div>
+                    </div>
+                    <div id="pfPeriod" class="pf-period" role="group" aria-label="Période">
+                        <button type="button" class="gv-per" data-d="7" onclick="loadPerformance({days:7})">7 jours</button>
+                        <button type="button" class="gv-per" data-d="30" onclick="loadPerformance({days:30})">30 jours</button>
+                        <button type="button" class="gv-per" data-d="90" onclick="loadPerformance({days:90})">90 jours</button>
+                        <button type="button" class="gv-per" data-d="365" onclick="loadPerformance({days:365})">12 mois</button>
+                        <button type="button" class="gv-per" data-d="0" onclick="loadPerformance({days:0})">Depuis le début</button>
+                        <button type="button" class="gv-per" data-d="custom" onclick="togglePerfCustom()">Période personnalisée</button>
+                        <button type="button" class="gv-per gv-refresh" onclick="loadPerformance(null, true)"><i class="fas fa-rotate-right"></i> Actualiser</button>
+                    </div>
+                    <div id="pfCustom" class="pf-custom" style="display:none;">
+                        <label>Du <input type="date" id="pfFrom"></label>
+                        <label>au <input type="date" id="pfTo"></label>
+                        <button type="button" class="pf-apply" onclick="applyPerfCustom()">Appliquer</button>
+                        <span id="pfCustomErr" class="pf-err" role="alert"></span>
+                    </div>
+                    <div id="perfBody" style="color:#e0e0e0;"><p style="color:#aaa;opacity:.6;font-weight:bold;">Chargement…</p></div>
+                    <div id="pfTip" class="pf-tip" role="tooltip" hidden></div>
+                </div>
+
+                <div id="grIndicateursPanel" class="mx-panel" style="display:none;">
                     <div class="gr-intro">Où les clients et les prestataires abandonnent, d’où viennent les inscrits, et ce que les clients cherchent sans le trouver. Les recherches sans résultat sont comptées sans aucun lien avec une personne.</div>
                     <div id="grPeriod" style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">
                     <button type="button" class="gv-per" data-d="7" onclick="loadGrowth(7)">7 jours</button>
@@ -2912,10 +2995,11 @@
         // Croissance : Indicateurs, Visiteurs sans compte, Expert marketing, Outils marketing, Comptes de test
         var _grCurrent;
         function setCroissanceTab(tab) {
-            _grCurrent = tab = ({ indicateurs: 1, visiteurs: 1, expert: 1, outils: 1, tests: 1 })[tab] ? tab : 'indicateurs';
-            _showTabPanel('croissanceSection', { indicateurs: 'grIndicateursPanel', visiteurs: 'grVisiteursPanel', expert: 'grExpertPanel', outils: 'grOutilsPanel', tests: 'grTestsPanel' }, tab);
+            _grCurrent = tab = ({ performance: 1, indicateurs: 1, visiteurs: 1, expert: 1, outils: 1, tests: 1 })[tab] ? tab : 'performance';
+            _showTabPanel('croissanceSection', { performance: 'grPerfPanel', indicateurs: 'grIndicateursPanel', visiteurs: 'grVisiteursPanel', expert: 'grExpertPanel', outils: 'grOutilsPanel', tests: 'grTestsPanel' }, tab);
             // Fonctions définies dans le <script> plus tardif du document.
-            if (tab === 'indicateurs') _whenDefined('loadGrowth', function() { loadGrowth(); });
+            if (tab === 'performance') _whenDefined('loadPerformance', function() { loadPerformance(); });
+            else if (tab === 'indicateurs') _whenDefined('loadGrowth', function() { loadGrowth(); });
             else if (tab === 'visiteurs') _whenDefined('loadGuestVisits', function() { loadGuestVisits(); });
             else if (tab === 'expert') _whenDefined('loadGrowthAnalysis', function() { loadGrowthAnalysis(); });
             else if (tab === 'tests') { _whenDefined('loadTestAccounts', function() { loadTestAccounts(); }); _whenDefined('loadShowcaseAccounts', function() { loadShowcaseAccounts(); }); }
@@ -9607,6 +9691,181 @@
                 }).join('')
                 + '</div><div class="gv-axis"><span>' + lbl(weeks[0].week_start) + '</span><span>Cette semaine</span></div></div>';
         }
+        // ── GENESIS PERFORMANCE (Croissance › Performance) : GET /api/admin/growth/performance ──
+        var _pfQuery = { days: 30 };
+        function _pfEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+        function _pfFmt(unit, v) { if (v === null || v === undefined) return '—'; return unit === 'eur' ? _grEur(v) : String(v).replace('.', ','); }
+        function _pfDate(d, withYear) { return d ? new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', withYear ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }) : ''; }
+        function _pfTrendHtml(k) {
+            if (k.status === 'insufficient') return '<span class="pf-trend pf-na">Données insuffisantes</span>';
+            if (k.compare === 'none') return '<span class="pf-trend pf-na">Sans comparaison sur cette période</span>';
+            if (k.compare === 'insufficient') return '<span class="pf-trend pf-na">Comparaison impossible : données insuffisantes</span>';
+            var cls = k.trend === 'up' ? 'pf-up' : (k.trend === 'down' ? 'pf-down' : 'pf-flat');
+            var ic = k.trend === 'up' ? 'fa-arrow-trend-up' : (k.trend === 'down' ? 'fa-arrow-trend-down' : 'fa-minus');
+            var d = (k.delta > 0 ? '+' : '') + _pfFmt(k.unit, k.delta);
+            var pct = k.pct !== null ? ' (' + (k.pct > 0 ? '+' : '') + String(k.pct).replace('.', ',') + ' %)' : (k.prev === 0 && k.cur > 0 ? ' (aucun avant)' : '');
+            return '<span class="pf-trend ' + cls + '"><i class="fas ' + ic + '" aria-hidden="true"></i>' + d + pct + '</span><span class="pf-prev">Période précédente : ' + _pfFmt(k.unit, k.prev) + '</span>';
+        }
+        function _pfKpiHtml(k) {
+            var na = k.status === 'insufficient';
+            var h = '<div class="pf-kpi' + (na ? ' pf-kpi-na' : '') + '"><span class="pf-lbl">' + _pfEsc(k.label) + '</span>'
+                + '<b>' + (na ? 'Données insuffisantes' : _pfFmt(k.unit, k.cur)) + '</b>'
+                + '<span class="pf-basis">' + _pfEsc(k.basis) + '</span>' + _pfTrendHtml(k);
+            if (k.breakdown) h += '<span class="pf-basis">' + _pfFmt('n', k.breakdown.guests) + ' appareils invités · ' + (k.breakdown.clients === null ? 'clients : non mesuré' : _pfFmt('n', k.breakdown.clients) + ' clients connectés') + '</span>';
+            if (k.partial_since) h += '<span class="pf-partial">Mesuré depuis le ' + _pfDate(k.partial_since, true) + '</span>';
+            if (k.note) h += '<span class="pf-warn">' + _pfEsc(k.note) + '</span>';
+            h += '<details class="pf-help"><summary>Définition</summary>' + _pfEsc(k.help) + '</details></div>';
+            return h;
+        }
+        function _pfBucketLabel(key, gran) {
+            if (gran === 'month') return new Date(key + '-15T12:00:00Z').toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' });
+            return (gran === 'week' ? 'Sem. du ' : '') + _pfDate(key, gran !== 'day');
+        }
+        // Barres (une ou deux séries empilées). null = pas encore mesuré (hachures), 0 = trait gris.
+        function _pfChartHtml(title, sub, S, list, opts) {
+            opts = opts || {};
+            var colors = ['var(--c-gold)', '#60a5fa'];
+            var n = S.buckets.length, tot = [], max = 1, sum = 0, any = false;
+            for (var i = 0; i < n; i++) {
+                var t = null;
+                list.forEach(function(se) { var v = se.values[i]; if (v !== null && v !== undefined) { t = (t || 0) + v; } });
+                tot.push(t); if (t !== null) { any = true; sum += t; if (t > max) max = t; }
+            }
+            var head = opts.noTotal ? '' : '<b>' + (any ? _pfFmt('n', sum) : '—') + '</b>';
+            var h = '<div class="pf-card"><h3><span>' + _pfEsc(title) + '</span>' + head + '</h3><div class="pf-sub">' + _pfEsc(sub) + '</div>';
+            if (list.length > 1) h += '<div class="pf-legend">' + list.map(function(se, j) { return '<span><i style="background:' + colors[j] + '"></i>' + _pfEsc(se.label) + '</span>'; }).join('') + '</div>';
+            if (!any) return h + '<div class="pf-sub" style="padding:30px 0;text-align:center;">Données insuffisantes : cette mesure n’a pas encore de valeur sur la période.</div></div>';
+            h += '<div class="pf-chart" role="img" aria-label="' + _pfEsc(title) + '">';
+            for (var b = 0; b < n; b++) {
+                var lbl = _pfBucketLabel(S.buckets[b], S.granularity);
+                var tip = lbl + list.map(function(se) { var v = se.values[b]; return ' · ' + se.label + ' : ' + (v === null || v === undefined ? 'non mesuré' : _pfFmt('n', v)); }).join('');
+                if (tot[b] === null) { h += '<div class="pf-col pf-nm" data-tip="' + _pfEsc(tip) + '"></div>'; continue; }
+                if (tot[b] === 0) { h += '<div class="pf-col pf-zero" data-tip="' + _pfEsc(tip) + '"><span></span></div>'; continue; }
+                h += '<div class="pf-col" data-tip="' + _pfEsc(tip) + '">' + list.map(function(se, j) {
+                    var v = se.values[b] || 0; if (!v) return '';
+                    return '<span style="height:' + Math.max(2, v * 100 / max) + '%;background:' + colors[j] + '"></span>';
+                }).join('') + '</div>';
+            }
+            h += '</div><div class="pf-axis"><span>' + _pfBucketLabel(S.buckets[0], S.granularity) + '</span><span>' + _pfBucketLabel(S.buckets[n - 1], S.granularity) + '</span></div>';
+            // Vue tableau (accessibilité, lecture exacte)
+            h += '<details class="pf-help" style="margin-top:8px;"><summary>Voir les données</summary><div class="pf-table-wrap"><table class="pf-table"><thead><tr><th>' + (S.granularity === 'day' ? 'Jour' : (S.granularity === 'week' ? 'Semaine' : 'Mois')) + '</th>'
+                + list.map(function(se) { return '<th style="text-align:right;">' + _pfEsc(se.label) + '</th>'; }).join('') + '</tr></thead><tbody>'
+                + S.buckets.map(function(bk, i) { return '<tr><td>' + _pfBucketLabel(bk, S.granularity) + '</td>' + list.map(function(se) { var v = se.values[i]; return '<td class="pf-n">' + (v === null || v === undefined ? 'non mesuré' : _pfFmt('n', v)) + '</td>'; }).join('') + '</tr>'; }).join('')
+                + '</tbody></table></div></details>';
+            return h + '</div>';
+        }
+        function _pfFunnelHtml(title, block, extra) {
+            var first = block.steps[0] ? block.steps[0].n : 0;
+            var h = '<div class="pf-card"><h3><span>' + _pfEsc(title) + '</span></h3><div class="pf-sub">' + _pfEsc(block.cohort) + '</div>';
+            if (!first) return h + '<div class="pf-sub" style="padding:18px 0;">Données insuffisantes : aucune entrée sur la période.</div>' + (extra || '') + '</div>';
+            block.steps.forEach(function(st) {
+                var w = first ? Math.max(st.n ? 1.5 : 0, st.n * 100 / first) : 0;
+                var rate = st.denominator === null ? 'Point de départ'
+                    : (st.rate === null ? 'Taux : données insuffisantes (aucun au départ de « ' + st.denominator + ' »)' : String(st.rate).replace('.', ',') + ' % de « ' + st.denominator + ' »');
+                h += '<div class="pf-step"><div class="pf-step-top"><span>' + _pfEsc(st.label) + '</span><b>' + _pfFmt('n', st.n) + ' <small style="color:#8a8a8a;font-weight:600;">' + _pfEsc(st.basis) + '</small></b></div>'
+                    + '<div class="pf-bar"><i style="width:' + w + '%"></i></div><div class="pf-rate">' + _pfEsc(rate) + '</div>'
+                    + (st.note ? '<div class="pf-note">' + _pfEsc(st.note) + '</div>' : '') + '</div>';
+            });
+            return h + (extra || '') + '</div>';
+        }
+        function _pfWeeklyHtml(rows) {
+            var h = '<div class="pf-card"><h3><span>Synthèse de la semaine</span></h3><div class="pf-sub">Semaine actuelle = les 7 derniers jours, aujourd’hui compris.</div><div class="pf-table-wrap"><table class="pf-table"><thead><tr>'
+                + '<th>Indicateur</th><th style="text-align:right;">Semaine actuelle</th><th style="text-align:right;">Semaine précédente</th><th style="text-align:right;">Évolution</th><th>Tendance</th><th>Commentaire automatique</th></tr></thead><tbody>';
+            rows.forEach(function(r) {
+                var na = r.status === 'insufficient' || r.compare !== 'ok';
+                var cls = na ? 'pf-na' : (r.trend === 'up' ? 'pf-up' : (r.trend === 'down' ? 'pf-down' : 'pf-flat'));
+                var tl = na ? 'Données insuffisantes' : (r.trend === 'up' ? 'Hausse' : (r.trend === 'down' ? 'Baisse' : 'Stable'));
+                var ic = na ? 'fa-circle-question' : (r.trend === 'up' ? 'fa-arrow-trend-up' : (r.trend === 'down' ? 'fa-arrow-trend-down' : 'fa-minus'));
+                var ev = na ? '—' : (r.delta > 0 ? '+' : '') + _pfFmt(r.unit, r.delta) + (r.pct !== null ? ' (' + (r.pct > 0 ? '+' : '') + String(r.pct).replace('.', ',') + ' %)' : '');
+                h += '<tr><td><b>' + _pfEsc(r.label) + '</b><div class="pf-basis">' + _pfEsc(r.basis) + '</div></td>'
+                    + '<td class="pf-n">' + (r.status === 'insufficient' ? '—' : _pfFmt(r.unit, r.cur)) + '</td><td class="pf-n">' + (na ? '—' : _pfFmt(r.unit, r.prev)) + '</td>'
+                    + '<td class="pf-n">' + ev + '</td><td><span class="pf-pill ' + cls + '"><i class="fas ' + ic + '" aria-hidden="true"></i>' + tl + '</span></td><td>' + _pfEsc(r.comment) + '</td></tr>';
+            });
+            return h + '</tbody></table></div></div>';
+        }
+        function _pfSeries(S, key) { for (var i = 0; i < S.series.length; i++) if (S.series[i].key === key) return S.series[i]; return { label: key, values: [] }; }
+        function _pfRender(d) {
+            var tipEl = document.getElementById('pfTip'); if (tipEl) tipEl.hidden = true; // l’ancienne barre disparaît avec le nouveau rendu
+            var r = d.range, S = d.series;
+            var h = '<div class="pf-range">' + _pfEsc(r.label) + ' : du ' + _pfDate(r.from, true) + ' au ' + _pfDate(r.to, true)
+                + (r.prev_from ? ' · comparé au ' + _pfDate(r.prev_from, true) + ' – ' + _pfDate(r.prev_to, true) : ' · pas de période précédente à comparer') + '</div>';
+            h += '<div class="pf-sec">Indicateurs principaux</div><div class="pf-kpis">' + d.kpis.map(_pfKpiHtml).join('') + '</div>';
+            var gran = S.granularity === 'day' ? 'par jour' : (S.granularity === 'week' ? 'par semaine' : 'par mois');
+            h += '<div class="pf-sec">Évolution</div><div class="pf-charts">'
+                + _pfChartHtml('Visiteurs', 'Appareils invités et clients connectés distincts, ' + gran + ' (non additionnables d’une barre à l’autre).', S, [_pfSeries(S, 'guests'), _pfSeries(S, 'clients_active')], { noTotal: true })
+                + _pfChartHtml('Fiches prestataires consultées', 'Événements, ' + gran + '.', S, [_pfSeries(S, 'profile_views')])
+                + _pfChartHtml('Demandes de devis', 'Demandes, ' + gran + '.', S, [_pfSeries(S, 'quotes')])
+                + _pfChartHtml('Inscriptions clients', 'Comptes créés, ' + gran + '.', S, [_pfSeries(S, 'new_clients')])
+                + _pfChartHtml('Commandes payées', 'Commandes, à la date du 1er paiement, ' + gran + '.', S, [_pfSeries(S, 'paid_orders')])
+                + _pfChartHtml('Prestations terminées', 'Commandes, à la date de fin, ' + gran + '.', S, [_pfSeries(S, 'completed')])
+                + '</div>';
+            var f = d.funnel;
+            var cExtra = '';
+            if (f.client.orders_partial_since) cExtra += '<div class="pf-note">Commandes réelles comptées depuis le ' + _pfDate(f.client.orders_partial_since, true) + ' (mêmes règles que Finance).</div>';
+            if (f.client.recent) cExtra += '<div class="pf-warn">Période courte : les comptes récents n’ont pas encore eu le temps de commander.</div>';
+            h += '<div class="pf-sec">Parcours client</div><div class="pf-funnels">' + _pfFunnelHtml('Parcours des invités', f.guest) + _pfFunnelHtml('Parcours des nouveaux clients', f.client, cExtra) + '</div>'
+                + '<div class="pf-note" style="margin:-2px 0 22px;">' + _pfEsc(f.bridge) + '</div>';
+            h += '<div class="pf-sec">Performance hebdomadaire</div>' + _pfWeeklyHtml(d.weekly);
+            return h;
+        }
+        function _pfBindTips() {
+            var body = document.getElementById('perfBody'), tip = document.getElementById('pfTip');
+            if (!body || !tip || body._pfTips) return;
+            body._pfTips = true;
+            body.addEventListener('mousemove', function(e) {
+                var col = e.target.closest ? e.target.closest('.pf-col') : null;
+                if (!col) { tip.hidden = true; return; }
+                tip.textContent = col.getAttribute('data-tip') || '';
+                tip.hidden = false;
+                var x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8), y = e.clientY - tip.offsetHeight - 12;
+                tip.style.left = x + 'px'; tip.style.top = (y < 8 ? e.clientY + 16 : y) + 'px';
+            });
+            body.addEventListener('mouseleave', function() { tip.hidden = true; });
+            // Info-bulle en position fixe : cachée dès qu’on fait défiler (sinon elle flotte, surtout au doigt).
+            window.addEventListener('scroll', function() { tip.hidden = true; }, true);
+        }
+        function togglePerfCustom() {
+            var c = document.getElementById('pfCustom'); if (!c) return;
+            var show = c.style.display === 'none';
+            c.style.display = show ? 'flex' : 'none';
+            if (show) {
+                var to = document.getElementById('pfTo'), fr = document.getElementById('pfFrom');
+                var today = new Date().toISOString().slice(0, 10);
+                if (to && !to.value) to.value = today;
+                if (fr && !fr.value) fr.value = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
+                if (to) to.max = today; if (fr) fr.max = today;
+            }
+        }
+        function applyPerfCustom() {
+            var fr = (document.getElementById('pfFrom') || {}).value, to = (document.getElementById('pfTo') || {}).value;
+            var err = document.getElementById('pfCustomErr');
+            if (!fr || !to) { if (err) err.textContent = 'Choisissez les deux dates.'; return; }
+            if (fr > to) { if (err) err.textContent = 'La date de début doit précéder la date de fin.'; return; }
+            if (err) err.textContent = '';
+            loadPerformance({ from: fr, to: to });
+        }
+        function loadPerformance(q, fresh) {
+            if (q) _pfQuery = q;
+            var custom = !!_pfQuery.from;
+            Array.prototype.forEach.call(document.querySelectorAll('#pfPeriod .gv-per[data-d]'), function(b) {
+                var v = b.getAttribute('data-d');
+                b.classList.toggle('on', custom ? v === 'custom' : +v === _pfQuery.days && v !== 'custom');
+            });
+            var el = document.getElementById('perfBody');
+            if (!el) return;
+            _pfBindTips();
+            el.innerHTML = '<p style="color:#aaa;opacity:.6;font-weight:bold;"><i class="fas fa-spinner fa-spin" style="margin-right:6px;"></i>Calcul en cours…</p>';
+            var qs = custom ? 'from=' + encodeURIComponent(_pfQuery.from) + '&to=' + encodeURIComponent(_pfQuery.to) : 'days=' + _pfQuery.days;
+            var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+            fetch(API_BASE_URL + '/api/admin/growth/performance?' + qs + (fresh ? '&fresh=1' : ''), { headers: { 'Authorization': 'Bearer ' + tok } })
+                .then(function(r) { return r.json().then(function(j) { return { st: r.status, j: j }; }); })
+                .then(function(x) {
+                    if (!x.j || !x.j.ok) { el.innerHTML = '<div style="color:#f87171;padding:12px;font-weight:700;">' + _pfEsc((x.j && x.j.error) || 'Impossible de calculer la performance.') + ' Réessayez avec « Actualiser ».</div>'; return; }
+                    el.innerHTML = _pfRender(x.j);
+                })
+                .catch(function() { el.innerHTML = '<div style="color:#f87171;padding:12px;font-weight:700;">Connexion impossible au serveur. Réessayez avec « Actualiser ».</div>'; });
+        }
+
         function loadGrowth(days) {
             if (days !== undefined) _grDays = days;
             Array.prototype.forEach.call(document.querySelectorAll('#grPeriod .gv-per[data-d]'), function(b) { b.classList.toggle('on', +b.getAttribute('data-d') === _grDays); });
