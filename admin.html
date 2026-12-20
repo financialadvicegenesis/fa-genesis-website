@@ -6134,6 +6134,7 @@
                     '</h2>' +
                     '<button onclick="deletePartner(' + "'" + partner.id + "'" + ')" class="btn-danger-ghost px-4 py-2 text-sm"><i class="fas fa-trash mr-1"></i>Supprimer</button>' +
                 '</div>' +
+                (partner.accountStatus === 'pending' ? '<div id="partnerApprovalBox" style="border:1.5px solid #fbbf24;border-radius:12px;padding:14px 16px;margin-bottom:20px;color:#ccc;font-size:13px;">Compte en attente : lecture du dossier…</div>' : '') +
                 '<div class="grid md:grid-cols-2 gap-6 mb-8">' +
                     '<div>' +
                         '<p class="text-sm font-bold uppercase opacity-70 mb-1">Email</p>' +
@@ -6391,7 +6392,30 @@
             }
         }
 
+        // Haut de la fiche d’un compte en attente : peut-on l’approuver, et sinon pourquoi (2026-12-20).
+        function _renderApprovalBox(d) {
+            var box = document.getElementById('partnerApprovalBox');
+            if (!box || !d || !d.verification) return;
+            var st = d.verification.status, col = '#fbbf24', title, text, btn = 'Voir le dossier et relancer';
+            if (st === 'ineligible') {
+                col = '#ff6b6b'; title = 'Inscription non retenue'; text = 'Activité non éligible : ce compte ne sera pas activé.'; btn = '';
+            } else if (st === 'submitted' && d.contract_signed) {
+                col = '#51cf66'; title = 'Prêt à approuver'; text = 'Son dossier est arrivé. Vérifiez la pièce et la vidéo, puis validez : le compte sera activé.'; btn = 'Examiner et approuver';
+            } else if (st === 'submitted') {
+                title = 'Pas encore approuvable'; text = 'Il n’a pas signé son contrat de partenariat.'; btn = 'Voir le dossier';
+            } else {
+                title = 'Pas encore approuvable : inscription non terminée';
+                var miss = (d.missing || []).slice();
+                text = (miss.length ? 'Il lui manque : ' + miss.join(' ; ') + '.' : (st === 'rejected' ? 'Il doit corriger son dossier.' : 'Son dossier n’a pas encore été envoyé.')) +
+                    ' Le bouton « Valider le dossier et activer le compte » apparaîtra dès qu’il l’aura envoyé.';
+            }
+            box.style.borderColor = col;
+            box.innerHTML = '<div style="color:' + col + ';font-weight:900;font-size:15px;margin-bottom:4px;">' + title + '</div><div>' + _escHtml(text) + '</div>' +
+                (btn ? '<button type="button" onclick="document.getElementById(\'partnerVerifSection\').scrollIntoView({behavior:\'smooth\',block:\'start\'})" style="background:' + col + ';color:#0a0a0a;border:none;border-radius:9px;padding:9px 16px;font-weight:900;font-size:12px;cursor:pointer;margin-top:10px;">' + btn + '</button>' : '');
+        }
+
         function renderPartnerVerification(partnerId, d) {
+            _renderApprovalBox(d);
             var v = d.verification || {};
             var sid = String(partnerId).replace(/'/g, '');
             var stLabel = { none: 'Aucun dossier envoyé', submitted: 'Dossier envoyé, à examiner', verified: 'Vérifié', rejected: 'Refusé, en attente de correction', ineligible: 'Inscription non retenue : activité non éligible' }[v.status] || v.status;
