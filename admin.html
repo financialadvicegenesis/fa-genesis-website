@@ -2638,6 +2638,29 @@
     <script src="offers-config.js"></script>
     <script src="admin-system.js?v=2"></script>
     <script>
+        // Erreurs JavaScript de l’admin → Technique › Erreurs app (platform « admin »), comme l’app.
+        // Ajouté le 2026-12-20 : une panne de l’admin (« À traiter » / « Erreur d’affichage ») ne
+        // laissait aucune trace côté serveur ; on la voit désormais avec sa pile d’appels.
+        (function() {
+            var sent = 0;
+            window._adminReportError = function(message, stack) {
+                try {
+                    if (sent >= 10) return; sent++;
+                    var api = window.FA_GENESIS_API || 'https://fa-genesis-website.onrender.com';
+                    var tok = ''; try { tok = localStorage.getItem('fa_genesis_admin_token') || ''; } catch (e) {}
+                    var h = { 'Content-Type': 'application/json' }; if (tok) h['Authorization'] = 'Bearer ' + tok;
+                    fetch(api + '/api/client-error', { method: 'POST', headers: h, body: JSON.stringify({
+                        message: String(message || '').substring(0, 1000), stack: String(stack || '').substring(0, 4000),
+                        url: String(location.pathname || '').substring(0, 300), hash: String(location.hash || '').substring(0, 300),
+                        userAgent: String(navigator.userAgent || '').substring(0, 400), platform: 'admin', appVersion: ''
+                    }) }).catch(function() {});
+                } catch (e) {}
+            };
+            window.addEventListener('error', function(ev) { window._adminReportError(ev && ev.message, ev && ev.error && ev.error.stack); });
+            window.addEventListener('unhandledrejection', function(ev) { var r = ev && ev.reason; window._adminReportError(r && r.message ? r.message : String(r), r && r.stack); });
+        })();
+    </script>
+    <script>
         // API_BASE_URL est défini dans auth.js
     </script>
     <script>
@@ -2682,36 +2705,32 @@
         function showAdminPanel() {
             document.getElementById('loginPage').style.display = 'none';
             document.getElementById('adminPanel').style.display = 'block';
-            loadDashboard();
-            // CAUSE RACINE d'un bug bien plus large que l'affichage des devis (trouvé via
-            // console navigateur, 2026-10-11) : loadAdminNotifInbox() est définie dans un
-            // <script> SÉPARÉ et plus tardif (ouvre après la ligne 6000) que celui-ci
-            // (1925-5990) — chaque balise <script> s'exécute entièrement avant même que la
-            // suivante soit analysée, donc la fonction n'existait pas encore à cet instant.
-            // L'appel direct levait un ReferenceError non intercepté qui interrompait TOUT le
-            // reste de l'exécution synchrone de CE bloc <script> — chaque "var" top-level déclaré
-            // plus bas dans ce même bloc (ex: selectedQuoteIds pour les devis) restait alors
-            // "undefined" au lieu de recevoir sa vraie valeur initiale, cassant silencieusement
-            // des fonctionnalités sans rapport apparent avec les notifications. setTimeout(...,0)
-            // diffère l'appel au tick suivant, une fois TOUS les <script> de la page analysés et
-            // exécutés (y compris celui qui définit réellement la fonction) — comportement
-            // final identique (la boîte de notifs se charge toujours au moment de l'ouverture du
-            // panel), juste un tick plus tard, invisible pour l'admin.
-            setTimeout(function(){ if (typeof loadAdminNotifInbox === 'function') loadAdminNotifInbox(); }, 0);
-            loadPartnersList();
-            // Même cause que loadAdminNotifInbox ci-dessus : _loadModerationAccounts est AUSSI
-            // définie dans le <script> plus tardif (après la ligne 6000) — confirmé par une 2e
-            // ReferenceError en console après le premier correctif, exactement le symptôme
-            // attendu (le code continuait plus loin, jusqu'au prochain appel non défini).
-            setTimeout(function(){ if (typeof _loadModerationAccounts === 'function') _loadModerationAccounts(); }, 0);
-            // Deep-link depuis notification ou email
-            var hash = window.location.hash || '';
-            if (hash) {
-                history.replaceState(null, '', window.location.pathname);
-                _adminRouteHash(hash);
-            }
+            // 2026-12-20 : showAdminPanel() est appelée PENDANT l’exécution de ce <script> (session
+            // déjà ouverte). Une exception synchrone ici interrompait tout le bloc : TODO_DEFS, les
+            // filtres Prestataires, etc. restaient undefined (« Impossible de charger la liste à
+            // traiter (… reading 'filter') », « Erreur d’affichage »). Les chargements partent donc au
+            // tick suivant, une fois tous les <script> exécutés, et chacun est isolé.
+            setTimeout(_adminPanelBoot, 0);
         }
-
+        function _adminPanelBoot() {
+            var hash = window.location.hash || '';
+            var steps = [
+                function() { return loadDashboard(); },
+                function() { if (typeof loadAdminNotifInbox === 'function') return loadAdminNotifInbox(); },
+                function() { return loadPartnersList(); },
+                function() { if (typeof _loadModerationAccounts === 'function') return _loadModerationAccounts(); },
+                function() { if (hash) { history.replaceState(null, '', window.location.pathname); _adminRouteHash(hash); } }
+            ];
+            steps.forEach(function(step) {
+                try {
+                    var p = step();
+                    if (p && typeof p.catch === 'function') p.catch(function(e) { console.error('[ADMIN] Démarrage :', e); });
+                } catch (e) {
+                    console.error('[ADMIN] Démarrage :', e);
+                    if (window._adminReportError) window._adminReportError('Démarrage admin : ' + (e && e.message), e && e.stack);
+                }
+            });
+        }
         // Liens vers l'admin (notifications, e-mails, cloche) : UN seul routeur (2026-12-05).
         // Accepte '#payouts' comme '/admin.html#payouts'. Renvoie false si le lien est inconnu.
         function _adminRouteHash(hash) {
@@ -3171,7 +3190,8 @@
 
         // ── « À traiter » (2026-12-05) : GET /api/admin/todo = une seule source pour l'accueil
         // ET les compteurs du menu (Versements et Litiges n'avaient jamais été remplis). ──
-        var TODO_DEFS = [
+        // Fonction (hissée) plutôt que var : la liste existe même si le bloc a été interrompu plus haut.
+        function _todoDefs() { return [
             { k: 'disputes', label: 'Litiges à arbitrer', icon: 'fa-scale-balanced', color: '#ef4444', go: function() { showSection('litiges'); } },
             { k: 'support', label: 'Tickets support en attente de réponse', icon: 'fa-headset', color: '#f97316', go: function() { showSection('support'); } },
             { k: 'app_messages', label: 'Messages de l’app non lus', icon: 'fa-mobile-screen', color: '#f97316', go: function() { showSection('conversations'); } },
@@ -3182,7 +3202,7 @@
             { k: 'partner_withdrawals', label: 'Retraits prestataires à traiter', icon: 'fa-hand-holding-dollar', color: '#22c55e', go: function() { showSection('finance', 'versements'); _scrollToId('partnerWithdrawalsList'); } },
             { k: 'client_withdrawals', label: 'Virements GENESIS SAFE à faire aux clients', icon: 'fa-shield-halved', color: '#22c55e', go: function() { showSection('finance', 'versements'); _scrollToId('clientWithdrawalsList'); } },
             { k: 'images', label: 'Images à vérifier', icon: 'fa-image', color: '#e8467c', go: function() { showSection('confiance', 'images'); } }
-        ];
+        ]; }
         function _scrollToId(id) {
             setTimeout(function() { var el = document.getElementById(id); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 350);
         }
@@ -3199,7 +3219,7 @@
             if (n > 0) { b.textContent = n; b.style.display = ''; } else { b.textContent = ''; b.style.display = 'none'; }
         }
         function todoOpen(k) {
-            var d = TODO_DEFS.filter(function(x) { return x.k === k; })[0];
+            var d = _todoDefs().filter(function(x) { return x.k === k; })[0];
             if (d) d.go();
         }
         // Après une action (virement confirmé, image décidée, litige tranché…), la liste concernée se
@@ -3235,7 +3255,7 @@
                 _setBadge('moderationBadge', n('images'));
                 _setBadge('trustImagesCount', n('images'));
                 if (!list || !sum) return;
-                var rows = TODO_DEFS.filter(function(d) { return n(d.k) > 0; });
+                var rows = _todoDefs().filter(function(d) { return n(d.k) > 0; });
                 if (!rows.length) {
                     sum.innerHTML = 'Tout est à jour.';
                     list.innerHTML = '<div class="todo-empty"><i class="fas fa-circle-check"></i>Rien n’attend d’action de votre part.</div>';
@@ -3251,6 +3271,7 @@
                 }).join('');
             } catch (e) {
                 if (sum) sum.textContent = 'Impossible de charger la liste à traiter (' + e.message + ').';
+                if (window._adminReportError && !/^HTTP /.test(e.message || '')) window._adminReportError('À traiter : ' + e.message, e.stack);
                 if (list) list.innerHTML = '';
             }
         }
@@ -5882,7 +5903,8 @@
                 container.innerHTML = html;
             } catch (renderError) {
                 console.error('[ADMIN] Erreur affichage partenaires:', renderError);
-                container.innerHTML = '<p class="text-center py-8 font-bold" style="color:#ef4444;"><i class="fas fa-exclamation-triangle mr-2"></i>Erreur d\'affichage. <button onclick="loadPartnersList()" style="border:2px solid #ffd700;padding:4px 12px;font-weight:900;cursor:pointer;color:#ffd700;background:transparent;">Réessayer</button></p>';
+                if (window._adminReportError) window._adminReportError('Liste prestataires : ' + (renderError && renderError.message), renderError && renderError.stack);
+                container.innerHTML = '<p class="text-center py-8 font-bold" style="color:#ef4444;"><i class="fas fa-exclamation-triangle mr-2"></i>Erreur d’affichage (' + _escHtml(String(renderError && renderError.message || '')) + '). <button onclick="loadPartnersList()" style="border:2px solid #ffd700;padding:4px 12px;font-weight:900;cursor:pointer;color:#ffd700;background:transparent;">Réessayer</button></p>';
             }
         }
 
