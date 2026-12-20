@@ -116,6 +116,29 @@ function record(evt) {
     } catch (e) {}
 }
 
+// Démarrage du serveur. Une mise en ligne (version différente) est voulue : pas un incident. Seul un
+// redémarrage de la MÊME version est suspect.
+var _START_RE = /^Démarrage version\s*/;
+function recordStart(version) {
+    try {
+        if (!_deps) return Promise.resolve();
+        version = String(version || '').slice(0, 7);
+        var parts = _split(_load()), meta = parts.meta, previous = meta.last_version, firstRun = previous === undefined;
+        var inc = parts.incidents.filter(function(i) { return i.kind === 'server_restart'; })[0];
+        var seen = inc ? (inc.samples || []).map(function(s) { return String(s.message || '').replace(_START_RE, ''); }) : [];
+        if (previous === undefined && seen.length) previous = seen[seen.length - 1];
+        meta.last_version = version;
+        // Ancienne alerte qui ne comptait que des mises en ligne (toutes les versions différentes) : classée.
+        if (firstRun && inc && inc.status === 'open' && seen.length && seen.every(function(v, n) { return seen.indexOf(v) === n; })) {
+            inc.status = 'resolved'; inc.resolved_at = _iso(_now()); inc.resolved_by = 'mise en ligne';
+        }
+        _save([meta].concat(parts.incidents));
+        if (previous !== version) return Promise.resolve();
+        record({ kind: 'server_restart', key: 'restart', title: 'Redémarrage du serveur', area: 'Serveur', message: 'Démarrage version ' + version });
+        return flush();
+    } catch (e) { return Promise.resolve(); }
+}
+
 function _accountKey(e) { return e.who ? e.who.role + ':' + e.who.email : (e.ip ? 'ip:' + e.ip : null); }
 
 // Seuil franchi ? (sur la fenêtre glissante du type)
@@ -418,7 +441,7 @@ function cleanAnalysis(r) {
 }
 
 module.exports = {
-    init: init, record: record, flush: flush, digestTick: digestTick,
+    init: init, record: record, recordStart: recordStart, flush: flush, digestTick: digestTick,
     list: list, get: get, resolve: resolve, reopen: reopen, setAnalysis: setAnalysis, openCounts: openCounts,
     anonymizedForAnalysis: anonymizedForAnalysis, alertText: alertText, normalizeRoute: normalizeRoute,
     ANALYSIS_SCHEMA: ANALYSIS_SCHEMA, analysisSystemPrompt: analysisSystemPrompt, cleanAnalysis: cleanAnalysis,

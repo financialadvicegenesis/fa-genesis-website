@@ -537,3 +537,5 @@ Réglé en une fois : tout est conservé jusqu’à la validation. Acompte : ver
 
 ## Sommes dues par un prestataire (2026-12-20, contrat de partenariat v6)
 Une reprise après remboursement client passe par `reclaimFromPartner()` (jamais `debitPartnerWallet`, qui ne prend rien si le solde est insuffisant) : le manque devient `wallet.debts`, retenu par `applyWalletDebts` dans `saveWallets` sur les prochains gains ; `processWalletDebts` alerte l’admin après 30 jours (la suspension reste une décision manuelle). Ne jamais demander à l’admin de rembourser à la main un client déjà remboursé. Contrat : v4 et v5 figés, v6 = v5 + cette règle. Test : scratchpad `debt_test.js`.
+
+Contrat de partenariat v7 (2026-12-20) : seules les sommes remboursées au client sont reprises (v4 à v6 figés, nouvelle version à chaque changement de texte). Vigie : une mise en ligne n’est pas un redémarrage (`Vigie.recordStart`), seule la même version relancée compte.

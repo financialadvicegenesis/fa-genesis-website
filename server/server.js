@@ -30613,8 +30613,7 @@ var httpServer = app.listen(PORT, async () => {
         console.error('[STARTUP] Erreur restauration MongoDB:', mongoErr.message);
     }
     _dataReady = true;
-    Vigie.record({ kind: 'server_restart', key: 'restart', title: 'Redémarrage du serveur', area: 'Serveur',
-        message: 'Démarrage version ' + String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7) });
+    Vigie.recordStart(process.env.RENDER_GIT_COMMIT);
     // Envoi d'une vidéo depuis un téléphone en 4G : peut dépasser les 5 min accordées par défaut
     // par Node pour recevoir une requête entière (connexion coupée en plein envoi sinon).
     try { httpServer.requestTimeout = 30 * 60 * 1000; } catch (e) {}
