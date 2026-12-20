@@ -3366,9 +3366,9 @@ function _genesisVersionFooter(){
           <div class="ptnr-login-logo">GENESIS</div>
           <div class="ptnr-login-title">Espace Prestataire</div>
           <div class="ptnr-login-sub">Connectez-vous pour gérer vos projets, devis et messages directement depuis l'application.</div>
-          <input class="ptnr-input" id="ptnr-email" type="email" placeholder="Email" autocomplete="email">
+          <input class="ptnr-input" id="ptnr-email" type="email" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" placeholder="Email" autocomplete="email">
           <div class="reg-pw-wrap">
-            <input class="ptnr-input" id="ptnr-pass" type="password" placeholder="Mot de passe" autocomplete="current-password" style="padding-right:48px;margin-bottom:0;" onkeydown="if(event.key==='Enter')_ptnrLogin()">
+            <input class="ptnr-input" id="ptnr-pass" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Mot de passe" autocomplete="current-password" style="padding-right:48px;margin-bottom:0;" onkeydown="if(event.key==='Enter')_ptnrLogin()">
             <button class="reg-eye" id="ptnr-pass-eye" onclick="_ptnrTogglePass()" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
           </div>
           <div class="ptnr-login-err" id="ptnr-login-err"></div>
@@ -3376,7 +3376,7 @@ function _genesisVersionFooter(){
           <button class="ptnr-link-btn" style="font-size:12px;opacity:.75;margin-top:2px;" onclick="_ptnrToggleForgot()">Mot de passe oublié ?</button>
           <div id="ptnr-forgot-panel" style="display:none;background:#111;border:1.5px solid #FFD700;border-radius:12px;padding:16px;margin-top:4px;text-align:left;">
             <div style="color:#fff;font-weight:700;font-size:13px;margin-bottom:10px;">Réinitialisation du mot de passe</div>
-            <input class="ptnr-input" id="ptnr-forgot-email" type="email" placeholder="Votre adresse email" style="margin-bottom:8px;">
+            <input class="ptnr-input" id="ptnr-forgot-email" type="email" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" placeholder="Votre adresse email" style="margin-bottom:8px;">
             <div id="ptnr-forgot-err" style="display:none;color:#ff4444;font-size:12px;margin-bottom:6px;"></div>
             <div id="ptnr-forgot-ok" style="display:none;color:#4caf50;font-size:12px;margin-bottom:6px;line-height:1.5;"></div>
             <button id="ptnr-forgot-btn" class="ptnr-login-btn" style="margin-top:0;font-size:11px;" onclick="_ptnrDoForgot()">RECEVOIR UN CODE</button>
@@ -3538,7 +3538,7 @@ function _genesisVersionFooter(){
             <div class="reg-step-title">Vos informations</div>
             <input class="ptnr-input" id="ptnr-reg-prenom" type="text" placeholder="Prénom" autocomplete="given-name">
             <input class="ptnr-input" id="ptnr-reg-nom" type="text" placeholder="Nom" autocomplete="family-name">
-            <input class="ptnr-input" id="ptnr-reg-email" type="email" placeholder="Email" autocomplete="email">
+            <input class="ptnr-input" id="ptnr-reg-email" type="email" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" placeholder="Email" autocomplete="email">
             <input class="ptnr-input" id="ptnr-reg-tel" type="tel" placeholder="Téléphone" autocomplete="tel">
             <input class="ptnr-input" id="ptnr-reg-ville" type="text" placeholder="Ville (affichée sur votre fiche) *" autocomplete="address-level2" maxlength="80">
           <select class="ptnr-input" id="ptnr-reg-type" onchange="document.getElementById('ptnr-reg-type-other').style.display = (this.value==='other') ? 'block' : 'none';_ptnrRegRenderSecondary();">
@@ -3588,7 +3588,7 @@ function _genesisVersionFooter(){
             </div>
             <input class="ptnr-input" id="ptnr-reg-regnum" type="text" placeholder="Numéro d’immatriculation (ICE, RCCM, NIF…) *" style="display:none;">
           <div class="reg-pw-wrap">
-            <input class="ptnr-input" id="ptnr-reg-pass" type="password" placeholder="Mot de passe (6 caractères min.)" autocomplete="new-password" style="padding-right:48px;margin-bottom:0;">
+            <input class="ptnr-input" id="ptnr-reg-pass" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Mot de passe (6 caractères min.)" autocomplete="new-password" style="padding-right:48px;margin-bottom:0;">
             <button class="reg-eye" id="ptnr-reg-pass-eye" onclick="regTogglePwd('ptnr-reg-pass','ptnr-reg-pass-eye')" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
           </div>
             <input class="ptnr-input" id="ptnr-reg-referral" type="text" placeholder="Code de parrainage (optionnel)" onkeydown="if(event.key==='Enter')_ptnrRegSubmit()">
@@ -10220,7 +10220,7 @@ function renderProfil(){
       +'<i class="fa-solid fa-trash-alt"></i>Supprimer mon compte</button>'
       +'<div id="pc-del-confirm" style="display:none;background:#1a0000;border-radius:12px;padding:14px;margin-top:10px;">'
       +'<div style="font-size:12px;color:#ff9999;line-height:1.5;margin-bottom:12px;">Action irréversible. Toutes vos données seront définitivement supprimées.</div>'
-      +'<div class="mc-field"><label class="mc-label">Confirmez votre mot de passe</label><input id="pc-del-pwd" class="mc-input" type="password" placeholder="Votre mot de passe"></div>'
+      +'<div class="mc-field"><label class="mc-label">Confirmez votre mot de passe</label><input id="pc-del-pwd" class="mc-input" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Votre mot de passe"></div>'
       +'<div class="cwb-err" id="pc-del-err"></div>'
       +'<div style="display:flex;gap:8px;margin-top:8px;">'
       +'<button style="flex:1;background:#ef4444;color:#fff;border:none;border-radius:10px;padding:12px;font-size:13px;font-weight:900;font-family:inherit;cursor:pointer;" id="pc-del-btn" onclick="_pcDelete()">Supprimer</button>'
@@ -10358,9 +10358,9 @@ function showParametresCompte(){
     +'<button class="cwb-btn cwb-btn-yellow" style="width:100%;margin-top:4px;" id="pc-save-btn" onclick="_pcSaveProfil()">ENREGISTRER</button>'
     +'<div style="height:1px;background:#1f1f1f;margin:24px 0;"></div>'
     +'<div style="font-size:11px;font-weight:900;color:var(--yellow);text-transform:uppercase;letter-spacing:.08em;margin-bottom:14px;">Changer mon mot de passe</div>'
-    +'<div class="mc-field"><label class="mc-label">Mot de passe actuel</label><input id="pc-pwd-cur" class="mc-input" type="password" placeholder="••••••••"></div>'
-    +'<div class="mc-field"><label class="mc-label">Nouveau mot de passe</label><input id="pc-pwd-new" class="mc-input" type="password" placeholder="••••••••"></div>'
-    +'<div class="mc-field"><label class="mc-label">Confirmer le nouveau</label><input id="pc-pwd-cfm" class="mc-input" type="password" placeholder="••••••••"></div>'
+    +'<div class="mc-field"><label class="mc-label">Mot de passe actuel</label><input id="pc-pwd-cur" class="mc-input" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="••••••••"></div>'
+    +'<div class="mc-field"><label class="mc-label">Nouveau mot de passe</label><input id="pc-pwd-new" class="mc-input" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="••••••••"></div>'
+    +'<div class="mc-field"><label class="mc-label">Confirmer le nouveau</label><input id="pc-pwd-cfm" class="mc-input" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="••••••••"></div>'
     +'<div class="cwb-err" id="pc-pwd-err"></div>'
     +'<div id="pc-pwd-ok" style="display:none;color:#4caf50;font-size:13px;font-weight:700;margin-bottom:8px;padding:8px 0;"></div>'
     +'<button class="cwb-btn cwb-btn-yellow" style="width:100%;margin-top:4px;" id="pc-pwd-btn" onclick="_pcChangePassword()">METTRE À JOUR</button>'
@@ -16067,6 +16067,20 @@ function _loOnLoginSuccess(res){
 // traduit par AppI18n, et "Face ID"/"Touch ID" sont des noms de marque identiques dans toutes
 // les langues. Vide sur Android (empreinte/visage génériques) : rien ne change là-bas.
 var _bioKindLabel = '';
+// Empreinte / Face ID retirés du téléphone (ou capteur indisponible) : le verrou échouerait à chaque
+// retour dans l'app et obligerait à se déconnecter à chaque fois (2026-12-20). On le désactive :
+// déverrouiller le téléphone a déjà demandé son code.
+function _bioDisableIfUnavailable(flagKey, unlock){
+  try{
+    if(!(window.FAGMobile && window.FAGMobile.checkBiometry)) return;
+    window.FAGMobile.checkBiometry().then(function(info){
+      if(!info || info.isAvailable !== false) return;
+      localStorage.setItem(flagKey, 'false');
+      unlock();
+      try{ showToast('Verrouillage biométrique désactivé', 'Aucune empreinte ni Face ID n’est configuré sur ce téléphone.', 'info'); }catch(e){}
+    }).catch(function(){});
+  }catch(e){}
+}
 function _bioKindSuffix(){ return _bioKindLabel ? ' · ' + _bioKindLabel : ''; }
 // Font Awesome 6 (gratuit) n'a pas de glyphe Face ID : reproduction du symbole Apple (4 coins,
 // yeux, nez, sourire) en SVG, couleur héritée (currentColor) comme une icône FA.
@@ -16157,9 +16171,12 @@ function _clientBiolockUnlock(){
     if(ok){
       _clientBioUnlocked = true;
       _clientHideBiolockOverlay();
-    } else if(errEl){
-      errEl.textContent = msg || 'Authentification échouée.';
-      errEl.className = 'ptnr-login-err on';
+    } else {
+      if(errEl){
+        errEl.textContent = msg || 'Authentification échouée.';
+        errEl.className = 'ptnr-login-err on';
+      }
+      _bioDisableIfUnavailable('fa_genesis_client_biometric_enabled', function(){ _clientBioUnlocked = true; _clientHideBiolockOverlay(); });
     }
   }
   if(!(window.FAGMobile && window.FAGMobile.authenticateBiometric)){
@@ -16964,9 +16981,17 @@ function _ptnrFetch(path, method, body, _try){
       // Session prestataire vraiment absente ou refusée : retour à la connexion avec un message
       // clair, au lieu d'un espace qui reste affiché et dont chaque enregistrement échoue avec
       // « Token d’authentification requis ».
+      // Course évitée : une réponse à un appel parti AVANT une nouvelle connexion (jeton vide ou
+      // ancien) ne doit jamais effacer le jeton tout neuf. Sans jeton, seulement si l'espace
+      // prestataire est affiché (sinon c'est un visiteur sur l'écran de connexion).
       if(r.status === 401 && data && _PTNR_SESSION_ERRORS.indexOf(data.error) !== -1){
-        _ptnrSessionLost();
-        data = { success: false, error: 'Votre session a expiré. Reconnectez-vous pour enregistrer.', code: 'session_lost' };
+        var _cur = _ptnrToken || localStorage.getItem('fa_genesis_partner_token') || '';
+        var _dashEl = document.getElementById('ptnr-dash-screen');
+        var _inSpace = !!(_dashEl && _dashEl.style.display !== 'none' && _dashEl.offsetParent !== null);
+        if(_cur === _tok && (_tok || _inSpace)){
+          _ptnrSessionLost();
+          data = { success: false, error: 'Votre session a expiré. Reconnectez-vous pour enregistrer.', code: 'session_lost' };
+        }
       }
       if(data && typeof data === 'object') data._status = r.status;
       return data;
@@ -17139,9 +17164,12 @@ function _ptnrBiolockUnlock(){
       // biométrie ne fait donc plus JAMAIS naviguer où que ce soit — uniquement retirer le
       // voile — à la manière de WhatsApp/Instagram.
       _ptnrHideBiolockOverlay();
-    } else if(errEl){
-      errEl.textContent = msg || 'Authentification échouée.';
-      errEl.className = 'ptnr-login-err on';
+    } else {
+      if(errEl){
+        errEl.textContent = msg || 'Authentification échouée.';
+        errEl.className = 'ptnr-login-err on';
+      }
+      _bioDisableIfUnavailable('fa_genesis_partner_biometric_enabled', function(){ _ptnrBioUnlocked = true; _ptnrHideBiolockOverlay(); });
     }
   }
   if(!(window.FAGMobile && window.FAGMobile.authenticateBiometric)){
@@ -17284,12 +17312,7 @@ function _ptnrLogin(){
   if(!email || !pass){ if(errEl){errEl.textContent='Email et mot de passe requis.';errEl.className='ptnr-login-err on';} return; }
   if(errEl) errEl.className = 'ptnr-login-err';
   if(btnEl){btnEl.disabled=true;btnEl.textContent='Connexion...';}
-  fetch(_ptnrApiUrl()+'/api/partner/auth/login',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({email:email, password:pass})
-  }).then(function(r){return r.text().then(function(t){try{return JSON.parse(t);}catch(e){throw new Error('Erreur serveur');}});})
-  .then(function(res){
+  _ptnrLoginRequest(email, pass, 0).then(function(res){
     if(btnEl){btnEl.disabled=false;btnEl.textContent='SE CONNECTER';}
     if(res.token){
       _ptnrToken = res.token;
@@ -17313,7 +17336,36 @@ function _ptnrLogin(){
     }
   }).catch(function(e){
     if(btnEl){btnEl.disabled=false;btnEl.textContent='SE CONNECTER';}
-    if(errEl){errEl.textContent='Erreur de connexion.';errEl.className='ptnr-login-err on';}
+    // Message précis (2026-12-20) : « Erreur de connexion. » ne disait pas quoi faire.
+    var m = (e && e.message === 'timeout') ? 'Le serveur met trop de temps à répondre. Réessayez dans un instant.'
+          : (e && e.message === 'Erreur serveur') ? 'Le serveur n’a pas pu répondre. Réessayez dans un instant.'
+          : 'Connexion impossible. Vérifiez votre connexion internet, puis réessayez.';
+    if(errEl){errEl.textContent=m;errEl.className='ptnr-login-err on';}
+  });
+}
+
+// Requête de connexion : délai maximum de 45 s (réseau mobile faible), et réessai automatique
+// pendant un redémarrage du serveur (503 server_starting, données pas encore restaurées).
+function _ptnrLoginRequest(email, pass, attempt){
+  var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+  var timer = setTimeout(function(){ if(ctrl) try{ ctrl.abort(); }catch(e){} }, 45000);
+  return fetch(_ptnrApiUrl()+'/api/partner/auth/login',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({email:email, password:pass}),
+    signal: ctrl ? ctrl.signal : undefined
+  }).then(function(r){
+    clearTimeout(timer);
+    return r.text().then(function(t){
+      var d; try{ d = JSON.parse(t); }catch(e){ throw new Error('Erreur serveur'); }
+      if(r.status === 503 && d && d.code === 'server_starting' && attempt < 8){
+        return new Promise(function(res){ setTimeout(res, 4000); }).then(function(){ return _ptnrLoginRequest(email, pass, attempt + 1); });
+      }
+      return d;
+    });
+  }, function(err){
+    clearTimeout(timer);
+    throw new Error(err && err.name === 'AbortError' ? 'timeout' : 'network');
   });
 }
 
@@ -17488,8 +17540,13 @@ function _ptnrLoadProfileSelector(){
   var list = document.getElementById('ptnr-profile-list');
   if(list) list.innerHTML = '<div style="text-align:center;padding:20px;color:#555;font-size:12px;">Chargement...</div>';
   var cpf = document.getElementById('ptnr-create-profile-form'); if(cpf) cpf.style.display='none';
+  var _retryHtml = function(msg){ return '<div style="text-align:center;padding:16px;color:#ef4444;font-size:13px;">'+msg+'</div><button class="ptnr-login-btn" style="margin-top:6px;" onclick="_ptnrLoadProfileSelector()">Réessayer</button><button class="ptnr-link-btn" onclick="_ptnrLogout()">Se déconnecter</button>'; };
   _ptnrFetch('/api/partner/subprofiles').then(function(data){
-    var profiles = data.profiles || [];
+    // Erreur du serveur (pas une liste vide) : on ne propose PAS de créer un profil, on permet de
+    // réessayer (avant : « Erreur de chargement » sans issue, ou formulaire de création trompeur).
+    if(!data || data.code === 'session_lost') return;
+    if(!Array.isArray(data.profiles)){ if(list) list.innerHTML = _retryHtml(_escHtml((data && data.error) || 'Chargement impossible.')); return; }
+    var profiles = data.profiles;
     if(!profiles.length){
       // Aucun profil → montrer directement la création
       if(list) list.innerHTML = '<div style="text-align:center;padding:16px 0 8px;color:#888;font-size:13px;">Bienvenue ! Créez votre profil pour commencer.</div>';
@@ -17510,7 +17567,7 @@ function _ptnrLoadProfileSelector(){
     });
     if(list) list.innerHTML = html;
   }).catch(function(){
-    if(list) list.innerHTML = '<div style="text-align:center;padding:16px;color:#ef4444;font-size:13px;">Erreur de chargement</div>';
+    if(list) list.innerHTML = _retryHtml('Connexion impossible. Vérifiez votre connexion internet.');
   });
 }
 
@@ -21717,12 +21774,12 @@ function regHandleEnter(e, fn){ if(e.key==='Enter'||e.keyCode===13) fn(); }
         <div class="reg-sub">Connectez-vous à votre compte GENESIS.</div>
         <div class="reg-field">
           <label class="reg-label" for="lo-email">Adresse email</label>
-          <input id="lo-email" class="reg-input" type="email" placeholder="votre@email.com" autocomplete="email" onkeydown="if(event.key==='Enter')document.getElementById('lo-pwd').focus()">
+          <input id="lo-email" class="reg-input" type="email" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" placeholder="votre@email.com" autocomplete="email" onkeydown="if(event.key==='Enter')document.getElementById('lo-pwd').focus()">
         </div>
         <div class="reg-field">
           <label class="reg-label" for="lo-pwd">Mot de passe</label>
           <div class="reg-pw-wrap">
-            <input id="lo-pwd" class="reg-input" type="password" placeholder="&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;" autocomplete="current-password" onkeydown="if(event.key==='Enter'||event.keyCode===13)doAppLogin()">
+            <input id="lo-pwd" class="reg-input" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;" autocomplete="current-password" onkeydown="if(event.key==='Enter'||event.keyCode===13)doAppLogin()">
             <button class="reg-eye" id="lo-eye" onclick="loginTogglePwd()" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
           </div>
         </div>
@@ -21742,7 +21799,7 @@ function regHandleEnter(e, fn){ if(e.key==='Enter'||e.keyCode===13) fn(); }
           <div class="reg-sub" style="margin-bottom:24px;">Entrez votre adresse email. Vous recevrez un code pour créer un nouveau mot de passe.</div>
           <div class="reg-field">
             <label class="reg-label" for="lo-fp-email">Adresse email</label>
-            <input id="lo-fp-email" class="reg-input" type="email" placeholder="votre@email.com" autocomplete="email" onkeydown="if(event.key==='Enter'||event.keyCode===13)doForgotPassword()">
+            <input id="lo-fp-email" class="reg-input" type="email" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" placeholder="votre@email.com" autocomplete="email" onkeydown="if(event.key==='Enter'||event.keyCode===13)doForgotPassword()">
           </div>
           <div class="reg-err" id="lo-fp-err"></div>
           <div class="reg-cta" style="padding-top:8px;">
@@ -21771,13 +21828,13 @@ function regHandleEnter(e, fn){ if(e.key==='Enter'||e.keyCode===13) fn(); }
           <div class="reg-field">
             <label class="reg-label" for="lo-rp-pwd">Nouveau mot de passe</label>
             <div class="reg-pw-wrap">
-              <input id="lo-rp-pwd" class="reg-input" type="password" placeholder="8 caractères minimum" autocomplete="new-password" onkeydown="if(event.key==='Enter'||event.keyCode===13){var n=document.getElementById('lo-rp-pwd2');if(n)n.focus();}">
+              <input id="lo-rp-pwd" class="reg-input" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="8 caractères minimum" autocomplete="new-password" onkeydown="if(event.key==='Enter'||event.keyCode===13){var n=document.getElementById('lo-rp-pwd2');if(n)n.focus();}">
               <button class="reg-eye" id="lo-rp-eye" onclick="_loResetTogglePwd()" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
             </div>
           </div>
           <div class="reg-field">
             <label class="reg-label" for="lo-rp-pwd2">Confirmer le mot de passe</label>
-            <input id="lo-rp-pwd2" class="reg-input" type="password" autocomplete="new-password" onkeydown="if(event.key==='Enter'||event.keyCode===13)_loDoReset()">
+            <input id="lo-rp-pwd2" class="reg-input" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password" onkeydown="if(event.key==='Enter'||event.keyCode===13)_loDoReset()">
           </div>
           <div class="reg-err" id="lo-rp-err"></div>
           <div class="reg-cta" style="padding-top:8px;">
@@ -22262,7 +22319,7 @@ function regHandleEnter(e, fn){ if(e.key==='Enter'||e.keyCode===13) fn(); }
         <div class="reg-sub">Commençons par votre adresse email.</div>
         <div class="reg-field">
           <label class="reg-label" for="reg-email">Adresse email</label>
-          <input id="reg-email" class="reg-input" type="email" placeholder="votre@email.com" autocomplete="email" onkeydown="regHandleEnter(event,regStepEmail)">
+          <input id="reg-email" class="reg-input" type="email" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" placeholder="votre@email.com" autocomplete="email" onkeydown="regHandleEnter(event,regStepEmail)">
           <div class="reg-err" id="reg-err-email">Email invalide</div>
         </div>
         <div class="reg-cta">
@@ -22277,7 +22334,7 @@ function regHandleEnter(e, fn){ if(e.key==='Enter'||e.keyCode===13) fn(); }
         <div class="reg-field">
           <label class="reg-label" for="reg-pwd">Mot de passe</label>
           <div class="reg-pw-wrap">
-            <input id="reg-pwd" class="reg-input" type="password" placeholder="&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;" autocomplete="new-password" onkeydown="regHandleEnter(event,regStepPassword)">
+            <input id="reg-pwd" class="reg-input" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;" autocomplete="new-password" onkeydown="regHandleEnter(event,regStepPassword)">
             <button class="reg-eye" id="reg-eye1" onclick="regTogglePwd('reg-pwd','reg-eye1')" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
           </div>
           <div class="reg-err" id="reg-err-pwd">Minimum 8 caractères requis</div>
@@ -22285,7 +22342,7 @@ function regHandleEnter(e, fn){ if(e.key==='Enter'||e.keyCode===13) fn(); }
         <div class="reg-field">
           <label class="reg-label" for="reg-pwd2">Confirmer le mot de passe</label>
           <div class="reg-pw-wrap">
-            <input id="reg-pwd2" class="reg-input" type="password" placeholder="&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;" autocomplete="new-password" onkeydown="regHandleEnter(event,regStepPassword)">
+            <input id="reg-pwd2" class="reg-input" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;" autocomplete="new-password" onkeydown="regHandleEnter(event,regStepPassword)">
             <button class="reg-eye" id="reg-eye2" onclick="regTogglePwd('reg-pwd2','reg-eye2')" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
           </div>
           <div class="reg-err" id="reg-err-pwd2">Les mots de passe ne correspondent pas</div>
@@ -25197,7 +25254,7 @@ function _ptnrLoadProfil(){
     +'<i class="fa-solid fa-trash-alt"></i>Supprimer mon compte</button>'
     +'<div id="ptnr-del-confirm" style="display:none;background:#1a0000;border:1px solid #3a0000;border-radius:12px;padding:14px;margin-top:10px;">'
     +'<div style="font-size:12px;color:#ff9999;line-height:1.5;margin-bottom:12px;"><i class="fa-solid fa-triangle-exclamation" style="margin-right:6px;"></i>Action irréversible. Toutes vos données seront définitivement supprimées.</div>'
-    +'<input id="ptnr-del-pwd" class="ptnr-input" type="password" placeholder="Confirmez votre mot de passe" style="margin-bottom:8px;">'
+    +'<input id="ptnr-del-pwd" class="ptnr-input" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Confirmez votre mot de passe" style="margin-bottom:8px;">'
     +'<div id="ptnr-del-err" style="font-size:12px;color:#ef4444;margin-bottom:8px;display:none;"></div>'
     +'<div style="display:flex;gap:8px;">'
     +'<button style="flex:1;background:#ef4444;color:#fff;border:none;border-radius:10px;padding:12px;font-size:13px;font-weight:800;font-family:inherit;cursor:pointer;" id="ptnr-del-btn" onclick="_ptnrDeleteAccount()">Supprimer</button>'
@@ -25686,7 +25743,7 @@ function _ptnrShowPayoutDetails(){
         +'<div id="ptnr-payout-mm-form" style="display:none;margin-top:12px;">'
         +'<select class="ptnr-input" id="ptnr-payout-mm-operator">'+mmOpts+'</select>'
         +'<input class="ptnr-input" id="ptnr-payout-mm-phone" type="tel" placeholder="Numéro avec indicatif (ex. +241 77 12 34 56)" autocomplete="tel">'
-        +(mm ? '<input class="ptnr-input" id="ptnr-payout-mm-pwd" type="password" placeholder="Mot de passe actuel" autocomplete="current-password">' : '')
+        +(mm ? '<input class="ptnr-input" id="ptnr-payout-mm-pwd" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Mot de passe actuel" autocomplete="current-password">' : '')
         +'<button class="ptnr-login-btn" id="ptnr-payout-mm-btn" style="margin-top:4px;" onclick="_ptnrSaveMobileMoney()">Enregistrer</button>'
         +'<div class="ptnr-login-err" id="ptnr-payout-mm-msg" style="margin-top:8px;"></div>'
         +'</div></div></div>';
@@ -25711,7 +25768,7 @@ function _ptnrShowPayoutDetails(){
       +'<input class="ptnr-input" id="ptnr-payout-holder" type="text" placeholder="Nom du titulaire du compte">'
       +'<input class="ptnr-input" id="ptnr-payout-iban" type="text" placeholder="IBAN" autocapitalize="characters">'
       +'<input class="ptnr-input" id="ptnr-payout-bic" type="text" placeholder="BIC / SWIFT (optionnel)">'
-      +(d.wiseLinked ? '<input class="ptnr-input" id="ptnr-payout-iban-pwd" type="password" placeholder="Mot de passe actuel" autocomplete="current-password">' : '')
+      +(d.wiseLinked ? '<input class="ptnr-input" id="ptnr-payout-iban-pwd" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Mot de passe actuel" autocomplete="current-password">' : '')
       +'<button class="ptnr-login-btn" id="ptnr-payout-iban-btn" style="margin-top:4px;" onclick="_ptnrSaveBankDetails()">Enregistrer</button>'
       +'<div class="ptnr-login-err" id="ptnr-payout-iban-msg" style="margin-top:8px;"></div>'
       +'</div></div></div>'
@@ -25724,8 +25781,8 @@ function _ptnrShowPayoutDetails(){
       +'<div style="font-size:13px;color:#fff;font-weight:700;margin-bottom:10px;">'+_escHtml(paypalSummary)+'</div>'
       +'<button class="ptnr-login-btn" style="margin-top:0;padding:11px;background:transparent;border:1.5px solid #FFD700;color:#FFD700;" onclick="_ptnrTogglePayoutForm(\'paypal\')">'+(d.paypalLinked?'Modifier':'Renseigner')+'</button>'
       +'<div id="ptnr-payout-paypal-form" style="display:none;margin-top:12px;">'
-      +'<input class="ptnr-input" id="ptnr-payout-paypal-email" type="email" placeholder="Email PayPal" autocomplete="email">'
-      +(d.paypalLinked ? '<input class="ptnr-input" id="ptnr-payout-paypal-pwd" type="password" placeholder="Mot de passe actuel" autocomplete="current-password">' : '')
+      +'<input class="ptnr-input" id="ptnr-payout-paypal-email" type="email" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" placeholder="Email PayPal" autocomplete="email">'
+      +(d.paypalLinked ? '<input class="ptnr-input" id="ptnr-payout-paypal-pwd" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Mot de passe actuel" autocomplete="current-password">' : '')
       +'<button class="ptnr-login-btn" id="ptnr-payout-paypal-btn" style="margin-top:4px;" onclick="_ptnrSavePaypalEmail()">Enregistrer</button>'
       +'<div class="ptnr-login-err" id="ptnr-payout-paypal-msg" style="margin-top:8px;"></div>'
       +'</div></div></div>'

@@ -320,7 +320,9 @@ function saveUsers(users) {
 
 function getUserByEmail(email) {
     const users = loadUsers();
-    return users.find(u => u.email.toLowerCase() === email.toLowerCase()) || null;
+    // Fiche sans e-mail (ancienne donnée) : jamais de plantage qui bloquerait TOUTES les connexions.
+    var em = String(email || '').trim().toLowerCase(); if (!em) return null;
+    return users.find(u => u && typeof u.email === 'string' && u.email.trim().toLowerCase() === em) || null;
 }
 
 function generateSessionToken() {
@@ -562,9 +564,17 @@ function getGenesisProjectById(id) {
     return loadGenesisProjects().find(function(p) { return p.id === id; }) || null;
 }
 
+async function _passwordMatches(input, hash) {
+    if (typeof input !== 'string' || !hash) return false;
+    if (await bcrypt.compare(input, hash)) return true;
+    var t = input.trim();
+    return t !== input && t.length > 0 ? bcrypt.compare(t, hash) : false;
+}
 function getPartnerByEmail(email) {
     const partners = loadPartners();
-    return partners.find(p => p.email.toLowerCase() === email.toLowerCase()) || null;
+    // Fiche sans e-mail (ancienne donnée) : jamais de plantage qui bloquerait TOUTES les connexions.
+    var em = String(email || '').trim().toLowerCase(); if (!em) return null;
+    return partners.find(p => p && typeof p.email === 'string' && p.email.trim().toLowerCase() === em) || null;
 }
 
 // Pas de quota bloquant à l'inscription (décision produit, 2026-10-19) : un seuil rigide par
@@ -2107,7 +2117,9 @@ function sanitizeBody(node, key, depth) {
 // comptent pas (un utilisateur qui se reconnecte normalement n'est jamais bloqué).
 var _AUTH_LIMITED_PATHS = { '/api/auth/login': 1, '/api/partner/auth/login': 1, '/api/admin/login': 1, '/api/auth/forgot-password': 1, '/api/partner/auth/forgot-password': 1 };
 var _authFails = {};
-var AUTH_WINDOW_MS = 15 * 60 * 1000, AUTH_MAX_PER_EMAIL = 8, AUTH_MAX_PER_IP = 30;
+// Par IP : 100 (2026-12-20, avant 30) — les opérateurs mobiles partagent une même IP entre beaucoup
+// d'abonnés (CGNAT, fréquent au Gabon) : 30 échecs de n'importe qui bloquaient tout le monde.
+var AUTH_WINDOW_MS = 15 * 60 * 1000, AUTH_MAX_PER_EMAIL = 8, AUTH_MAX_PER_IP = 100;
 function _authRecent(key, now) {
     var list = (_authFails[key] || []).filter(function(t) { return now - t < AUTH_WINDOW_MS; });
     if (list.length) _authFails[key] = list; else delete _authFails[key];
@@ -2123,7 +2135,9 @@ app.use(function(req, res, next) {
         return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans 15 minutes.', code: 'too_many_attempts' });
     }
     res.on('finish', function() {
-        if (res.statusCode >= 400 && res.statusCode !== 429) {
+        // Seuls les refus d'identifiants comptent (401) : ni une erreur serveur, ni un 503 de
+        // démarrage, ni un formulaire incomplet ne doivent bloquer quelqu'un qui a le bon mot de passe.
+        if (res.statusCode === 401) {
             (_authFails[kIp] = _authFails[kIp] || []).push(Date.now());
             if (kEm) (_authFails[kEm] = _authFails[kEm] || []).push(Date.now());
         }
@@ -12184,16 +12198,11 @@ app.post('/api/auth/login', async (req, res) => {
             return res.status(400).json({ error: 'Email et mot de passe requis' });
         }
 
-        // Anti brute-force : max 10 tentatives par IP+email par 15 minutes
-        var loginClientIp = req.ip || (req.connection && req.connection.remoteAddress) || 'unknown';
-        if (!checkRateLimit(loginClientIp + ':' + email.toLowerCase(), 'login', 10, 900000)) {
-            console.log('[SECURITY] Connexion bloquee (rate limit): ' + email + ' depuis ' + loginClientIp);
-            return res.status(429).json({ error: 'Trop de tentatives de connexion. Veuillez reessayer dans quelques minutes.' });
-        }
+        // Anti brute-force : middleware commun (_AUTH_LIMITED_PATHS), qui ne compte que les ÉCHECS.
 
         // Chercher l'utilisateur
         const users = loadUsers();
-        const userIndex = users.findIndex(u => u.email.toLowerCase() === email.toLowerCase());
+        const userIndex = users.findIndex(u => u && typeof u.email === 'string' && u.email.trim().toLowerCase() === String(email).trim().toLowerCase());
 
         if (userIndex === -1) {
             return res.status(401).json({ error: 'Email ou mot de passe incorrect' });
@@ -12202,7 +12211,8 @@ app.post('/api/auth/login', async (req, res) => {
         const user = users[userIndex];
 
         // Verifier le mot de passe
-        const isValidPassword = await bcrypt.compare(password, user.password);
+        // Espace ajouté avant / après par un clavier ou le remplissage automatique : 2e essai sans.
+        const isValidPassword = await _passwordMatches(password, user.password);
         if (!isValidPassword) {
             return res.status(401).json({ error: 'Email ou mot de passe incorrect' });
         }
@@ -13455,7 +13465,7 @@ app.put('/api/auth/reactivate-account', async (req, res) => {
         }
 
         const users = loadUsers();
-        const userIndex = users.findIndex(u => u.email.toLowerCase() === email.toLowerCase());
+        const userIndex = users.findIndex(u => u && typeof u.email === 'string' && u.email.trim().toLowerCase() === String(email).trim().toLowerCase());
 
         if (userIndex === -1) {
             return res.status(401).json({ error: 'Email ou mot de passe incorrect' });
@@ -16830,12 +16840,9 @@ app.post('/api/partner/auth/login', async (req, res) => {
             return res.status(400).json({ error: 'Email et mot de passe requis' });
         }
 
-        // Anti brute-force : max 10 tentatives par IP+email par 15 minutes
-        var ptnrLoginClientIp = req.ip || (req.connection && req.connection.remoteAddress) || 'unknown';
-        if (!checkRateLimit(ptnrLoginClientIp + ':' + email.toLowerCase(), 'partner_login', 10, 900000)) {
-            console.log('[SECURITY] Connexion partenaire bloquee (rate limit): ' + email + ' depuis ' + ptnrLoginClientIp);
-            return res.status(429).json({ error: 'Trop de tentatives de connexion. Veuillez reessayer dans quelques minutes.' });
-        }
+        // Anti brute-force : le middleware commun (_AUTH_LIMITED_PATHS) compte les ÉCHECS par e-mail
+        // et par IP. L'ancien limiteur ici comptait aussi les connexions RÉUSSIES (10 / 15 min) :
+        // un prestataire qui se reconnectait plusieurs fois était refusé avec le bon mot de passe.
 
         // ── Cas admin : identifiants lus UNIQUEMENT dans les variables d'environnement Render ──
         // SÉCURITÉ : un identifiant admin était écrit en clair ici, dans un dépôt GitHub PUBLIC —
@@ -16873,7 +16880,8 @@ app.post('/api/partner/auth/login', async (req, res) => {
         if (partner.accountStatus === 'deactivated') {
             return res.status(403).json({ error: 'Compte partenaire désactivé' });
         }
-        const validPassword = await bcrypt.compare(password, partner.password);
+        // Espace ajouté avant / après par un clavier ou le remplissage automatique : 2e essai sans.
+        const validPassword = await _passwordMatches(password, partner.password);
         if (!validPassword) {
             return res.status(401).json({ error: 'Email ou mot de passe incorrect' });
         }
