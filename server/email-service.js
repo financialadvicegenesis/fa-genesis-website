@@ -110,8 +110,31 @@ function appLinksToRelay(html) {
 function withAppRelayLinks(mailOptions) {
     if (mailOptions && typeof mailOptions.html === 'string') {
         mailOptions = Object.assign({}, mailOptions, { html: appLinksToRelay(mailOptions.html) });
+        // Version texte calculée APRÈS la réécriture des liens (délivrabilité, 2026-12-20).
+        if (!mailOptions.text) mailOptions.text = htmlToText(mailOptions.html);
     }
     return mailOptions;
+}
+
+// Version texte d'un e-mail HTML (2026-12-20, délivrabilité) : Gmail, Outlook et les filtres
+// anti-spam pénalisent un e-mail sans partie texte. Liens gardés en clair « texte (adresse) ».
+function htmlToText(html) {
+    if (typeof html !== 'string' || !html) return '';
+    var t = html
+        .replace(/<(head|style|script)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+        .replace(/<a\s[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, function(m, href, txt) {
+            var label = txt.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+            if (/^mailto:/i.test(href)) return label;
+            return label && label !== href ? label + ' (' + href + ')' : href;
+        })
+        .replace(/<li[^>]*>/gi, '\n- ')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/(p|div|h[1-6]|tr|ul|ol|table)>/gi, '\n')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"').replace(/&#39;|&rsquo;/gi, '’').replace(/&eacute;/gi, 'é').replace(/&egrave;/gi, 'è').replace(/&agrave;/gi, 'à').replace(/&copy;/gi, '©');
+    return t.split('\n').map(function(l) { return l.replace(/[ \t]+/g, ' ').trim(); })
+        .join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /**
@@ -132,6 +155,8 @@ async function sendViaBrevo(mailOptions) {
         subject: mailOptions.subject,
         htmlContent: mailOptions.html
     };
+    var _txt = mailOptions.text || htmlToText(mailOptions.html);
+    if (_txt) body.textContent = _txt;
 
     if (mailOptions.replyTo) {
         const replyEmail = typeof mailOptions.replyTo === 'string' ? mailOptions.replyTo : mailOptions.replyTo.address;
@@ -1772,8 +1797,9 @@ async function _sendPartnerMail(partner, subject, title, content, logLabel) {
     html = translateServerText(html, _lang);
     try {
         const result = await transport.sendMail({
-            from: `"${process.env.EMAIL_FROM_NAME}" <${process.env.EMAIL_FROM_ADDRESS}>`,
+            from: `"${process.env.EMAIL_FROM_NAME || 'FA GENESIS'}" <${process.env.EMAIL_FROM_ADDRESS}>`,
             to: partner.email,
+            replyTo: process.env.EMAIL_ADMIN_ADDRESS || process.env.EMAIL_FROM_ADDRESS,
             subject: subject,
             html: html
         });
@@ -1868,6 +1894,74 @@ async function sendPartnerAddServicesEmail(partner) {
         <p style="margin: 26px 0 0 0; font-size: 16px; color: #333333;"><strong style="color: #000000;">L’équipe FA GENESIS</strong></p>
     `;
     return _sendPartnerMail(partner, 'Ajoutez vos prestations pour être visible sur GENESIS', 'Ajoutez vos prestations', content, 'Email relance prestations');
+}
+
+// ── Relances adaptées à CE QUI MANQUE (2026-12-20, demande FA GENESIS) ────────────────────────
+// Vérification : la liste vient de PartnerVerif.missingSteps (server.js passe les libellés longs).
+// o = { items: [libellés], kind: 'pending' | 'active' | 'rejected', ready: bool (tout est là, reste
+// à envoyer le dossier), deadline: iso, rejectReason: texte de l'admin }.
+var _REMINDER_WHY = 'Vous recevez cet e-mail parce que vous avez créé un compte prestataire sur GENESIS.';
+function _reminderList(items) {
+    return '<ul style="margin: 0; padding-left: 20px; color: #333; line-height: 1.6; font-size: 15px;">'
+        + items.map(function(t) { return '<li style="margin: 0 0 8px 0;">' + escapeHtml(t) + '</li>'; }).join('') + '</ul>';
+}
+function _reminderButton(href, label) {
+    return '<div style="text-align: center; margin: 26px 0;"><a href="' + href + '" style="display: inline-block; background-color: #FFD700; color: #000; padding: 14px 28px; text-decoration: none; font-weight: 700; border-radius: 10px; font-size: 16px;">' + label + '</a></div>';
+}
+function _reminderFooter() {
+    return '<p style="margin: 0 0 18px 0; font-size: 16px; color: #333333; line-height: 1.6;">Une question ? Répondez simplement à cet e-mail.</p>'
+        + '<p style="margin: 26px 0 0 0; font-size: 16px; color: #333333;"><strong style="color: #000000;">L’équipe FA GENESIS</strong></p>'
+        + '<p style="margin: 22px 0 0 0; font-size: 12px; color: #888888; line-height: 1.5;">' + _REMINDER_WHY + '</p>';
+}
+async function sendPartnerVerificationReminderEmail(partner, o) {
+    o = o || {};
+    const frontUrl = process.env.FRONT_URL || 'https://fagenesis.com';
+    const p = 'margin: 0 0 18px 0; font-size: 16px; color: #333333; line-height: 1.6;';
+    var items = (o.items || []).filter(Boolean);
+    var intro, subject, title, button;
+    if (o.kind === 'rejected') {
+        subject = 'Justificatifs à compléter sur GENESIS'; title = 'Justificatifs à compléter'; button = 'Compléter mon dossier';
+        intro = 'Votre dossier de vérification doit être complété avant que votre profil soit visible des clients.'
+            + (o.rejectReason ? ' Motif indiqué par notre équipe : « ' + escapeHtml(String(o.rejectReason).slice(0, 400)) + ' ».' : '');
+    } else if (o.kind === 'active') {
+        subject = 'Vérification de votre compte prestataire'; title = 'Vérification de votre compte prestataire'; button = 'Terminer ma vérification';
+        intro = 'Votre vérification n’est pas terminée. Pour que votre profil reste visible des clients'
+            + (o.deadline ? ', terminez-la avant le ' + _fmtDeadlineFr(o.deadline) : '') + '.';
+    } else {
+        subject = o.ready ? 'Votre dossier GENESIS est prêt à être envoyé' : 'Finalisez votre inscription sur GENESIS';
+        title = 'Finalisez votre inscription'; button = 'Terminer mon inscription';
+        intro = 'Votre compte prestataire GENESIS est créé, mais il n’est pas encore visible des clients.';
+    }
+    var body = o.ready
+        ? '<p style="' + p + '">Toutes vos pièces sont envoyées : il ne vous reste qu’à toucher « ENVOYER MON DOSSIER » pour que notre équipe l’examine.</p>'
+        : '<div style="background-color: #FFF9E6; border-left: 4px solid #FFD700; padding: 18px 20px; margin: 22px 0; border-radius: 8px;">'
+            + '<p style="margin: 0 0 12px 0; font-weight: 700; color: #000; font-size: 16px;">Ce qu’il vous reste à faire :</p>' + _reminderList(items) + '</div>';
+    const content = '<p style="' + p + '">Bonjour ' + escapeHtml(partner.prenom || '') + ',</p>'
+        + '<p style="' + p + '">' + intro + '</p>' + body
+        + '<p style="' + p + '"><strong>Comment faire :</strong> ouvrez l’application GENESIS, puis Profil › Vérifier mon compte. Cela prend quelques minutes.</p>'
+        + _reminderButton(frontUrl + '/app.html#partner:verification', button)
+        + _reminderFooter();
+    return _sendPartnerMail(partner, subject, title, content, 'Email relance vérification (' + (o.ready ? 'envoi' : items.length + ' élément(s)') + ')');
+}
+// Profil prestataire incomplet (validé, mais sans prix et/ou sans visuels) : o = { items: [libellés],
+// pricesMissing: bool, link: '#partner:prestations' | '#partner:portfolio' }.
+async function sendPartnerProfileReminderEmail(partner, o) {
+    o = o || {};
+    const frontUrl = process.env.FRONT_URL || 'https://fagenesis.com';
+    const p = 'margin: 0 0 18px 0; font-size: 16px; color: #333333; line-height: 1.6;';
+    var items = (o.items || []).filter(Boolean);
+    var intro = o.pricesMissing
+        ? 'Votre compte prestataire GENESIS est validé, mais sans prestation les clients ne peuvent pas vous trouver.'
+        : 'Votre profil GENESIS est en ligne. Les clients choisissent d’abord les profils avec des prix clairs et des visuels.';
+    const content = '<p style="' + p + '">Bonjour ' + escapeHtml(partner.prenom || '') + ',</p>'
+        + '<p style="' + p + '">' + intro + '</p>'
+        + '<div style="background-color: #FFF9E6; border-left: 4px solid #FFD700; padding: 18px 20px; margin: 22px 0; border-radius: 8px;">'
+        + '<p style="margin: 0 0 12px 0; font-weight: 700; color: #000; font-size: 16px;">Ce qu’il vous reste à ajouter :</p>' + _reminderList(items) + '</div>'
+        + '<p style="' + p + '">Cela prend quelques minutes depuis l’application GENESIS, dans votre espace prestataire.</p>'
+        + _reminderButton(frontUrl + '/app.html' + (o.link || '#partner:prestations'), o.pricesMissing ? 'Ajouter mes prestations' : 'Compléter mon profil')
+        + _reminderFooter();
+    return _sendPartnerMail(partner, o.pricesMissing ? 'Ajoutez vos prestations pour être visible sur GENESIS' : 'Complétez votre profil GENESIS',
+        o.pricesMissing ? 'Ajoutez vos prestations' : 'Complétez votre profil', content, 'Email relance profil (' + items.length + ' élément(s))');
 }
 
 // Prestataires historiques (inscrits avant la vérification) qui ont reçu la demande de justificatifs
@@ -2893,6 +2987,9 @@ module.exports = {
     sendPartnerVerificationOptionalEmail,
     sendPartnerFinishSignupEmail,
     sendPartnerAddServicesEmail,
+    sendPartnerVerificationReminderEmail,
+    sendPartnerProfileReminderEmail,
+    htmlToText,
     sendPartnerWelcomeEmail,
     sendQuoteToClient,
     sendSessionConfirmedEmail,

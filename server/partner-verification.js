@@ -332,7 +332,61 @@ function partnerView(p) {
     };
 }
 
+// ── Ce qui manque à un prestataire pour finir sa vérification (2026-12-20, demande FA GENESIS) ──
+// Les relances (notification + e-mail) et l'admin citent EXACTEMENT les éléments manquants (ex. « la
+// vidéo de votre visage »), au lieu d'un « envoyez vos justificatifs » général. Ordre = ordre de
+// l'écran « Vérifier mon compte ». 'submit' = tout est là, il ne reste qu'à envoyer le dossier.
+function _hasDoc(v, k) { var d = v && v.docs && v.docs[k]; return !!(d && d.id && !d.deleted); }
+function missingSteps(p) {
+    p = p || {};
+    var v = p.verification || {};
+    var st = v.status || 'none';
+    if (st !== 'none' && st !== 'rejected') return [];
+    var out = [];
+    if (!v.legal_profile) out.push(v.siret_pending ? 'siret' : 'legal_profile');
+    var req = requiredFor(v, p);
+    if (!req) {
+        // Statut pas encore choisi : pièces communes à tous (le reste dépend du statut).
+        req = requiredDocs('', false, { idType: v.id_doc_type, legacySelfie: _hasDoc(v, 'selfie') });
+        if (!v.id_doc_type) req = req.filter(function(k) { return k !== 'identity_back'; });
+    }
+    req.forEach(function(k) {
+        if (k === 'activity') { if (!_hasDoc(v, 'activity') && !activityTextOk(v.activity_proof)) out.push('activity'); return; }
+        if (!_hasDoc(v, k)) out.push(k);
+    });
+    if (!p.contract_signed) out.push('contract');
+    out.push('submit');   // l'envoi du dossier reste toujours à faire (statut none / rejected)
+    return out;
+}
+// Libellé court (notification, admin) ; long = e-mail (détails pratiques).
+function missingStepLabel(key, p, long) {
+    var v = (p && p.verification) || {};
+    var t = v.id_doc_type, prof = v.legal_profile;
+    switch (key) {
+        case 'legal_profile': return 'votre statut (indépendant ou entreprise)';
+        case 'siret': return long ? 'votre numéro SIRET, dès que vous l’avez reçu' : 'votre numéro SIRET';
+        case 'identity':
+            if (t === 'passport') return 'la page photo de votre passeport';
+            if (t === 'residence_permit') return 'le recto de votre titre de séjour';
+            if (t === 'id_card') return 'le recto de votre carte d’identité';
+            return long ? 'votre pièce d’identité en cours de validité (carte d’identité ou titre de séjour recto et verso, ou passeport)' : 'votre pièce d’identité';
+        case 'identity_back': return t === 'residence_permit' ? 'le verso de votre titre de séjour' : 'le verso de votre carte d’identité';
+        case 'face_video': return long ? 'la courte vidéo de votre visage (3 à 5 secondes, en tournant la tête à gauche puis à droite), à filmer directement dans l’application' : 'la vidéo de votre visage (3 à 5 secondes)';
+        case 'selfie': return 'votre selfie avec votre pièce d’identité';
+        case 'registration':
+            if (prof === 'company') return 'votre extrait Kbis de moins de 3 mois';
+            if (prof === 'foreign') return 'le document officiel de votre immatriculation';
+            return long ? 'votre preuve d’immatriculation (avis de situation SIRENE, gratuit sur avis-situation-sirene.insee.fr, extrait RNE ou attestation URSSAF)' : 'votre preuve d’immatriculation';
+        case 'activity': return long ? 'une preuve de votre activité (anciens travaux, ou un lien vers votre page professionnelle ou votre site)' : 'une preuve de votre activité';
+        case 'contract': return long ? 'la signature de votre contrat de partenariat (il s’affiche à l’ouverture de votre espace prestataire)' : 'la signature de votre contrat de partenariat';
+        case 'submit': return long ? 'l’envoi de votre dossier avec le bouton « ENVOYER MON DOSSIER »' : 'l’envoi de votre dossier';
+    }
+    return key;
+}
+
 module.exports = {
+    missingSteps: missingSteps,
+    missingStepLabel: missingStepLabel,
     LEGAL_PROFILES: LEGAL_PROFILES,
     DOC_KINDS: DOC_KINDS,
     SIRET_COUNTRIES: SIRET_COUNTRIES,

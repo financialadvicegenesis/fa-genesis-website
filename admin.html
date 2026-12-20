@@ -1577,6 +1577,10 @@
                     <button type="button" class="cls-tile" data-pcat="entreprise" data-color="#60a5fa" onclick="setPartnerCategory('entreprise')"><span class="cls-num">–</span><span class="cls-lbl">Entreprises</span><span class="cls-sub"></span></button>
                     <button type="button" class="cls-tile" data-pcat="none" data-color="#f59e0b" onclick="setPartnerCategory('none')" style="display:none;"><span class="cls-num">–</span><span class="cls-lbl">À classer</span><span class="cls-sub">Statut non déclaré</span></button>
                 </div>
+                <!-- Prestataires par vérification (2026-12-20) : vérifiés / à examiner / non terminée / historiques -->
+                <div class="mb-4" id="partnerVerifWrap" style="display:none;">
+                    <div class="trade-chips" id="partnerVerifChips" role="group" aria-label="Filtrer par vérification"></div>
+                </div>
                 <!-- Prestataires par métier (2026-12-05) : un prestataire à plusieurs métiers compte dans chacun -->
                 <div class="mb-6" id="partnerTradeWrap" style="display:none;">
                     <div class="trade-chips" id="partnerTradeChips" role="group" aria-label="Filtrer par métier"></div>
@@ -5334,6 +5338,58 @@
             _partnerTradeFilter = t || 'all';
             loadPartnersList(((document.getElementById('partnerSearchInput') || {}).value) || undefined);
         }
+        // ── Prestataires par vérification (2026-12-20, demande FA GENESIS) ──
+        // Groupe calculé par le serveur (partnerVerifGroup) : un vérifié se distingue d'un prestataire
+        // qui n'a pas fini sa vérification. Historiques = approuvés avant la vérification (facultative).
+        var _partnerVerifFilter = 'all';
+        var PARTNER_VERIF_GROUPS = [
+            { k: 'verified', label: 'Vérifiés', color: '#FFD700', title: 'Dossier validé : badge « Identité vérifiée » ou « Entreprise vérifiée »' },
+            { k: 'submitted', label: 'Dossier à examiner', color: '#22c55e', title: 'Dossier envoyé, en attente de votre décision' },
+            { k: 'unfinished', label: 'Vérification non terminée', color: '#f59e0b', title: 'Dossier jamais envoyé ou refusé : relances automatiques (notification + e-mail)' },
+            { k: 'historical', label: 'Historiques (vérification facultative)', color: '#a3a3a3', title: 'Approuvés avant le 10/11/2026' },
+            { k: 'ineligible', label: 'Non retenus', color: '#ef4444', title: 'Activité non éligible (vente de produits)' }
+        ];
+        function partnerVerifGroupOf(p) {
+            if (p && p.verif_group) return p.verif_group;
+            var st = (p && p.verification && p.verification.status) || 'none';
+            if (st === 'verified' || st === 'submitted' || st === 'ineligible') return st;
+            return p && p.verification_grandfathered ? 'historical' : 'unfinished';
+        }
+        function renderPartnerVerifChips(list) {
+            var wrap = document.getElementById('partnerVerifWrap'), box = document.getElementById('partnerVerifChips');
+            if (!wrap || !box) return;
+            var n = {};
+            (list || []).forEach(function(p) { var g = partnerVerifGroupOf(p); n[g] = (n[g] || 0) + 1; });
+            if (_partnerVerifFilter !== 'all' && !n[_partnerVerifFilter]) _partnerVerifFilter = 'all';
+            if (!(list || []).length) { wrap.style.display = 'none'; return; }
+            wrap.style.display = '';
+            function chip(k, label, count, title, color) {
+                var on = _partnerVerifFilter === k;
+                return '<button type="button" class="trade-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" title="' + _escHtml(title) + '" onclick="setPartnerVerif(\'' + k + '\')">'
+                    + (color ? '<span class="chip-dot" style="background:' + color + ';"></span>' : '') + _escHtml(label) + ' <b>' + count + '</b></button>';
+            }
+            var h = chip('all', 'Toutes les vérifications', (list || []).length, 'Tous les prestataires de la liste', '');
+            PARTNER_VERIF_GROUPS.forEach(function(g) {
+                if (n[g.k] || g.k === 'verified' || g.k === 'unfinished') h += chip(g.k, g.label, n[g.k] || 0, g.title, g.color);
+            });
+            box.innerHTML = h;
+        }
+        function setPartnerVerif(k) {
+            _partnerVerifFilter = k || 'all';
+            loadPartnersList(((document.getElementById('partnerSearchInput') || {}).value) || undefined);
+        }
+        // Ce qui manque, sous le nom (vérification non terminée) ; profil incomplet pour un compte actif.
+        var PROFILE_GAP_ADMIN = { prices: 'aucune prestation en ligne', service_photos: 'prestations sans photo', photo: 'sans photo de profil', portfolio: 'portfolio vide' };
+        function partnerGapsHtml(p) {
+            var h = '';
+            if (p.verif_missing && p.verif_missing.length) {
+                h += '<div class="text-xs font-bold mt-1" style="color:#fbbf24;"><i class="fas fa-list-check" style="margin-right:5px;"></i>Il lui reste : ' + _escHtml(p.verif_missing.join(' ; ')) + '</div>';
+            }
+            if (p.profile_gaps && p.profile_gaps.length && p.accountStatus === 'active') {
+                h += '<div class="text-xs font-bold mt-1" style="color:#93c5fd;"><i class="fas fa-image" style="margin-right:5px;"></i>Profil incomplet : ' + _escHtml(p.profile_gaps.map(function(g) { return PROFILE_GAP_ADMIN[g] || g; }).join(' · ')) + '</div>';
+            }
+            return h;
+        }
         // Ouvre Croissance et met en évidence la ligne du métier dans « Métiers à recruter en priorité ».
         window._grFocusType = '';
         function goGrowthSupplyFor(type) { window._grFocusType = type || ''; showSection('croissance', 'indicateurs'); }
@@ -5370,6 +5426,10 @@
                 var partners = allPartners;
                 if (_partnerCatFilter && _partnerCatFilter !== 'all') {
                     partners = partners.filter(function(p) { return partnerCategoryOf(p) === _partnerCatFilter; });
+                }
+                renderPartnerVerifChips(partners);
+                if (_partnerVerifFilter !== 'all') {
+                    partners = partners.filter(function(p) { return partnerVerifGroupOf(p) === _partnerVerifFilter; });
                 }
                 renderPartnerTradeChips(partners);
                 if (_partnerTradeFilter !== 'all') {
@@ -5416,6 +5476,7 @@
                                 '<div class="font-black text-lg">' + _escHtml((partner.prenom || '') + ' ' + (partner.nom || '')) + partnerCategoryPill(partner) + riskPillHtml(partner) + verifPillHtml(partner) + '</div>' +
                                 '<div class="text-sm font-bold opacity-70">' + _escHtml(partner.email || '') + '</div>' +
                                 riskDetailHtml(partner, 'partner') +
+                                partnerGapsHtml(partner) +
                                 '<div class="text-xs font-bold opacity-50 mt-1">Inscrit le ' + inscritLe + (partner.telephone ? ' • ' + partner.telephone : '') + '</div>' +
                             '</div>' +
                             '<div class="tag-row">' +
@@ -5615,6 +5676,7 @@
             else if (p.verification_grandfathered) { lab = 'Historique · vérification facultative'; cls = 'tag-grey'; }
             else if (_verifHidden(p)) { lab = 'Masqué (justificatifs en retard)'; cls = 'tag-red'; }
             else if (p.verification_deadline) { lab = 'Justificatifs attendus'; cls = 'tag-amber'; }
+            else if (st === 'none') { lab = 'Vérification non terminée'; cls = 'tag-amber'; }
             if (!lab) return '';
             return ' <span class="tag ' + cls + '" style="margin-left:6px;">' + lab + '</span>';
         }
@@ -5675,22 +5737,28 @@
             return '<div style="margin-bottom:8px;"><div style="color:#999;font-size:11px;font-weight:700;text-transform:uppercase;">' + label + '</div><div style="color:#f0f0f0;font-weight:700;font-size:13px;">' + value + '</div></div>';
         }
 
-        // Relance manuelle « Finalisez votre inscription sur GENESIS » (2026-12-02) : inscription non
-        // terminée seulement (compte en attente, aucun dossier envoyé). Au plus un e-mail par 24 h.
+        // Relance manuelle (2026-12-20) : notification push + e-mail, adaptés à ce qui manque. Tout
+        // prestataire non historique dont le dossier n'est pas envoyé ou a été refusé. Un e-mail par 24 h au plus.
+        function _missingListText(d) {
+            if (d.missing_ready) return 'l’envoi de son dossier (toutes les pièces sont là)';
+            return (d.missing || []).join(' ; ');
+        }
         function _finishSignupEmailBlock(sid, d, v) {
-            if (d.account_status !== 'pending' || (v.status || 'none') !== 'none') return '';
+            if (!d.reminder_eligible) return '';
             var last = d.reminders && d.reminders.last_email_at ? new Date(d.reminders.last_email_at) : null;
             var recent = last && (Date.now() - last.getTime() < 24 * 3600000);
-            return '<div style="margin-top:10px;padding-top:10px;border-top:1px solid #2a2a2a;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">'
+            return '<div style="margin-top:10px;padding-top:10px;border-top:1px solid #2a2a2a;">'
+                + '<div style="color:#fbbf24;font-size:12px;font-weight:700;margin-bottom:8px;"><i class="fas fa-list-check" style="margin-right:6px;"></i>Ce qui lui manque : ' + _escHtml(_missingListText(d)) + '</div>'
+                + '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">'
                 + '<button type="button" id="fse-btn-' + sid + '" onclick="sendFinishSignupEmailNow(\'' + sid + '\')"' + (recent ? ' disabled' : '')
-                + ' style="background:' + (recent ? '#333' : '#FFD700') + ';color:' + (recent ? '#888' : '#0a0a0a') + ';border:none;border-radius:6px;padding:8px 14px;font-weight:900;font-size:12px;cursor:' + (recent ? 'default' : 'pointer') + ';">'
-                + '<i class="fas fa-envelope" style="margin-right:6px;"></i>Envoyer l’e-mail de relance maintenant</button>'
-                + '<span id="fse-msg-' + sid + '" style="font-size:11.5px;color:#999;">' + (last ? 'Dernier e-mail « Finalisez votre inscription » le ' + last.toLocaleString('fr-FR') + (recent ? ' — prochain envoi possible 24 h après.' : '.') : 'Aucun e-mail de relance envoyé pour l’instant.') + '</span>'
-                + '</div>';
+                + ' style="background:' + (recent ? '#333' : '#FFD700') + ';color:' + (recent ? '#888' : '#0a0a0a') + ';border:none;border-radius:9px;padding:8px 14px;font-weight:900;font-size:12px;cursor:' + (recent ? 'default' : 'pointer') + ';">'
+                + '<i class="fas fa-paper-plane" style="margin-right:6px;"></i>Envoyer la relance maintenant (notification + e-mail)</button>'
+                + '<span id="fse-msg-' + sid + '" style="font-size:11.5px;color:#999;">' + (last ? 'Dernière relance par e-mail le ' + last.toLocaleString('fr-FR') + (recent ? ' — prochain envoi possible 24 h après.' : '.') : 'Aucun e-mail de relance envoyé pour l’instant.') + '</span>'
+                + '</div></div>';
         }
         async function sendFinishSignupEmailNow(partnerId) {
             var btn = document.getElementById('fse-btn-' + partnerId), msg = document.getElementById('fse-msg-' + partnerId);
-            if (!confirm('Envoyer maintenant l’e-mail « Finalisez votre inscription sur GENESIS » à ce prestataire ?')) return;
+            if (!confirm('Envoyer maintenant la relance à ce prestataire ?\n\nIl recevra une notification et un e-mail qui listent ce qui lui manque.')) return;
             if (btn) { btn.disabled = true; btn.textContent = 'Envoi…'; }
             try {
                 var r = await fetch(API_BASE_URL + '/api/admin/partners/' + encodeURIComponent(partnerId) + '/verification/finish-signup-email', {
@@ -5698,10 +5766,10 @@
                 });
                 var d = await r.json();
                 if (!r.ok || !d.success) throw new Error(d.error || ('Erreur ' + r.status));
-                if (msg) { msg.style.color = '#51cf66'; msg.textContent = 'E-mail envoyé.'; }
+                if (msg) { msg.style.color = '#51cf66'; msg.textContent = 'Relance envoyée (notification + e-mail).'; }
                 setTimeout(function() { loadPartnerVerification(partnerId); }, 900);
             } catch (e) {
-                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-envelope" style="margin-right:6px;"></i>Envoyer l’e-mail de relance maintenant'; }
+                if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane" style="margin-right:6px;"></i>Envoyer la relance maintenant (notification + e-mail)'; }
                 if (msg) { msg.style.color = '#ff6b6b'; msg.textContent = e.message; }
             }
         }
@@ -5737,7 +5805,8 @@
                 (v.submitted_at && v.status === 'submitted' ? '<div style="color:#ccc;font-size:12px;">Envoyé le ' + new Date(v.submitted_at).toLocaleString('fr-FR') + '</div>' : '') +
                 (v.verified_at ? '<div style="color:#ccc;font-size:12px;">Validé le ' + new Date(v.verified_at).toLocaleString('fr-FR') + (d.reviewed_by ? ' par ' + _escHtml(d.reviewed_by) : '') + '</div>' : '') +
                 (v.reject_reason ? '<div style="color:#fca5a5;font-size:12px;">Motif : ' + _escHtml(v.reject_reason) + '</div>' : '') +
-                (d.reminders && d.reminders.count ? '<div style="color:#cbd5e1;font-size:12px;">Rappels automatiques envoyés : ' + d.reminders.count + '/' + d.reminders.max + (d.reminders.last_at ? ' (dernier le ' + new Date(d.reminders.last_at).toLocaleString('fr-FR') + ')' : '') + (d.reminders.emails ? ', dont ' + d.reminders.emails + ' par e-mail « Finalisez votre inscription »' : '') + '</div>' : '') +
+                (d.reminders && d.reminders.count ? '<div style="color:#cbd5e1;font-size:12px;">Rappels automatiques envoyés : ' + d.reminders.count + '/' + d.reminders.max + (d.reminders.last_at ? ' (dernier le ' + new Date(d.reminders.last_at).toLocaleString('fr-FR') + ')' : '') + (d.reminders.emails ? ' · e-mails envoyés : ' + d.reminders.emails : '') + '</div>' : '') +
+                (d.profile_gaps && d.profile_gaps.length ? '<div style="color:#93c5fd;font-size:12px;">Profil incomplet : ' + _escHtml(d.profile_gaps.join(' ; ')) + (d.profile_reminders ? ' — relances automatiques : ' + d.profile_reminders.count + '/' + d.profile_reminders.max : '') + '</div>' : '') +
                 (v.grandfathered ? '<div style="color:#cbd5e1;font-size:12px;">Prestataire historique (approuvé avant la vérification) : vérification facultative, jamais masqué.</div>' : '') +
                 (v.deadline ? '<div style="color:' + (v.hidden ? '#ff6b6b' : '#fbbf24') + ';font-size:12px;">Date limite : ' + new Date(v.deadline).toLocaleDateString('fr-FR') + (v.hidden ? ' — dépassée, profil masqué des clients' : '') + '</div>' : '') +
                 '<div style="color:' + (d.contract_signed ? '#51cf66' : '#ff6b6b') + ';font-size:12px;font-weight:700;margin-top:4px;">' + (d.contract_signed ? 'Contrat de partenariat signé' : 'Contrat de partenariat NON signé') + '</div>' +

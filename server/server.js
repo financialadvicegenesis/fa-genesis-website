@@ -17844,28 +17844,59 @@ function _verifReminderTarget(p) {
     if (isNaN(base)) return null;
     return { status: st, base: base, cycle: cycle, gaps: gaps, siretPending: cycle === 'siret_pending' };
 }
+// Relances adaptées à CE QUI MANQUE (2026-12-20, demande FA GENESIS) : la notification et l'e-mail
+// listent les étapes manquantes (PartnerVerif.missingSteps) au lieu d'un texte générique.
+function verificationMissing(p) {
+    var keys = PartnerVerif.missingSteps(p);
+    var todo = keys.filter(function(k) { return k !== 'submit'; });
+    var docs = todo.filter(function(k) { return k !== 'contract'; });
+    return {
+        keys: keys,
+        short: todo.map(function(k) { return PartnerVerif.missingStepLabel(k, p, false); }),
+        long: keys.map(function(k) { return PartnerVerif.missingStepLabel(k, p, true); }),
+        docsDone: docs.length === 0,
+        contractOnly: docs.length === 0 && todo.length === 1,
+        ready: todo.length === 0
+    };
+}
 function verificationReminderPush(p, t) {
     var active = p.accountStatus === 'active';
-    var v = p.verification || {};
+    var m = verificationMissing(p);
     if (t.siretPending) {
+        var others = m.keys.filter(function(k) { return k !== 'siret' && k !== 'submit'; })
+            .map(function(k) { return PartnerVerif.missingStepLabel(k, p, false); });
         return { title: 'Avez-vous reçu votre SIRET ?',
-            body: 'Ajoutez-le dans Profil › Vérifier mon compte, avec vos justificatifs, pour que votre profil soit visible des clients.' };
+            body: 'Ajoutez-le dans Profil › Vérifier mon compte pour que votre profil soit visible des clients.'
+                + (others.length ? ' Il vous reste aussi : ' + others.join(' ; ') + '.' : '') };
     }
+    if (m.ready) {
+        return { title: t.status === 'rejected' ? 'Votre dossier corrigé est prêt à être envoyé' : 'Votre dossier est prêt à être envoyé',
+            body: 'Toutes vos pièces sont prêtes : touchez « ENVOYER MON DOSSIER » dans Profil › Vérifier mon compte pour que notre équipe l’examine.' };
+    }
+    if (m.contractOnly) {
+        return { title: 'Il ne reste que votre contrat à signer',
+            body: 'Toutes vos pièces sont prêtes. Ouvrez votre espace prestataire pour signer votre contrat de partenariat, puis touchez « ENVOYER MON DOSSIER » dans Profil › Vérifier mon compte.' };
+    }
+    var list = 'Il vous reste : ' + m.short.join(' ; ') + '. ';
     if (t.status === 'rejected') {
-        return { title: 'Justificatifs à compléter',
-            body: 'Votre dossier de vérification doit être complété ' + (active ? 'pour que votre profil reste visible des clients' : 'avant l’activation de votre profil') + '. Consultez le motif et renvoyez les pièces demandées : Profil › Vérifier mon compte.' };
+        return { title: 'Justificatifs à compléter', body: list + 'Le motif est indiqué dans Profil › Vérifier mon compte.' };
     }
     if (active) {
         return { title: 'Vérification de votre compte prestataire',
-            body: 'Rappel : envoyez vos justificatifs' + (p.verification_deadline ? ' avant le ' + _fmtDateFr(p.verification_deadline) : '') + ' pour rester visible des clients : Profil › Vérifier mon compte (3 min).' };
+            body: list + 'Profil › Vérifier mon compte, pour rester visible des clients' + (p.verification_deadline ? ' (avant le ' + _fmtDateFr(p.verification_deadline) + ')' : '') + '.' };
     }
-    var started = Object.keys(v.docs || {}).some(function(k) { return v.docs[k] && v.docs[k].id; });
-    if (started) {
-        return { title: 'Votre vérification est presque terminée',
-            body: 'Il ne reste que quelques justificatifs à envoyer pour que votre profil soit visible des clients : Profil › Vérifier mon compte.' };
-    }
-    return { title: 'Activez votre compte prestataire',
-        body: 'Votre profil n’est pas encore visible des clients : il ne manque que vos justificatifs. Envoyez-les en 3 min depuis Profil › Vérifier mon compte.' };
+    return { title: 'Votre inscription n’est pas terminée',
+        body: list + 'Profil › Vérifier mon compte, pour que votre profil soit visible des clients.' };
+}
+// E-mail adapté (même liste, libellés détaillés). Envoyé avec CHAQUE rappel, au plus un par 24 h.
+function sendVerificationReminderEmail(p, t) {
+    var m = verificationMissing(p);
+    var v = p.verification || {};
+    var kind = t.status === 'rejected' ? 'rejected' : (p.accountStatus === 'active' ? 'active' : 'pending');
+    return emailService.sendPartnerVerificationReminderEmail(p, {
+        items: m.long, kind: kind, ready: m.ready, deadline: p.verification_deadline || null,
+        rejectReason: t.status === 'rejected' ? (v.reject_reason || '') : ''
+    });
 }
 function checkPartnerVerificationReminders(nowMs) {
     var now = nowMs || Date.now();
@@ -17887,12 +17918,10 @@ function checkPartnerVerificationReminders(nowMs) {
             var nr = { cycle: t.cycle, count: (r.count || 0) + 1, last_at: new Date(now).toISOString(), emails: r.emails || 0 };
             if (r.manual_emails) nr.manual_emails = r.manual_emails;
             if (r.last_email_at) nr.last_email_at = r.last_email_at;
-            // E-mail « Finalisez votre inscription » (texte validé le 2026-12-02) avec le 1er et le 3e
-            // rappel : les push / notifications in-app sont invisibles pour qui a quitté l'app sans
-            // activer les notifications. Seulement pour une inscription jamais terminée (compte en
-            // attente, aucun dossier envoyé) — pas pour un refus ni un compte déjà actif.
-            var email = t.status === 'none' && p.accountStatus === 'pending' && (nr.count === 1 || nr.count === 3)
-                && !(Date.parse(r.last_email_at || '') > now - 24 * 3600000);   // pas deux e-mails en 24 h (envoi manuel compris)
+            // E-mail adapté à ce qui manque avec CHAQUE rappel (2026-12-20, demande FA GENESIS : « la
+            // notification push et l'e-mail ») : les push sont invisibles pour qui a quitté l'app sans
+            // activer les notifications. Jamais deux e-mails en 24 h (envoi manuel compris).
+            var email = !(Date.parse(r.last_email_at || '') > now - 24 * 3600000);
             if (email) { nr.emails++; nr.last_email_at = nr.last_at; }
             sent.push({ p: p, t: t, r: nr, email: email, push: verificationReminderPush(p, t) });
         });
@@ -17907,8 +17936,8 @@ function checkPartnerVerificationReminders(nowMs) {
         sent.forEach(function(x) {
             notifyUser(x.p.email, 'partner', 'verification-rappel', x.push.title, x.push.body, '/app.html#partner:verification', { jeremie: false });
             if (x.email) {
-                emailService.sendPartnerFinishSignupEmail(x.p, { contractSigned: !!x.p.contract_signed, siretPending: !!x.t.siretPending })
-                    .catch(function(e) { console.warn('[VERIF] e-mail rappel inscription:', e && e.message); });
+                sendVerificationReminderEmail(x.p, x.t)
+                    .catch(function(e) { console.warn('[VERIF] e-mail rappel vérification:', e && e.message); });
             }
         });
         console.log('[VERIF] Rappels de vérification envoyés :', sent.length);
@@ -17918,60 +17947,105 @@ function checkPartnerVerificationReminders(nowMs) {
 setTimeout(function() { checkPartnerVerificationReminders(); }, 180000);
 setInterval(function() { checkPartnerVerificationReminders(); }, 60 * 60 * 1000);
 
-// ── Relance « Vos clients ne vous voient pas encore » (textes validés par FA GENESIS, 2026-12-02) ──
-// Un prestataire validé SANS prestation n'apparaît chez aucun client connecté (l'annuaire ne montre
-// à chacun que les prestataires ayant une offre pour son public, voir scopePartnersForAudience).
-// 3 relances au plus, une seule série : lendemain de la validation, J+3, J+7 (écarts 1, 2, 4 jours),
-// 10 h – 20 h heure locale, push + in-app à chaque fois, e-mail avec la 1re et la 3e. Arrêt dès
-// qu'une prestation est en ligne. Prestataires déjà actifs au lancement : série comptée à partir
-// du lancement. Jamais pour un compte masqué (vérification), désactivé, supprimé ou de test.
-var SERVICES_REMINDER_GAPS_MS = [1, 2, 4].map(function(d) { return d * 86400000; });
-var SERVICES_REMINDER_START = Date.parse('2026-12-02T00:00:00Z');
-var SERVICES_REMINDER_PUSH = { title: 'Vos clients ne vous voient pas encore',
-    body: 'Votre compte est validé, mais sans prestation les clients ne peuvent pas vous trouver. Ajoutez vos prix (ou « Devis ») et une photo : Accueil › Mes tarifs & prestations.' };
+// ── Relance « profil incomplet » : prix ET visuels (2026-12-20, demande FA GENESIS) ─────────────
+// Remplace la relance « aucune prestation » du 2026-12-02. Un prestataire validé et visible reçoit
+// push + in-app + e-mail ADAPTÉS à ce qui manque : prestations et prix (sans eux il n'apparaît chez
+// AUCUN client connecté, voir scopePartnersForAudience), photo des prestations, photo de profil,
+// photos de réalisations (portfolio). 3 relances au plus, une seule série : lendemain de la
+// validation, J+3, J+7 (écarts 1, 2, 4 jours), 10 h – 20 h heure locale, jamais deux e-mails en 24 h.
+// Arrêt dès que le profil est complet. Prestataires déjà actifs : série comptée depuis
+// PROFILE_REMINDER_START. Jamais pour un compte masqué, désactivé, supprimé ou de test.
+var PROFILE_REMINDER_GAPS_MS = [1, 2, 4].map(function(d) { return d * 86400000; });
+var PROFILE_REMINDER_START = Date.parse('2026-12-20T00:00:00Z');
 function _partnerHasOnlineService(p) { return (p.services || []).some(function(s) { return s && s.active !== false; }); }
-function _servicesReminderBase(p) {
+function partnerProfileGaps(p) {
+    var gaps = [];
+    var online = (p.services || []).filter(function(s) { return s && s.active !== false; });
+    if (!online.length) gaps.push('prices');
+    else if (online.some(function(s) { return !s.image || !imageIsPublic(s.image_moderation); })) gaps.push('service_photos');
+    if (!p.photo) gaps.push('photo');
+    var media = (p.portfolio || []).some(function(it) {
+        return it && ((it.type === 'photo' && !!it.url && imageIsPublic(it.moderation)) || it.type === 'video_upload');
+    });
+    if (!media) gaps.push('portfolio');
+    return gaps;
+}
+var PROFILE_GAP_LABELS = {
+    prices: 'vos prestations et leurs prix (ou « Devis »)',
+    service_photos: 'une photo pour chacune de vos prestations',
+    photo: 'votre photo de profil',
+    portfolio: 'quelques photos de vos réalisations'
+};
+var PROFILE_GAP_LABELS_LONG = {
+    prices: 'vos prestations et leurs prix (ou « Devis »), dans Accueil › Mes tarifs & prestations, puis « Enregistrer mes prestations »',
+    service_photos: 'une photo pour chacune de vos prestations (toucher le carré photo de la prestation, dans Accueil › Mes tarifs & prestations)',
+    photo: 'votre photo de profil, dans Profil › Paramètres du profil',
+    portfolio: 'quelques photos ou vidéos de vos réalisations, dans Profil › Mon portfolio'
+};
+function profileReminderLink(gaps) {
+    if (gaps.indexOf('prices') !== -1 || gaps.indexOf('service_photos') !== -1) return '#partner:prestations';
+    if (gaps.indexOf('portfolio') !== -1) return '#partner:portfolio';
+    return '#partner:profile';
+}
+function profileReminderPush(p, gaps) {
+    var list = 'Il vous reste : ' + gaps.map(function(g) { return PROFILE_GAP_LABELS[g]; }).join(' ; ') + '.';
+    if (gaps.indexOf('prices') !== -1) {
+        return { title: 'Vos clients ne vous voient pas encore',
+            body: 'Votre compte est validé, mais sans prestation les clients ne peuvent pas vous trouver. ' + list };
+    }
+    return { title: 'Complétez votre profil pour attirer plus de clients',
+        body: 'Les clients choisissent d’abord les profils avec des prix clairs et des photos. ' + list };
+}
+function _profileReminderBase(p) {
     var v = p.verification || {};
     var t = Math.max(Date.parse(v.verified_at || '') || 0, Date.parse(p.approvedAt || p.approved_at || p.activatedAt || p.activated_at || '') || 0,
-        Date.parse(p.createdAt || p.created_at || '') || 0, SERVICES_REMINDER_START);
+        Date.parse(p.createdAt || p.created_at || '') || 0, PROFILE_REMINDER_START);
     return t || NaN;
 }
-function checkPartnerServicesReminders(nowMs) {
+function checkPartnerProfileReminders(nowMs) {
     var now = nowMs || Date.now();
     try {
         var partners = loadPartners(), sent = [];
         partners.forEach(function(p) {
             // = partnerIsListed(p), à l'heure de passage (et non l'heure réelle)
             if (!p || !p.email || p.is_test || p.deleted || p.deletedAt || p.accountStatus !== 'active' || PartnerVerif.isHiddenForVerification(p, now)) return;
-            if (_partnerHasOnlineService(p)) return;
-            var r = p.services_reminders || { count: 0, last_at: null, emails: 0 };
-            if (r.count >= SERVICES_REMINDER_GAPS_MS.length) return;
-            var from = r.count === 0 ? _servicesReminderBase(p) : Date.parse(r.last_at || '');
-            if (isNaN(from) || now < from + SERVICES_REMINDER_GAPS_MS[r.count]) return;
+            if (_verifReminderTarget(p)) return;   // vérification non terminée : sa propre relance suffit (pas deux le même jour)
+            var gaps = partnerProfileGaps(p);
+            if (!gaps.length) return;
+            var r = p.profile_reminders || { count: 0, last_at: null, emails: 0 };
+            if (r.count >= PROFILE_REMINDER_GAPS_MS.length) return;
+            var from = r.count === 0 ? _profileReminderBase(p) : Date.parse(r.last_at || '');
+            if (isNaN(from) || now < from + PROFILE_REMINDER_GAPS_MS[r.count]) return;
             var hour = Math.floor(CW.localNow(now, CW.tzFor(p)).min / 60);
             if (hour < 10 || hour >= 20) return;
-            var nr = { count: r.count + 1, last_at: new Date(now).toISOString(), emails: r.emails || 0 };
-            var email = nr.count === 1 || nr.count === 3;
+            var nr = { count: r.count + 1, last_at: new Date(now).toISOString(), emails: r.emails || 0, gaps: gaps };
+            var email = !(Date.parse(r.last_email_at || '') > now - 24 * 3600000);
             if (email) { nr.emails++; nr.last_email_at = nr.last_at; } else if (r.last_email_at) nr.last_email_at = r.last_email_at;
-            sent.push({ p: p, r: nr, email: email });
+            sent.push({ p: p, r: nr, email: email, gaps: gaps });
         });
         if (!sent.length) return 0;
         var fresh = loadPartners();   // relecture : pas d'écrasement d'une modification faite entre-temps
         sent.forEach(function(x) {
             var i = fresh.findIndex(function(q) { return q.id === x.p.id; });
-            if (i !== -1) fresh[i].services_reminders = x.r;
+            if (i !== -1) fresh[i].profile_reminders = x.r;
         });
         savePartners(fresh);
         sent.forEach(function(x) {
-            notifyUser(x.p.email, 'partner', 'prestations-rappel', SERVICES_REMINDER_PUSH.title, SERVICES_REMINDER_PUSH.body, '/app.html#partner:prestations', { jeremie: false });
-            if (x.email) emailService.sendPartnerAddServicesEmail(x.p).catch(function(e) { console.warn('[PRESTATIONS] e-mail relance:', e && e.message); });
+            var push = profileReminderPush(x.p, x.gaps), link = profileReminderLink(x.gaps);
+            notifyUser(x.p.email, 'partner', 'profil-rappel', push.title, push.body, '/app.html' + link, { jeremie: false });
+            if (x.email) {
+                emailService.sendPartnerProfileReminderEmail(x.p, {
+                    items: x.gaps.map(function(g) { return PROFILE_GAP_LABELS_LONG[g]; }),
+                    pricesMissing: x.gaps.indexOf('prices') !== -1, link: link
+                }).catch(function(e) { console.warn('[PROFIL] e-mail relance:', e && e.message); });
+            }
         });
-        console.log('[PRESTATIONS] Relances « aucune prestation » envoyées :', sent.length);
+        console.log('[PROFIL] Relances « profil incomplet » envoyées :', sent.length);
         return sent.length;
-    } catch (e) { console.error('[PRESTATIONS] relances:', e.message); return 0; }
+    } catch (e) { console.error('[PROFIL] relances:', e.message); return 0; }
 }
-setTimeout(function() { checkPartnerServicesReminders(); }, 240000);
-setInterval(function() { checkPartnerServicesReminders(); }, 60 * 60 * 1000);
+setTimeout(function() { checkPartnerProfileReminders(); }, 240000);
+setInterval(function() { checkPartnerProfileReminders(); }, 60 * 60 * 1000);
 
 // Contrôle du SIRET pendant la saisie (inscription comprise, donc sans compte) : nom et état
 // d'activité, tirés de l'annuaire public des entreprises (recherche-entreprises.api.gouv.fr).
@@ -18250,34 +18324,41 @@ app.get('/api/admin/partners/:partnerId/verification', async function(req, res) 
             reviewed_by: v.reviewed_by || null,
             requested_at: p.verification_requested_at || null,
             reminders: p.verif_reminders ? { count: p.verif_reminders.count || 0, last_at: p.verif_reminders.last_at || null, max: VERIF_REMINDER_GAPS_MS.length,
-                emails: p.verif_reminders.emails || 0, manual_emails: p.verif_reminders.manual_emails || 0, last_email_at: p.verif_reminders.last_email_at || null } : null
+                emails: p.verif_reminders.emails || 0, manual_emails: p.verif_reminders.manual_emails || 0, last_email_at: p.verif_reminders.last_email_at || null } : null,
+            reminder_eligible: !!_verifReminderTarget(p),
+            missing: _verifReminderTarget(p) ? verificationMissing(p).short : [],
+            missing_ready: _verifReminderTarget(p) ? verificationMissing(p).ready : false,
+            profile_gaps: p.accountStatus === 'active' ? partnerProfileGaps(p).map(function(g) { return PROFILE_GAP_LABELS[g]; }) : [],
+            profile_reminders: p.profile_reminders ? { count: p.profile_reminders.count || 0, max: PROFILE_REMINDER_GAPS_MS.length,
+                last_at: p.profile_reminders.last_at || null, emails: p.profile_reminders.emails || 0 } : null
         });
     } catch (e) {
         res.status(500).json({ error: 'Erreur serveur' });
     }
 });
 
-// POST /api/admin/partners/:id/verification/finish-signup-email — l'admin envoie tout de suite
-// l'e-mail « Finalisez votre inscription sur GENESIS » (2026-12-02). Mêmes conditions que l'envoi
-// automatique (compte en attente, dossier jamais envoyé) ; au plus un e-mail par 24 h et par
-// prestataire, envoi automatique compris (pas de doublon le même jour).
+// POST /api/admin/partners/:id/verification/finish-signup-email — l'admin envoie tout de suite la
+// relance de vérification (2026-12-20 : notification push + e-mail, adaptés à ce qui manque). Pour tout
+// prestataire non historique dont le dossier n'est pas envoyé ou a été refusé (compte en attente ou
+// actif) ; au plus un e-mail par 24 h et par prestataire, envoi automatique compris.
 var FINISH_SIGNUP_EMAIL_MIN_GAP_MS = 24 * 3600000;
 app.post('/api/admin/partners/:partnerId/verification/finish-signup-email', async function(req, res) {
     try {
         var p = getPartnerById(req.params.partnerId);
         if (!p) return res.status(404).json({ error: 'Prestataire introuvable' });
-        var v = p.verification || {};
-        if (p.accountStatus !== 'pending' || (v.status || 'none') !== 'none') {
-            return res.status(409).json({ error: 'Cet e-mail ne concerne qu’une inscription non terminée (compte en attente, aucun dossier envoyé).' });
+        var t = _verifReminderTarget(p);
+        if (!t) {
+            return res.status(409).json({ error: 'Cette relance ne concerne qu’une vérification non terminée (dossier jamais envoyé ou refusé, prestataire non historique).' });
         }
         var rem = p.verif_reminders || {};
         var last = Date.parse(rem.last_email_at || '');
         if (!isNaN(last) && Date.now() - last < FINISH_SIGNUP_EMAIL_MIN_GAP_MS) {
-            return res.status(429).json({ error: 'Un e-mail de relance est déjà parti le ' + new Date(last).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }) + '. Réessayez dans 24 h.' });
+            return res.status(429).json({ error: 'Une relance est déjà partie le ' + new Date(last).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' }) + '. Réessayez dans 24 h.' });
         }
-        var siretPending = !!(v.siret_pending && !v.legal_profile);
-        var out = await emailService.sendPartnerFinishSignupEmail(p, { contractSigned: !!p.contract_signed, siretPending: siretPending });
+        var out = await sendVerificationReminderEmail(p, t);
         if (!out || out.success === false) return res.status(502).json({ error: 'Envoi impossible : ' + ((out && (out.error || out.reason)) || 'service e-mail indisponible') });
+        var push = verificationReminderPush(p, t);
+        notifyUser(p.email, 'partner', 'verification-rappel', push.title, push.body, '/app.html#partner:verification', { jeremie: false });
         var nowIso = new Date().toISOString();
         var all = loadPartners();
         var cur = all.find(function(x) { return x.id === p.id; });
@@ -18286,13 +18367,14 @@ app.post('/api/admin/partners/:partnerId/verification/finish-signup-email', asyn
             r.emails = (r.emails || 0) + 1;
             r.manual_emails = (r.manual_emails || 0) + 1;
             r.last_email_at = nowIso;
+            r.last_manual_at = nowIso;
             cur.verif_reminders = r;
             savePartners(all);
         }
-        console.log('[VERIF] E-mail « Finalisez votre inscription » envoyé à la main à ' + p.id + ' par ' + ((req.admin && req.admin.email) || 'admin'));
-        res.json({ success: true, sent_at: nowIso, contract_signed: !!p.contract_signed, siret_pending: siretPending });
+        console.log('[VERIF] Relance de vérification envoyée à la main à ' + p.id + ' par ' + ((req.admin && req.admin.email) || 'admin'));
+        res.json({ success: true, sent_at: nowIso, missing: verificationMissing(p).short, push: push });
     } catch (e) {
-        console.error('[VERIF] e-mail relance manuel:', e);
+        console.error('[VERIF] relance manuelle:', e);
         res.status(500).json({ error: 'Erreur serveur' });
     }
 });
@@ -26254,6 +26336,16 @@ function partnerAdminCategory(p) {
     return { category: null, source: null };
 }
 
+// Groupe de vérification d'un prestataire pour l'admin (2026-12-20, demande FA GENESIS : distinguer
+// ceux qui ont fini de ceux qui n'ont pas fini) : verified | submitted | unfinished | historical | ineligible.
+function partnerVerifGroup(p) {
+    var st = (p.verification && p.verification.status) || 'none';
+    if (st === 'verified') return 'verified';
+    if (st === 'submitted') return 'submitted';
+    if (st === 'ineligible') return 'ineligible';
+    if (p.verification_grandfathered) return 'historical';
+    return 'unfinished';
+}
 app.get('/api/admin/partners', (req, res) => {
     try {
         const _allPartners = loadPartners();
@@ -26268,6 +26360,11 @@ app.get('/api/admin/partners', (req, res) => {
             var _cat = partnerAdminCategory(p);
             safe.partner_category = _cat.category;
             safe.partner_category_source = _cat.source;
+            // Classement par vérification (2026-12-20) + ce qui manque, pour la liste admin.
+            safe.verif_group = partnerVerifGroup(p);
+            var _vm = safe.verif_group === 'unfinished' && _verifReminderTarget(p) ? verificationMissing(p) : null;
+            safe.verif_missing = _vm ? (_vm.ready ? ['l’envoi de votre dossier'] : _vm.short) : [];
+            safe.profile_gaps = p.accountStatus === 'active' ? partnerProfileGaps(p) : [];
             return safe;
         });
         const assignments = loadPartnerAssignments();
