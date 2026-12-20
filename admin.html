@@ -862,6 +862,51 @@
         .pf-apply{background:var(--c-gold);color:#0a0a0a;border:none;border-radius:12px;padding:8px 14px;font-weight:900;font-size:12px;cursor:pointer;}
         .pf-err{color:#f87171;font-weight:700;}
         .pf-range{color:#9ca3af;font-size:12px;font-weight:600;margin:0 0 14px;}
+        /* GENESIS DEMAND INTELLIGENCE (2026-12-20) */
+        .di-filters{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 14px;color:#bbb;font-size:12px;font-weight:700;}
+        .di-filters label{display:flex;align-items:center;gap:6px;}
+        .di-filters select,.di-map select,.di-map input{background:#0a0a0a;color:#eee;border:1px solid #333;border-radius:12px;padding:7px 10px;font-size:12.5px;color-scheme:dark;max-width:230px;}
+        .di-limits{background:rgba(96,165,250,.06);border:1px solid rgba(96,165,250,.22);border-radius:14px;padding:10px 14px;margin:0 0 16px;}
+        .di-limits li{font-size:11.5px;color:#bfdbfe;line-height:1.5;margin:2px 0 2px 16px;list-style:disc;}
+        .di-cls{display:inline-flex;align-items:center;border-radius:999px;padding:3px 9px;font-size:10.5px;font-weight:900;letter-spacing:.02em;white-space:nowrap;border:1px solid currentColor;}
+        .di-cls-strong_short{color:#f87171;background:rgba(239,68,68,.1);} .di-cls-no_offer{color:#fb923c;background:rgba(249,115,22,.1);}
+        .di-cls-strong_ok{color:#4ade80;background:rgba(34,197,94,.1);} .di-cls-moderate{color:#93c5fd;background:rgba(96,165,250,.1);}
+        .di-cls-weak,.di-cls-insufficient{color:#a3a3a3;background:rgba(163,163,163,.08);} .di-cls-insufficient{border-style:dashed;}
+        .di-recruit{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-bottom:22px;}
+        .di-rc{background:#0d0d0d;border:1px solid rgba(255,215,0,.14);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0;}
+        .di-rc h4{margin:0;font-size:14px;font-weight:900;color:#fff;}
+        .di-rc ul{margin:0;padding:0;}
+        .di-rc li{list-style:none;font-size:12px;color:#d4d4d4;font-variant-numeric:tabular-nums;}
+        .di-rc li b{color:#fff;}
+        .di-rc p{margin:0;font-size:11.5px;color:#9ca3af;line-height:1.45;}
+        .di-act{align-self:flex-start;background:var(--c-gold);color:#0a0a0a;border:none;border-radius:12px;padding:8px 12px;font-weight:900;font-size:12px;cursor:pointer;}
+        .di-act.di-ghost{background:transparent;color:var(--c-gold);border:1px solid rgba(255,215,0,.45);}
+        .di-act:focus-visible,.di-mini:focus-visible{outline:2px solid var(--c-gold);outline-offset:2px;}
+        .di-mini{background:transparent;color:#e5e5e5;border:1px solid #3a3a3a;border-radius:10px;padding:5px 9px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;}
+        .di-mini.di-gold{border-color:rgba(255,215,0,.5);color:var(--c-gold);}
+        .di-bf{display:grid;grid-template-columns:minmax(110px,170px) 1fr 1fr;gap:6px 10px;align-items:center;font-size:12px;}
+        .di-bf .di-l{color:#e5e5e5;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+        .di-bf .di-d{display:flex;justify-content:flex-end;align-items:center;gap:6px;border-right:1px solid #3a3a3a;padding-right:6px;}
+        .di-bf .di-o{display:flex;justify-content:flex-start;align-items:center;gap:6px;}
+        .di-bf i{display:block;height:14px;min-width:2px;border-radius:4px;}
+        .di-bf .di-d i{background:var(--c-gold);} .di-bf .di-o i{background:#60a5fa;}
+        .di-bf .di-v{font-variant-numeric:tabular-nums;color:#d4d4d4;font-weight:800;min-width:18px;}
+        .di-bf .di-row{display:contents;cursor:default;}
+        .di-bf-head{color:#8a8a8a;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;}
+        .di-rank{counter-reset:di;margin:0;padding:0;}
+        .di-rank li{list-style:none;display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #1c1c1c;font-size:12.5px;}
+        .di-rank li::before{counter-increment:di;content:counter(di);color:var(--c-gold);font-weight:900;font-variant-numeric:tabular-nums;}
+        .di-map{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+        .di-term{font-weight:800;color:#fff;word-break:break-word;}
+        .pf-table.di-table th{white-space:normal;vertical-align:bottom;line-height:1.3;}
+        .di-reco{min-width:220px;max-width:300px;}
+        .di-reco .di-cls{white-space:normal;margin-bottom:6px;}
+        .di-reco div{margin-top:2px;}
+        .di-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-bottom:22px;}
+        .di-rules{font-size:11.5px;color:#9ca3af;line-height:1.55;margin-top:14px;}
+        .di-rules summary{cursor:pointer;color:#bbb;font-weight:800;}
+        .di-rules li{margin-left:16px;list-style:disc;}
+        @media (max-width:640px){ .di-bf{grid-template-columns:90px 1fr 1fr;} .di-filters select{max-width:100%;} }
         .pf-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:12px;margin-bottom:22px;}
         .pf-kpi{background:#0d0d0d;border:1px solid rgba(255,215,0,.14);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0;}
         .pf-kpi .pf-lbl{font-size:11px;color:#a3a3a3;font-weight:800;text-transform:uppercase;letter-spacing:.05em;}
@@ -2167,6 +2212,7 @@
                 </h2>
                 <div class="mx-tabs" role="tablist" aria-label="Croissance">
                     <button type="button" class="mx-tab" role="tab" data-mx="performance" onclick="setCroissanceTab('performance')"><i class="fas fa-gauge-high"></i>Performance</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="demande" onclick="setCroissanceTab('demande')"><i class="fas fa-magnifying-glass-chart"></i>Demande<span id="diPendingCount" class="mx-count" style="display:none;"></span></button>
                     <button type="button" class="mx-tab" role="tab" data-mx="indicateurs" onclick="setCroissanceTab('indicateurs')"><i class="fas fa-chart-line"></i>Indicateurs</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="visiteurs" onclick="setCroissanceTab('visiteurs')"><i class="fas fa-user-clock"></i>Visiteurs sans compte</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="expert" onclick="setCroissanceTab('expert')"><i class="fas fa-lightbulb"></i>Expert marketing</button>
@@ -2198,6 +2244,26 @@
                     </div>
                     <div id="perfBody" style="color:#e0e0e0;"><p style="color:#aaa;opacity:.6;font-weight:bold;">Chargement…</p></div>
                     <div id="pfTip" class="pf-tip" role="tooltip" hidden></div>
+                </div>
+
+                <div id="grDemandPanel" class="mx-panel" style="display:none;">
+                    <div class="pf-title">GENESIS DEMAND INTELLIGENCE</div>
+                    <div class="gr-intro" style="margin:4px 0 0;">Ce que les visiteurs cherchent, comparé aux prestataires qui peuvent réellement être réservés.</div>
+                    <div id="diPeriod" class="pf-period" role="group" aria-label="Période">
+                        <button type="button" class="gv-per" data-d="7" onclick="loadDemand({days:7})">7 jours</button>
+                        <button type="button" class="gv-per" data-d="30" onclick="loadDemand({days:30})">30 jours</button>
+                        <button type="button" class="gv-per" data-d="90" onclick="loadDemand({days:90})">90 jours</button>
+                        <button type="button" class="gv-per" data-d="365" onclick="loadDemand({days:365})">12 mois</button>
+                        <button type="button" class="gv-per" data-d="0" onclick="loadDemand({days:0})">Depuis le début</button>
+                        <button type="button" class="gv-per gv-refresh" onclick="loadDemand(null, true)"><i class="fas fa-rotate-right"></i> Actualiser</button>
+                    </div>
+                    <div class="di-filters">
+                        <label>Ville <select id="diCity" onchange="loadDemand({city:this.value})"><option value="">Toutes les villes</option></select></label>
+                        <label>Métier <select id="diType" onchange="loadDemand({type:this.value})"><option value="">Tous les métiers</option></select></label>
+                        <label>Catégorie <select id="diDomain" onchange="loadDemand({domain:this.value})"><option value="">Toutes les catégories</option></select></label>
+                    </div>
+                    <div id="diBody" style="color:#e0e0e0;"><p style="color:#aaa;opacity:.6;font-weight:bold;">Chargement…</p></div>
+                    <div id="diTip" class="pf-tip" role="tooltip" hidden></div>
                 </div>
 
                 <div id="grIndicateursPanel" class="mx-panel" style="display:none;">
@@ -2995,10 +3061,11 @@
         // Croissance : Indicateurs, Visiteurs sans compte, Expert marketing, Outils marketing, Comptes de test
         var _grCurrent;
         function setCroissanceTab(tab) {
-            _grCurrent = tab = ({ performance: 1, indicateurs: 1, visiteurs: 1, expert: 1, outils: 1, tests: 1 })[tab] ? tab : 'performance';
-            _showTabPanel('croissanceSection', { performance: 'grPerfPanel', indicateurs: 'grIndicateursPanel', visiteurs: 'grVisiteursPanel', expert: 'grExpertPanel', outils: 'grOutilsPanel', tests: 'grTestsPanel' }, tab);
+            _grCurrent = tab = ({ performance: 1, demande: 1, indicateurs: 1, visiteurs: 1, expert: 1, outils: 1, tests: 1 })[tab] ? tab : 'performance';
+            _showTabPanel('croissanceSection', { performance: 'grPerfPanel', demande: 'grDemandPanel', indicateurs: 'grIndicateursPanel', visiteurs: 'grVisiteursPanel', expert: 'grExpertPanel', outils: 'grOutilsPanel', tests: 'grTestsPanel' }, tab);
             // Fonctions définies dans le <script> plus tardif du document.
             if (tab === 'performance') _whenDefined('loadPerformance', function() { loadPerformance(); });
+            else if (tab === 'demande') _whenDefined('loadDemand', function() { loadDemand(); });
             else if (tab === 'indicateurs') _whenDefined('loadGrowth', function() { loadGrowth(); });
             else if (tab === 'visiteurs') _whenDefined('loadGuestVisits', function() { loadGuestVisits(); });
             else if (tab === 'expert') _whenDefined('loadGrowthAnalysis', function() { loadGrowthAnalysis(); });
@@ -9844,6 +9911,7 @@
             if (err) err.textContent = '';
             loadPerformance({ from: fr, to: to });
         }
+        var _pfSeq = 0;
         function loadPerformance(q, fresh) {
             if (q) _pfQuery = q;
             var custom = !!_pfQuery.from;
@@ -9855,15 +9923,222 @@
             if (!el) return;
             _pfBindTips();
             el.innerHTML = '<p style="color:#aaa;opacity:.6;font-weight:bold;"><i class="fas fa-spinner fa-spin" style="margin-right:6px;"></i>Calcul en cours…</p>';
+            var seq = ++_pfSeq; // réponse plus ancienne qu’une période choisie entre-temps : ignorée
             var qs = custom ? 'from=' + encodeURIComponent(_pfQuery.from) + '&to=' + encodeURIComponent(_pfQuery.to) : 'days=' + _pfQuery.days;
             var tok = localStorage.getItem('fa_genesis_admin_token') || '';
             fetch(API_BASE_URL + '/api/admin/growth/performance?' + qs + (fresh ? '&fresh=1' : ''), { headers: { 'Authorization': 'Bearer ' + tok } })
                 .then(function(r) { return r.json().then(function(j) { return { st: r.status, j: j }; }); })
                 .then(function(x) {
+                    if (seq !== _pfSeq) return;
                     if (!x.j || !x.j.ok) { el.innerHTML = '<div style="color:#f87171;padding:12px;font-weight:700;">' + _pfEsc((x.j && x.j.error) || 'Impossible de calculer la performance.') + ' Réessayez avec « Actualiser ».</div>'; return; }
                     el.innerHTML = _pfRender(x.j);
                 })
-                .catch(function() { el.innerHTML = '<div style="color:#f87171;padding:12px;font-weight:700;">Connexion impossible au serveur. Réessayez avec « Actualiser ».</div>'; });
+                .catch(function() { if (seq === _pfSeq) el.innerHTML = '<div style="color:#f87171;padding:12px;font-weight:700;">Connexion impossible au serveur. Réessayez avec « Actualiser ».</div>'; });
+        }
+
+        // ── GENESIS DEMAND INTELLIGENCE (2026-12-20) : GET /api/admin/growth/demand ──
+        // Demande (recherches + devis) vs offre réservable, métier par métier. Un texte recherché n'est
+        // rattaché à un métier qu'après validation ici (jamais par ressemblance).
+        var _diQuery = { days: 30, city: '', type: '', domain: '' };
+        var _diLast = null, _diSeq = 0;
+        function _diNum(v) { return v === null || v === undefined ? '—' : String(v).replace('.', ','); }
+        function _diCls(r) { return '<span class="di-cls di-cls-' + r.class + '" title="' + _pfEsc(r.class_why) + '">' + _pfEsc(r.class_label) + '</span>'; }
+        function _diActBtn(r, ghost) {
+            if (r.action === 'find') return '<button type="button" class="di-act' + (ghost ? ' di-ghost' : '') + '" onclick="_diRecruit(\'' + (r.custom ? '' : r.type) + '\')"><i class="fas fa-user-plus" style="margin-right:6px;"></i>Trouver des prestataires</button>';
+            if (r.action === 'watch' || r.custom) return '';
+            var lbl = { contact: 'Contacter les prestataires', fiches: 'Voir les fiches', services: 'Voir les prestataires' }[r.action] || 'Voir les prestataires';
+            return '<button type="button" class="di-act di-ghost" onclick="_diPartners(\'' + r.type + '\')"><i class="fas fa-users" style="margin-right:6px;"></i>' + lbl + '</button>';
+        }
+        function _diRecruit(type) {
+            showSection('prospects');
+            setTimeout(function() {
+                try { setProspectSegment('provider'); if (type) selectProspectCategory(type); } catch (e) {}
+            }, 400);
+        }
+        function _diPartners(type) {
+            showSection('partners');
+            setTimeout(function() { try { setPartnerTrade(type); } catch (e) {} }, 300);
+        }
+        function _diFillSelect(id, first, items, val) {
+            var el = document.getElementById(id); if (!el) return;
+            el.innerHTML = '<option value="">' + first + '</option>' + items.map(function(o) {
+                return '<option value="' + _pfEsc(o.v) + '"' + (o.v === val ? ' selected' : '') + '>' + _pfEsc(o.t) + '</option>';
+            }).join('');
+        }
+        function _diFilters(d) {
+            var f = d.filters;
+            _diFillSelect('diCity', 'Toutes les villes', f.cities.map(function(c) { return { v: c.key, t: c.label + ' (' + c.providers + ')' }; }), _diQuery.city);
+            _diFillSelect('diType', 'Tous les métiers', f.types.slice().sort(function(a, b) { return a.label.localeCompare(b.label, 'fr'); }).map(function(t) { return { v: t.value, t: t.label }; }), _diQuery.type);
+            _diFillSelect('diDomain', 'Toutes les catégories', f.domains.slice().sort(function(a, b) { return a.localeCompare(b, 'fr'); }).map(function(x) { return { v: x, t: x }; }), _diQuery.domain);
+        }
+        function _diRecruitHtml(d) {
+            if (!d.recruit.length) return '<div class="pf-card" style="margin-bottom:22px;"><div class="pf-sub" style="margin:0;">Aucun métier à recruter en priorité sur cette période.</div></div>';
+            return '<div class="di-recruit">' + d.recruit.slice(0, 8).map(function(r) {
+                return '<div class="di-rc"><h4>' + _pfEsc(r.label) + '</h4>' + _diCls(r)
+                    + '<ul><li><b>' + r.searches + '</b> recherche' + (r.searches > 1 ? 's' : '') + (r.searches_missed + r.jeremie ? ' (dont ' + (r.searches_missed + r.jeremie) + ' sans résultat)' : '') + '</li>'
+                    + '<li><b>' + r.quotes + '</b> demande' + (r.quotes > 1 ? 's' : '') + ' de devis</li>'
+                    + '<li><b>' + r.operational + '</b> prestataire' + (r.operational > 1 ? 's' : '') + ' opérationnel' + (r.operational > 1 ? 's' : '') + (r.active > r.operational ? ' sur ' + r.active + ' actif' + (r.active > 1 ? 's' : '') : '') + '</li></ul>'
+                    + '<p><b style="color:#e5e5e5;">' + _pfEsc(r.action_label) + ' :</b> ' + _pfEsc(r.action_detail) + '</p>' + _diActBtn(r) + '</div>';
+            }).join('') + '</div>';
+        }
+        function _diChartHtml(d) {
+            var rows = d.rows.filter(function(r) { return r.demand > 0 || r.operational > 0; }).slice(0, 12);
+            if (!rows.length) return '<div class="pf-sub">Aucune demande ni offre sur cette période.</div>';
+            var maxD = Math.max.apply(null, rows.map(function(r) { return r.demand; }).concat([1]));
+            var maxO = Math.max.apply(null, rows.map(function(r) { return r.operational; }).concat([1]));
+            return '<div class="pf-legend"><span><i style="background:var(--c-gold);"></i>Demande (recherches + devis)</span><span><i style="background:#60a5fa;"></i>Prestataires opérationnels</span></div>'
+                + '<div class="di-bf" role="img" aria-label="Demande et offre par métier"><span></span><span class="di-bf-head" style="text-align:right;">Demande</span><span class="di-bf-head">Offre</span>'
+                + rows.map(function(r) {
+                    var tip = r.label + ' : ' + r.demand + ' demande' + (r.demand > 1 ? 's' : '') + ' (' + r.searches + ' recherches, ' + r.quotes + ' devis) — ' + r.operational + ' opérationnel' + (r.operational > 1 ? 's' : '') + ' sur ' + r.active + ' actif' + (r.active > 1 ? 's' : '');
+                    return '<span class="di-row" data-tip="' + _pfEsc(tip) + '"><span class="di-l" data-tip="' + _pfEsc(tip) + '">' + _pfEsc(r.label) + '</span>'
+                        + '<span class="di-d" data-tip="' + _pfEsc(tip) + '"><span class="di-v">' + r.demand + '</span><i style="width:' + (r.demand ? Math.max(2, Math.round(r.demand * 100 / maxD)) : 0) + '%"></i></span>'
+                        + '<span class="di-o" data-tip="' + _pfEsc(tip) + '"><i style="width:' + (r.operational ? Math.max(2, Math.round(r.operational * 100 / maxO)) : 0) + '%"></i><span class="di-v">' + r.operational + '</span></span></span>';
+                }).join('') + '</div><div class="pf-sub" style="margin:8px 0 0;">Deux échelles : la demande et l’offre ont chacune la leur (le détail est dans le tableau).</div>';
+        }
+        function _diTableHtml(d) {
+            if (!d.rows.length) return '<div class="pf-sub">Aucun métier pour ces filtres.</div>';
+            return '<div class="pf-table-wrap"><table class="pf-table di-table"><thead><tr><th>Métier</th><th style="text-align:right;">Recherches</th><th style="text-align:right;">Consultations</th><th style="text-align:right;">Devis</th>'
+                + '<th style="text-align:right;">Actifs</th><th style="text-align:right;">Profils complets</th><th style="text-align:right;">Opérationnels</th><th style="text-align:right;">Prestations</th><th style="text-align:right;">Demande / opérationnel</th><th>Couverture et recommandation</th></tr></thead><tbody>'
+                + d.rows.map(function(r) {
+                    return '<tr><td><b>' + _pfEsc(r.label) + '</b><div class="pf-basis">' + _pfEsc(r.domain) + '</div></td>'
+                        + '<td class="pf-n" title="' + r.searches_found + ' avec résultat, ' + r.searches_missed + ' sans résultat, ' + r.jeremie + ' via Jérémie">' + r.searches + (r.searches_missed + r.jeremie ? '<div class="pf-basis">' + (r.searches_missed + r.jeremie) + ' sans résultat</div>' : '') + '</td>'
+                        + '<td class="pf-n" title="' + r.views + ' fiches, ' + r.service_views + ' prestations">' + r.consultations + '</td>'
+                        + '<td class="pf-n">' + r.quotes + '</td><td class="pf-n">' + (r.custom ? '—' : r.active) + '</td><td class="pf-n">' + (r.custom ? '—' : r.complete) + '</td>'
+                        + '<td class="pf-n"><b>' + r.operational + '</b></td><td class="pf-n">' + (r.custom ? '—' : r.services) + '</td>'
+                        + '<td class="pf-n">' + (r.operational ? _diNum(r.ratio) : (r.demand ? 'aucune offre' : '—')) + '</td>'
+                        + '<td class="di-reco">' + _diCls(r) + '<div><b>' + _pfEsc(r.action_label) + '</b></div>' + (r.action_detail ? '<div class="pf-basis" style="font-weight:500;">' + _pfEsc(r.action_detail) + '</div>' : '') + '</td></tr>';
+                }).join('') + '</tbody></table></div>';
+        }
+        function _diUnderHtml(d) {
+            if (!d.underrepresented.length) return '<div class="pf-sub">Aucun métier avec au moins ' + d.rules.small + ' demandes sur la période.</div>';
+            return '<ol class="di-rank">' + d.underrepresented.map(function(r) {
+                return '<li><span><b>' + _pfEsc(r.label) + '</b><div class="pf-basis">' + r.demand + ' demande' + (r.demand > 1 ? 's' : '') + ' pour ' + r.operational + ' opérationnel' + (r.operational > 1 ? 's' : '') + '</div></span>'
+                    + '<span class="pf-n" style="font-weight:900;color:' + (r.operational ? '#e5e5e5' : '#fb923c') + ';">' + (r.operational ? _diNum(r.ratio) + ' / prestataire' : 'aucune offre') + '</span></li>';
+            }).join('') + '</ol>';
+        }
+        function _diTypeOptions(d) {
+            var t = d.filters.types.filter(function(x) { return x.value !== 'other' && x.value.indexOf('custom:') !== 0; }).sort(function(a, b) { return a.label.localeCompare(b.label, 'fr'); });
+            return '<option value="">Associer à…</option>' + t.map(function(x) { return '<option value="' + _pfEsc(x.value) + '">' + _pfEsc(x.label) + '</option>'; }).join('')
+                + '<option value="custom">Métier hors catalogue…</option><option value="ignore">Pas un métier</option>';
+        }
+        function _diMissesHtml(d) {
+            if (!d.misses.length) return '<div class="pf-sub">Aucune recherche sans résultat sur cette période.</div>';
+            var opts = _diTypeOptions(d);
+            return '<div class="pf-table-wrap"><table class="pf-table"><thead><tr><th>Texte recherché</th><th style="text-align:right;">Recherches</th><th>Dernière</th><th>Métier</th></tr></thead><tbody>'
+                + d.misses.map(function(m) {
+                    var cell;
+                    if (m.status === 'mapped' || m.status === 'ignored') cell = '<div class="di-map"><span class="pf-pill ' + (m.status === 'ignored' ? 'pf-na' : 'pf-up') + '">' + (m.status === 'ignored' ? 'Pas un métier' : '→ ' + _pfEsc(m.target_label)) + '</span><button type="button" class="di-mini" onclick="_diAliasRemove(this)">Retirer</button></div>';
+                    else if (m.status === 'category') cell = '<span class="pf-basis">Filtre de l’annuaire : ' + _pfEsc(m.target_label) + '</span>';
+                    else cell = '<div class="di-map">' + (m.suggestion ? '<button type="button" class="di-mini di-gold" data-target="' + _pfEsc(m.suggestion) + '" onclick="_diAliasSave(this, this.getAttribute(\'data-target\'))">Associer à ' + _pfEsc(m.suggestion_label) + ' ?</button>' : '')
+                        + '<select aria-label="Choisir le métier" onchange="_diAliasPick(this)">' + opts + '</select><input type="text" maxlength="40" placeholder="Nom du métier" aria-label="Nom du métier hors catalogue" style="display:none;"><button type="button" class="di-mini" onclick="_diAliasSave(this)">Valider</button></div>';
+                    return '<tr data-term="' + _pfEsc(m.term) + '"><td><span class="di-term">' + _pfEsc(m.term) + '</span></td><td class="pf-n">' + m.count + '</td><td class="pf-n" style="text-align:left;">' + _pfDate(m.last_day) + '</td><td>' + cell + '<div class="di-err pf-err" style="font-size:11px;"></div></td></tr>';
+                }).join('') + '</tbody></table></div>'
+                + '<div class="pf-sub" style="margin:8px 0 0;">Une recherche n’est comptée pour un métier qu’après votre validation. Les propositions viennent du dictionnaire de mots-clés GENESIS et ne sont jamais appliquées seules.</div>';
+        }
+        function _diCitiesHtml(d) {
+            var c = d.cities;
+            var note = c.reliable ? '' : '<div class="pf-warn" style="margin:0 0 10px;">Données géographiques insuffisantes pour une carte de la demande : ' + c.located_signals + ' recherche' + (c.located_signals > 1 ? 's' : '') + ' localisée' + (c.located_signals > 1 ? 's' : '') + ' (' + d.rules.city_min_signals + ' nécessaires). Seule l’offre est fiable par ville.</div>';
+            if (!c.rows.length) return note + '<div class="pf-sub">Aucune ville renseignée.</div>';
+            return note + '<div class="pf-table-wrap"><table class="pf-table"><thead><tr><th>Ville</th><th style="text-align:right;">Prestataires visibles</th><th style="text-align:right;">Opérationnels</th><th style="text-align:right;">Recherches sans résultat</th></tr></thead><tbody>'
+                + c.rows.slice(0, 15).map(function(x) { return '<tr><td><b>' + _pfEsc(x.label) + '</b></td><td class="pf-n">' + x.providers + '</td><td class="pf-n">' + x.operational + '</td><td class="pf-n">' + x.missed + '</td></tr>'; }).join('')
+                + '</tbody></table></div>';
+        }
+        function _diRender(d) {
+            var r = d.range, t = d.totals;
+            var h = '<div class="pf-range">' + _pfEsc(r.label) + ' : du ' + _pfDate(r.from, true) + ' au ' + _pfDate(r.to, true) + '</div>';
+            if (d.limits.length) h += '<ul class="di-limits">' + d.limits.map(function(l) { return '<li>' + _pfEsc(l) + '</li>'; }).join('') + '</ul>';
+            function tile(lbl, v, basis) { return '<div class="pf-kpi"><span class="pf-basis" style="text-transform:uppercase;font-weight:800;color:#bbb;">' + lbl + '</span><b style="font-size:26px;color:#fff;">' + v + '</b><span class="pf-basis">' + basis + '</span></div>'; }
+            h += '<div class="pf-kpis">' + tile('Demande', t.demand, 'recherches + demandes de devis') + tile('Recherches', t.searches, 'avec ou sans résultat, et via Jérémie')
+                + tile('Demandes de devis', t.quotes, 'demandes') + tile('Consultations', t.consultations, 'fiches et prestations ouvertes')
+                + tile('Recherches à classer', d.misses_pending, 'textes sans métier validé') + '</div>';
+            h += '<div class="pf-sec">Métiers à recruter en priorité</div>' + _diRecruitHtml(d);
+            h += '<div class="pf-sec">Demande et offre</div><div class="di-two"><div class="pf-card"><h3><span>Comparaison par métier</span></h3>' + _diChartHtml(d) + '</div>'
+                + '<div class="pf-card"><h3><span>Métiers sous-représentés</span></h3><div class="pf-sub">Demande par prestataire opérationnel ; métiers d’au moins ' + d.rules.small + ' demandes.</div>' + _diUnderHtml(d) + '</div></div>';
+            h += '<div class="pf-sec">Métiers recherchés</div><div class="pf-card" style="margin-bottom:22px;">' + _diTableHtml(d) + '</div>';
+            h += '<div class="pf-sec">Recherches sans résultat</div><div class="pf-card" style="margin-bottom:22px;">' + _diMissesHtml(d) + '</div>';
+            h += '<div class="pf-sec">Opportunités par ville</div><div class="pf-card">' + _diCitiesHtml(d) + '</div>';
+            var R = d.rules;
+            h += '<details class="di-rules"><summary>Règles de classement</summary><ul>'
+                + '<li>Demande = recherches (avec ou sans résultat, et via Jérémie) + demandes de devis. Les consultations sont affichées à part.</li>'
+                + '<li>Prestataire actif : compte visible des clients dans ce métier. Opérationnel : actif, au moins une prestation du métier avec un prix ou « Devis », vérification validée ou prestataire historique. Profil complet : photo, photos des prestations, portfolio.</li>'
+                + '<li>Pas de classement entre métiers si la demande totale est inférieure à ' + R.min_total + ' : « Données insuffisantes ».</li>'
+                + '<li>Forte demande : au moins ' + R.strong_min + ' demandes et ' + String(R.strong_factor).replace('.', ',') + ' × la moyenne des métiers demandés. Offre insuffisante : moins de ' + R.min_operational + ' opérationnels ou plus de ' + R.max_per_provider_30d + ' demandes par opérationnel sur 30 jours.</li>'
+                + '<li>Demande modérée : au moins ' + R.small + ' demandes. Faible : moins de ' + R.small + '.</li>'
+                + '<li>Améliorer les fiches : au moins ' + R.fiche_min_views + ' consultations pour moins de ' + Math.round(R.fiche_quote_rate * 100) + ' % de devis, ou des opérationnels sans profil complet. Développer les prestations : moins de ' + R.services_per_provider + ' prestations par opérationnel.</li>'
+                + '</ul></details>';
+            return h;
+        }
+        function _diBindTips() {
+            var body = document.getElementById('diBody'), tip = document.getElementById('diTip');
+            if (!body || !tip || body._diTips) return;
+            body._diTips = true;
+            body.addEventListener('mousemove', function(e) {
+                var el = e.target.closest ? e.target.closest('[data-tip]') : null;
+                if (!el) { tip.hidden = true; return; }
+                tip.textContent = el.getAttribute('data-tip') || '';
+                tip.hidden = false;
+                var x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8), y = e.clientY - tip.offsetHeight - 12;
+                tip.style.left = x + 'px'; tip.style.top = (y < 8 ? e.clientY + 16 : y) + 'px';
+            });
+            body.addEventListener('mouseleave', function() { tip.hidden = true; });
+            window.addEventListener('scroll', function() { tip.hidden = true; }, true);
+        }
+        function _diAliasPick(sel) {
+            var inp = sel.parentNode.querySelector('input');
+            if (inp) { inp.style.display = sel.value === 'custom' ? '' : 'none'; if (sel.value === 'custom') try { inp.focus(); } catch (e) {} }
+        }
+        function _diAliasSend(btn, method, body) {
+            var tr = btn.closest('tr'), err = tr && tr.querySelector('.di-err');
+            if (err) err.textContent = '';
+            btn.disabled = true;
+            var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+            fetch(API_BASE_URL + '/api/admin/growth/demand/aliases', { method: method, headers: { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+                .then(function(r) { return r.json().then(function(j) { return { st: r.status, j: j }; }); })
+                .then(function(x) {
+                    if (!x.j || !x.j.ok) { btn.disabled = false; if (err) err.textContent = (x.j && x.j.error) || 'Enregistrement impossible.'; return; }
+                    loadDemand(null, true);
+                })
+                .catch(function() { btn.disabled = false; if (err) err.textContent = 'Connexion impossible au serveur.'; });
+        }
+        function _diAliasSave(btn, target) {
+            var tr = btn.closest('tr'); if (!tr) return;
+            var body = { term: tr.getAttribute('data-term') };
+            if (target) body.target = target;
+            else {
+                var sel = tr.querySelector('select'), inp = tr.querySelector('.di-map input');
+                body.target = sel ? sel.value : '';
+                if (!body.target) { var e = tr.querySelector('.di-err'); if (e) e.textContent = 'Choisissez un métier.'; return; }
+                if (body.target === 'custom') body.label = inp ? inp.value : '';
+            }
+            _diAliasSend(btn, 'POST', body);
+        }
+        function _diAliasRemove(btn) {
+            var tr = btn.closest('tr'); if (!tr) return;
+            _diAliasSend(btn, 'DELETE', { term: tr.getAttribute('data-term') });
+        }
+        function loadDemand(q, fresh) {
+            if (q) Object.keys(q).forEach(function(k) { _diQuery[k] = q[k]; });
+            Array.prototype.forEach.call(document.querySelectorAll('#diPeriod .gv-per[data-d]'), function(b) { b.classList.toggle('on', +b.getAttribute('data-d') === +_diQuery.days); });
+            var el = document.getElementById('diBody');
+            if (!el) return;
+            _diBindTips();
+            var tipEl = document.getElementById('diTip'); if (tipEl) tipEl.hidden = true;
+            el.innerHTML = '<p style="color:#aaa;opacity:.6;font-weight:bold;"><i class="fas fa-spinner fa-spin" style="margin-right:6px;"></i>Calcul en cours…</p>';
+            var seq = ++_diSeq; // réponse plus ancienne qu’un filtre changé entre-temps : ignorée
+            var qs = 'days=' + _diQuery.days + '&city=' + encodeURIComponent(_diQuery.city || '') + '&type=' + encodeURIComponent(_diQuery.type || '') + '&domain=' + encodeURIComponent(_diQuery.domain || '');
+            var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+            fetch(API_BASE_URL + '/api/admin/growth/demand?' + qs + (fresh ? '&fresh=1' : ''), { headers: { 'Authorization': 'Bearer ' + tok } })
+                .then(function(r) { return r.json().then(function(j) { return { st: r.status, j: j }; }); })
+                .then(function(x) {
+                    if (seq !== _diSeq) return;
+                    if (!x.j || !x.j.ok) { el.innerHTML = '<div style="color:#f87171;padding:12px;font-weight:700;">' + _pfEsc((x.j && x.j.error) || 'Impossible de calculer la demande.') + ' Réessayez avec « Actualiser ».</div>'; return; }
+                    _diLast = x.j;
+                    _diFilters(x.j);
+                    el.innerHTML = _diRender(x.j);
+                    var pc = document.getElementById('diPendingCount');
+                    if (pc) { pc.textContent = x.j.misses_pending || ''; pc.style.display = x.j.misses_pending ? '' : 'none'; }
+                })
+                .catch(function() { if (seq === _diSeq) el.innerHTML = '<div style="color:#f87171;padding:12px;font-weight:700;">Connexion impossible au serveur. Réessayez avec « Actualiser ».</div>'; });
         }
 
         function loadGrowth(days) {

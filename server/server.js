@@ -28,6 +28,7 @@ const antiAbuse = require('./anti-abuse');
 const PartnerVerif = require('./partner-verification');
 const Growth = require('./growth');
 const GrowthPerf = require('./growth-performance');
+const DemandIntel = require('./demand-intelligence');
 const AdminTodo = require('./admin-todo');
 const ClientCo = require('./client-company');
 const aiService = require('./services/aiService');
@@ -14419,6 +14420,98 @@ app.get('/api/admin/growth/performance', function(req, res) {
         console.error('[PERFORMANCE] Erreur:', e);
         res.status(500).json({ ok: false, error: 'Erreur serveur' });
     }
+});
+
+/**
+ * GENESIS DEMAND INTELLIGENCE (admin › Croissance › « Demande », 2026-12-20) — server/demand-intelligence.js.
+ * GET /api/admin/growth/demand?days=…&city=&type=&domain=  (cache 60 s, fresh=1)
+ * POST /api/admin/growth/demand/aliases { term, target: <métier> | 'custom' (+ label) | 'ignore' }
+ * DELETE /api/admin/growth/demand/aliases { term }
+ * Un texte recherché n'est rattaché à un métier QUE par le filtre choisi ou une équivalence validée ici
+ * (jamais par ressemblance). Prestataire OPÉRATIONNEL (définition validée par FA GENESIS le 2026-12-20) :
+ * visible des clients (partnerIsListed), pas de test, au moins une prestation active du métier avec un
+ * prix ou « Devis », vérification validée ou prestataire historique.
+ */
+var TRADE_ALIASES_FILE = path.join(DATA_DIR, 'trade_aliases.json');
+var _tradeAliases = null;
+function loadTradeAliases() {
+    if (_tradeAliases) return _tradeAliases;
+    try {
+        var d = fs.existsSync(TRADE_ALIASES_FILE) ? JSON.parse(fs.readFileSync(TRADE_ALIASES_FILE, 'utf8')) : [];
+        _tradeAliases = Array.isArray(d) ? d.filter(function(a) { return a && a.term && a.target; }) : [];
+    } catch (e) { _tradeAliases = []; }
+    return _tradeAliases;
+}
+function saveTradeAliases(list) {
+    _tradeAliases = list;
+    try { fs.writeFileSync(TRADE_ALIASES_FILE, JSON.stringify(list, null, 2), 'utf8'); }
+    catch (e) { console.error('[DEMAND] Erreur écriture équivalences:', e.message); }
+    persistentStore.persistToCloud('trade_aliases', list).catch(function() {});
+}
+function serviceBookable(s) {
+    if (!s || s.active === false) return false;
+    if (s.pricing_type === 'quote' || s.cw_unit) return true;
+    var n = parseFloat(String(s.price == null ? '' : s.price).replace(',', '.'));
+    return !isNaN(n) && n > 0;
+}
+function partnerVerificationDone(p) {
+    return !!p && (p.verification_grandfathered === true || !!(p.verification && p.verification.status === 'verified'));
+}
+var _demandCache = {};
+function _demandDomains() {
+    var m = {};
+    var cats = (Prospecting.CATEGORIES && Prospecting.CATEGORIES.provider) || [];
+    cats.forEach(function(c) { if (c && c.key) m[c.key] = c.domain; });
+    return m;
+}
+app.get('/api/admin/growth/demand', function(req, res) {
+    try {
+        var q = { days: req.query.days, from: req.query.from, to: req.query.to,
+                  city: String(req.query.city || '').slice(0, 60), type: String(req.query.type || '').slice(0, 60), domain: String(req.query.domain || '').slice(0, 60) };
+        var key = JSON.stringify(q);
+        var hit = _demandCache[key];
+        if (hit && Date.now() - hit.at < 60000 && req.query.fresh !== '1') return res.json(hit.data);
+        var src = _growthSource();
+        var data = DemandIntel.buildDemand({
+            partners: src.partners, requests: src.requests, interest: loadInterestSignals(), demand: loadDemandSignals(),
+            aliases: loadTradeAliases(), now: Date.now()
+        }, {
+            types: PARTNER_TYPES, domains: _demandDomains(), partnerIsListed: partnerIsListed, partnerListedInType: partnerListedInType,
+            serviceCategoryOf: serviceCategoryOf, partnerProfileGaps: partnerProfileGaps, serviceBookable: serviceBookable,
+            verificationDone: partnerVerificationDone, cityOf: function(p) { return partnerPublicCity(p.city); }, typeFromText: Growth.typeFromText
+        }, q);
+        if (!data.ok) return res.status(400).json(data);
+        data.aliases = loadTradeAliases().map(function(a) { return { term: a.term, target: a.target, label: a.label || '', at: a.at || null }; });
+        if (Object.keys(_demandCache).length > 40) _demandCache = {};
+        _demandCache[key] = { at: Date.now(), data: data };
+        res.json(data);
+    } catch (e) {
+        console.error('[DEMAND] Erreur:', e);
+        res.status(500).json({ ok: false, error: 'Erreur serveur' });
+    }
+});
+app.post('/api/admin/growth/demand/aliases', function(req, res) {
+    try {
+        var r = DemandIntel.cleanAlias(req.body, PARTNER_TYPE_VALUES, Growth.normDemandText);
+        if (!r.ok) return res.status(400).json(r);
+        var list = loadTradeAliases().filter(function(a) { return a.term !== r.alias.term; });
+        r.alias.at = new Date().toISOString();
+        list.push(r.alias);
+        saveTradeAliases(list);
+        _demandCache = {};
+        res.json({ ok: true, alias: r.alias });
+    } catch (e) { res.status(500).json({ ok: false, error: 'Erreur serveur' }); }
+});
+app.delete('/api/admin/growth/demand/aliases', function(req, res) {
+    try {
+        var term = Growth.normDemandText(String((req.body && req.body.term) || req.query.term || '').replace(/[\u2018\u2019]/g, "'"));
+        var list = loadTradeAliases();
+        var next = list.filter(function(a) { return a.term !== term; });
+        if (next.length === list.length) return res.status(404).json({ ok: false, error: 'Équivalence introuvable.' });
+        saveTradeAliases(next);
+        _demandCache = {};
+        res.json({ ok: true });
+    } catch (e) { res.status(500).json({ ok: false, error: 'Erreur serveur' }); }
 });
 
 /**

@@ -78,6 +78,8 @@ var COLLECTIONS = [
     // Intérêt par métier (recherches avec résultat, fiches consultées), compté par jour sans lien
     // avec une personne (admin → « Croissance »)
     'interest_signals',
+    // Équivalences de métiers validées par l'admin (GENESIS DEMAND INTELLIGENCE, 2026-12-20)
+    'trade_aliases',
     // Analyses de la semaine (agent marketing de l'admin → « Croissance »)
     'growth_analyses'
 ];
