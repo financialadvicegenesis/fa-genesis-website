@@ -1135,6 +1135,20 @@
         .ga-lists h4{font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.4px;margin:0 0 6px;font-weight:900;}
         .ga-lists ul{margin:0;padding-left:18px;}
         /* Comptes de test (exclus de Croissance et de l'expert) */
+        .cc-card{background:#0d0d0d;border:1px solid #262626;border-radius:14px;padding:18px 20px;max-width:900px;}
+        .cc-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
+        .cc-head h3{font-size:16px;font-weight:700;color:#f2f2f2;margin:0;}
+        .cc-muted{color:#9a9a9a;font-size:13px;}
+        .cc-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0;}
+        .cc-actions button{padding:9px 16px;font-size:13.5px;border-radius:10px;}
+        .cc-url{display:flex;gap:8px;align-items:center;background:#151515;border:1px solid rgba(255,214,0,.35);border-radius:12px;padding:10px 12px;margin:12px 0;}
+        .cc-url code{flex:1;font-size:12px;color:#ffd600;word-break:break-all;}
+        .cc-steps{margin:10px 0 0 18px;padding:0;list-style:decimal;color:#cfcfcf;font-size:13px;line-height:1.7;}
+        .cc-tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;}
+        .cc-log{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px;font-variant-numeric:tabular-nums;}
+        .cc-log td,.cc-log th{padding:6px 8px;border-bottom:1px solid #1f1f1f;text-align:left;color:#d6d6d6;}
+        .cc-log th{color:#8a8a8a;font-weight:600;}
+        .cc-sec{margin-top:18px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#8a8a8a;font-weight:600;}
         .ta-card{background:#0d0d0d;border:1px dashed rgba(255,255,255,.18);border-radius:12px;padding:14px 16px;margin-bottom:18px;}
         .ta-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;}
         .ta-sum{font-size:12.5px;color:#ccc;line-height:1.5;}
@@ -2317,6 +2331,7 @@
                     <button type="button" class="mx-tab" role="tab" data-mx="expert" onclick="setCroissanceTab('expert')"><i class="fas fa-lightbulb"></i>Expert marketing</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="outils" onclick="setCroissanceTab('outils')"><i class="fas fa-toolbox"></i>Outils marketing</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="tests" onclick="setCroissanceTab('tests')"><i class="fas fa-flask"></i>Comptes de test<span id="testAccountsCount" class="mx-count" style="display:none;"></span></button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="claude" onclick="setCroissanceTab('claude')"><i class="fas fa-plug"></i>Connecteur Claude</button>
                 </div>
 
                 <div id="grPerfPanel" class="mx-panel">
@@ -2469,6 +2484,10 @@
                 <div id="grTestsPanel" class="mx-panel" style="display:none;">
                     <div id="growthShowcase" class="ta-card" style="margin-bottom:14px;"></div>
                     <div id="growthTestAccounts" class="ta-card"></div>
+                </div>
+
+                <div id="grClaudePanel" class="mx-panel" style="display:none;">
+                    <div id="ccCard" class="cc-card"><div class="cc-muted">Chargement…</div></div>
                 </div>
             </div>
 
@@ -2791,7 +2810,7 @@
                 '#open-clients': ['clients'], '#clients': ['clients'],
                 '#messages': ['messages'], '#open-messages': ['messages'], '#messagerie': ['messagerie'], '#conversations': ['conversations'],
                 '#commandes': ['commandes'], '#open-commandes': ['commandes'],
-                '#croissance': ['croissance'], '#conversion': ['croissance', 'conversion'], '#recommandations': ['croissance', 'recommandations'], '#invites': ['croissance', 'visiteurs'], '#niveaux': ['niveaux'],
+                '#croissance': ['croissance'], '#conversion': ['croissance', 'conversion'], '#recommandations': ['croissance', 'recommandations'], '#connecteur-claude': ['croissance', 'claude'], '#invites': ['croissance', 'visiteurs'], '#niveaux': ['niveaux'],
                 '#communication': ['communication'], '#actualites': ['communication', 'actualites'], '#evenements': ['communication', 'evenements']
             };
             hash = String(hash || '');
@@ -3331,8 +3350,8 @@
         // Croissance : Indicateurs, Visiteurs sans compte, Expert marketing, Outils marketing, Comptes de test
         var _grCurrent;
         function setCroissanceTab(tab) {
-            _grCurrent = tab = ({ performance: 1, demande: 1, conversion: 1, recommandations: 1, indicateurs: 1, visiteurs: 1, expert: 1, outils: 1, tests: 1 })[tab] ? tab : 'performance';
-            _showTabPanel('croissanceSection', { performance: 'grPerfPanel', demande: 'grDemandPanel', conversion: 'grConversionPanel', recommandations: 'grIntelPanel', indicateurs: 'grIndicateursPanel', visiteurs: 'grVisiteursPanel', expert: 'grExpertPanel', outils: 'grOutilsPanel', tests: 'grTestsPanel' }, tab);
+            _grCurrent = tab = ({ performance: 1, demande: 1, conversion: 1, recommandations: 1, indicateurs: 1, visiteurs: 1, expert: 1, outils: 1, tests: 1, claude: 1 })[tab] ? tab : 'performance';
+            _showTabPanel('croissanceSection', { performance: 'grPerfPanel', demande: 'grDemandPanel', conversion: 'grConversionPanel', recommandations: 'grIntelPanel', indicateurs: 'grIndicateursPanel', visiteurs: 'grVisiteursPanel', expert: 'grExpertPanel', outils: 'grOutilsPanel', tests: 'grTestsPanel', claude: 'grClaudePanel' }, tab);
             // Fonctions définies dans le <script> plus tardif du document.
             if (tab === 'performance') _whenDefined('loadPerformance', function() { loadPerformance(); });
             else if (tab === 'demande') _whenDefined('loadDemand', function() { loadDemand(); });
@@ -3342,6 +3361,7 @@
             else if (tab === 'visiteurs') _whenDefined('loadGuestVisits', function() { loadGuestVisits(); });
             else if (tab === 'expert') _whenDefined('loadGrowthAnalysis', function() { loadGrowthAnalysis(); });
             else if (tab === 'tests') { _whenDefined('loadTestAccounts', function() { loadTestAccounts(); }); _whenDefined('loadShowcaseAccounts', function() { loadShowcaseAccounts(); }); }
+            else if (tab === 'claude') _whenDefined('loadClaudeConnector', function() { loadClaudeConnector(); });
         }
 
         // Communication : Actualités, Événements, Annonces dans l'app, Notifications d'offres, Campagnes
@@ -11090,6 +11110,64 @@
             (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(txt) : Promise.reject())
                 .then(function() { alert('Copié.'); })
                 .catch(function() { prompt('Copiez ces identifiants :', txt.replace(/\n/g, ' · ')); });
+        }
+
+        // ── CONNECTEUR CLAUDE (2026-12-20) : serveur MCP en lecture seule, voir server/mcp-connector.js.
+        // L’adresse secrète n’est affichée qu’une fois (seul son hachage est gardé par le serveur).
+        var _ccData = null, _ccNewUrl = '';
+        function _ccDate(iso) { if (!iso) return '—'; try { return new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return iso; } }
+        function loadClaudeConnector() {
+            fetch(API_BASE_URL + '/api/admin/claude-connector', { headers: { 'Authorization': 'Bearer ' + _gaTok() } })
+                .then(function(r) { return r.json(); })
+                .then(function(d) { if (!d || !d.ok) throw new Error((d && d.error) || 'Erreur'); _ccData = d; _ccRender(); })
+                .catch(function(e) { var el = document.getElementById('ccCard'); if (el) el.innerHTML = '<div class="ga-err">Impossible de charger le connecteur (' + _escHtml(e.message || 'erreur') + ').</div>'; });
+        }
+        function _ccRender() {
+            var el = document.getElementById('ccCard'), d = _ccData;
+            if (!el || !d) return;
+            var h = '<div class="cc-head"><i class="fas fa-plug" aria-hidden="true" style="color:var(--c-gold);"></i><h3>Connecteur GENESIS pour Claude</h3>'
+                + (d.active ? '<span class="tag tag-green tag-dot">Actif</span>' : '<span class="tag tag-grey tag-dot">' + (d.revoked_at ? 'Désactivé' : 'Non créé') + '</span>') + '</div>';
+            h += '<div class="cc-muted">Lecture seule, chiffres agrégés sans donnée personnelle. Claude s’en sert avec votre abonnement claude.ai.</div>';
+            if (d.active) h += '<div class="cc-muted" style="margin-top:6px;">Adresse créée le ' + _ccDate(d.created_at) + ' · ' + (d.uses || 0) + ' appel' + ((d.uses || 0) > 1 ? 's' : '') + (d.last_used_at ? ' · dernier le ' + _ccDate(d.last_used_at) : '') + '</div>';
+            if (_ccNewUrl) {
+                h += '<div class="cc-url"><code id="ccUrl">' + _escHtml(_ccNewUrl) + '</code><button type="button" class="neo-btn-yellow" style="padding:8px 14px;" onclick="_ccCopy()"><i class="fas fa-copy" aria-hidden="true"></i> Copier</button></div>'
+                    + '<div class="cc-muted" style="color:#ffd27a;">Cette adresse ne sera plus affichée : copiez-la maintenant. Elle donne accès aux rapports, ne la partagez pas.</div>'
+                    + '<ol class="cc-steps"><li>Sur claude.ai : Paramètres › Connecteurs › Ajouter un connecteur personnalisé.</li><li>Nom : GENESIS. URL : collez l’adresse, puis Ajouter.</li><li>Dans une conversation, activez GENESIS dans le menu des outils et demandez par exemple : « Fais-moi le rapport marketing de la semaine ».</li></ol>';
+            }
+            h += '<div class="cc-actions">'
+                + (d.active
+                    ? '<button type="button" class="btn-ghost" onclick="_ccNewKey(true)"><i class="fas fa-rotate" aria-hidden="true"></i> Nouvelle adresse</button><button type="button" class="btn-danger-ghost" onclick="_ccRevoke()"><i class="fas fa-ban" aria-hidden="true"></i> Désactiver</button>'
+                    : '<button type="button" class="neo-btn-yellow" onclick="_ccNewKey(false)"><i class="fas fa-plus" aria-hidden="true"></i> Créer l’adresse du connecteur</button>')
+                + '</div>';
+            h += '<div class="cc-sec">Rapports disponibles</div><div class="cc-tools">' + (d.tools || []).map(function(t) { return '<span class="tag tag-line">' + _escHtml(t.title) + '</span>'; }).join('') + '</div>';
+            h += '<div class="cc-sec">Derniers appels</div>';
+            h += (d.log && d.log.length)
+                ? '<div style="overflow-x:auto;"><table class="cc-log"><thead><tr><th>Date</th><th>Rapport</th><th>Résultat</th><th>Durée</th></tr></thead><tbody>'
+                    + d.log.map(function(l) {
+                        var t = (d.tools || []).filter(function(x) { return x.name === l.tool; })[0];
+                        return '<tr><td>' + _ccDate(l.at) + '</td><td>' + _escHtml(t ? t.title : l.tool) + '</td><td>' + (l.ok ? '<span class="tag tag-green">OK</span>' : '<span class="tag tag-red">Erreur</span>') + '</td><td>' + (l.ms < 1000 ? l.ms + ' ms' : (l.ms / 1000).toFixed(1).replace('.', ',') + ' s') + '</td></tr>';
+                    }).join('') + '</tbody></table></div>'
+                : '<div class="cc-muted">Aucun appel pour l’instant.</div>';
+            el.innerHTML = h;
+        }
+        function _ccNewKey(replace) {
+            if (replace && !confirm('Créer une nouvelle adresse ? L’adresse actuelle cessera de fonctionner : il faudra mettre à jour le connecteur dans claude.ai.')) return;
+            fetch(API_BASE_URL + '/api/admin/claude-connector/key', { method: 'POST', headers: { 'Authorization': 'Bearer ' + _gaTok(), 'Content-Type': 'application/json' }, body: '{}' })
+                .then(function(r) { return r.json(); })
+                .then(function(d) { if (!d || !d.ok) throw new Error((d && d.error) || 'Erreur'); _ccNewUrl = d.url; var tools = _ccData && _ccData.tools; _ccData = d; _ccData.tools = tools; _ccRender(); })
+                .catch(function(e) { alert('Création impossible : ' + (e.message || 'erreur')); });
+        }
+        function _ccRevoke() {
+            if (!confirm('Désactiver le connecteur ? Claude n’aura plus accès aux rapports GENESIS.')) return;
+            fetch(API_BASE_URL + '/api/admin/claude-connector/revoke', { method: 'POST', headers: { 'Authorization': 'Bearer ' + _gaTok(), 'Content-Type': 'application/json' }, body: '{}' })
+                .then(function(r) { return r.json(); })
+                .then(function(d) { if (!d || !d.ok) throw new Error((d && d.error) || 'Erreur'); _ccNewUrl = ''; var tools = _ccData && _ccData.tools; _ccData = d; _ccData.tools = tools; _ccRender(); })
+                .catch(function(e) { alert('Désactivation impossible : ' + (e.message || 'erreur')); });
+        }
+        function _ccCopy() {
+            (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(_ccNewUrl) : Promise.reject())
+                .then(function() { alert('Adresse copiée.'); })
+                .catch(function() { prompt('Copiez cette adresse :', _ccNewUrl); });
         }
 
         // ── COMPTES DE TEST (2026-12-01) ───────────────────────────────

@@ -85,7 +85,9 @@ var COLLECTIONS = [
     // Historique des recommandations (GENESIS GROWTH INTELLIGENCE, 2026-12-20)
     'growth_recommendations',
     // Vigie GENESIS : incidents techniques détectés (2026-12-20)
-    'vigie_incidents'
+    'vigie_incidents',
+    // Connecteur GENESIS pour Claude : hachage de la clé + journal des appels (2026-12-20)
+    'claude_connector'
 ];
 
 /**

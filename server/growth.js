@@ -1110,6 +1110,7 @@ function acquisitionFromSignup(body, opts) {
 }
 
 module.exports = {
+    _compactForAnalysis: _compactForAnalysis,
     acquisitionFromSignup: acquisitionFromSignup,
     sanitizeDeclared: sanitizeDeclared,
     DECLARED_VALUES: DECLARED_VALUES,
