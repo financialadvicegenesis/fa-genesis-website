@@ -579,6 +579,14 @@ var ANALYSIS_SCHEMA = {
 // Faits GENESIS communs aux agents marketing (analyse de la semaine, messages LinkedIn). À tenir
 // à jour avec l'offre réelle — l'ancien assistant LinkedIn vendait encore un « coaching financier
 // en 2, 3 ou 4 jours » qui n'existe plus (corrigé le 2026-12-01).
+// Ce que protège GENESIS SAFE selon le mode de paiement (mêmes règles que server/contracts.js et les
+// versements réels). NE PAS résumer en « conservé jusqu’à la livraison » : faux avec acompte ou en
+// plusieurs fois. Partagée par l’expert marketing, le brouillon de contact et le connecteur Claude.
+var SAFE_FACT = 'GENESIS SAFE™ (paiement sécurisé), selon le mode de paiement : réglé en une fois, l’argent est conservé jusqu’à ce que le client confirme la livraison ' +
+    '(validation automatique après 7 jours sans réponse) ; avec acompte, l’acompte est versé au prestataire dès qu’il accepte la mission et le reste est conservé jusqu’à la validation ; ' +
+    'en plusieurs fois par mensualités, chaque échéance est versée au prestataire dès son paiement. N’écris JAMAIS que tout l’argent est conservé jusqu’à la livraison sans préciser « réglé en une fois » : ' +
+    'dans un texte court, écris seulement « paiement sécurisé GENESIS SAFE™ ».';
+
 function genesisFacts() {
     return [
         'GENESIS (n’utilise que ces faits, n’invente rien) :',
@@ -586,7 +594,7 @@ function genesisFacts() {
         'avec des prestataires indépendants et des entreprises : photographes, vidéastes, graphistes, marketeurs, community managers, médias, développeurs web, consultants, pilotes de drone, ' +
         'animateurs et événementiel, influenceurs, espaces de coworking.',
         '- Clients : inscription gratuite ; prestations à prix affiché ou sur devis ; paiement dans l’application en une fois, avec acompte et solde, ou en plusieurs fois.',
-        '- GENESIS SAFE™ : l’argent est conservé jusqu’à la livraison et le client valide la prestation (validation automatique après 7 jours).',
+        '- ' + SAFE_FACT,
         '- Jérémie : l’assistant IA de l’application ; il propose des prestataires adaptés et transmet un devis refusé ou sans réponse à d’autres prestataires du même métier.',
         '- Prestataires : inscription gratuite, sans abonnement, commission de 5 % sur chaque paiement reçu ; vérification d’identité ; en France, un indépendant peut s’inscrire avant d’avoir son SIRET. ' +
         'Badges (Bronze, Argent, Or, Élite) selon les missions et la note des clients.',
@@ -909,7 +917,7 @@ var CONTENT_SCHEMA = {
 // Appel à l'action calé sur l'étape où les visiteurs sans compte s'arrêtent (2026-12-01).
 var GUEST_CTA_RULE = '- Appel à l’action calé sur le parcours réel : dans parcours_des_visiteurs_sans_compte, repère l’étape où les visiteurs s’arrêtent le plus (biggest_drop) et adapte le CTA. ' +
     'S’ils ne regardent pas les prestataires ou n’ouvrent aucune fiche : montrer un métier précis et des réalisations à découvrir. ' +
-    'S’ils ouvrent des fiches sans demander de devis ni contacter : rassurer (paiement protégé par GENESIS SAFE™ jusqu’à la livraison, demande de devis sans obligation de commander). ' +
+    'S’ils ouvrent des fiches sans demander de devis ni contacter : rassurer (paiement sécurisé GENESIS SAFE™, demande de devis sans obligation de commander). ' +
     'S’ils ouvrent l’inscription sans la terminer : insister sur la rapidité de l’inscription et sur ce qu’elle débloque (demander un devis, écrire au prestataire). ' +
     'Cite l’étape et ses chiffres dans why ou proof. Mesure anonyme qui inclut aussi les essais de l’équipe en mode invité : avec moins de 30 visiteurs, présente-le comme une piste, pas une certitude.';
 // Règles communes à tout contenu destiné au public (plan de contenu, conseils).
@@ -1110,6 +1118,7 @@ function acquisitionFromSignup(body, opts) {
 }
 
 module.exports = {
+    SAFE_FACT: SAFE_FACT,
     _compactForAnalysis: _compactForAnalysis,
     acquisitionFromSignup: acquisitionFromSignup,
     sanitizeDeclared: sanitizeDeclared,
