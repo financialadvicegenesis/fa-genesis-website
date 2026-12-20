@@ -2991,7 +2991,26 @@ async function sendWithdrawalSentToPartnerEmail(partnerEmail, partnerPrenom, amo
     }
 }
 
+// Vigie GENESIS (2026-12-20) : alerte / récapitulatif technique vers l'adresse admin
+// (EMAIL_ADMIN_ADDRESS, comme les autres notifications admin).
+async function sendVigieAlertEmail(subject, innerHtml) {
+    const transport = initializeTransporter();
+    if (!transport) return { success: false, reason: 'SMTP non configuré' };
+    try {
+        await transport.sendMail({
+            from: `"${process.env.EMAIL_FROM_NAME || 'FA GENESIS'}" <${process.env.EMAIL_FROM_ADDRESS}>`,
+            to: process.env.EMAIL_ADMIN_ADDRESS || 'contact@fagenesis.com',
+            subject: String(subject || '[Vigie] Alerte').slice(0, 160),
+            html: getEmailTemplate(innerHtml, 'Vigie GENESIS')
+        });
+        return { success: true };
+    } catch (e) {
+        return { success: false, reason: e && e.message };
+    }
+}
+
 module.exports = {
+    sendVigieAlertEmail,
     appLinksToRelay: appLinksToRelay,
     initializeTransporter,
     sendContactConfirmation,

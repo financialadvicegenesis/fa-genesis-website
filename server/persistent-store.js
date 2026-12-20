@@ -83,7 +83,9 @@ var COLLECTIONS = [
     // Analyses de la semaine (agent marketing de l'admin → « Croissance »)
     'growth_analyses',
     // Historique des recommandations (GENESIS GROWTH INTELLIGENCE, 2026-12-20)
-    'growth_recommendations'
+    'growth_recommendations',
+    // Vigie GENESIS : incidents techniques détectés (2026-12-20)
+    'vigie_incidents'
 ];
 
 /**

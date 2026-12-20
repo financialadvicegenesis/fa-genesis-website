@@ -363,6 +363,30 @@
         .todo-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
         .todo-head .todo-sum { font-size: 13px; color: #bbb; }
         .todo-head .todo-sum b { color: #fff; font-variant-numeric: tabular-nums; }
+        /* Vigie (Technique › Vigie, 2026-12-20) */
+        .vg-bar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+        .vg-actions, .vg-sum, .vg-btns { display:flex; gap:8px; flex-wrap:wrap; }
+        .vg-test { font-size:12.5px; color:#d4d4d4; background:#111; border:1px solid #2a2a2a; border-radius:12px; padding:10px 12px; margin-bottom:12px; }
+        .vg-card { background:#111; border:1px solid #262626; border-left:4px solid var(--vg-c,#666); border-radius:14px; padding:16px 18px; margin-bottom:12px; }
+        .vg-card.vg-done { opacity:.6; }
+        .vg-head { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:flex-start; }
+        .vg-title { font-weight:900; color:#f2f2f2; font-size:15px; word-break:break-word; }
+        .vg-meta { font-size:12.5px; color:#a3a3a3; margin-top:6px; }
+        .vg-acc { font-size:12px; color:#8a8a8a; margin-top:4px; word-break:break-word; }
+        .vg-card details { margin-top:10px; }
+        .vg-card summary { cursor:pointer; font-size:12.5px; font-weight:800; color:#d4d4d4; }
+        .vg-samples { list-style:none; padding:0; margin:8px 0 0; }
+        .vg-samples li { font-size:12px; color:#bdbdbd; background:#0b0b0b; border:1px solid #222; border-radius:10px; padding:7px 10px; margin-bottom:6px; word-break:break-word; }
+        .vg-samples li span { color:#777; }
+        .vg-btns { margin-top:12px; }
+        .vg-ai { margin-top:12px; background:#0d0b05; border:1px solid #3a3000; border-radius:12px; padding:12px 14px; font-size:13px; color:#e5e5e5; }
+        .vg-ai h4 { margin:10px 0 4px; font-size:12px; font-weight:900; color:#ffd700; letter-spacing:.3px; }
+        .vg-ai h4:first-child { margin-top:0; }
+        .vg-ai ol { margin:4px 0 0; padding-left:22px; list-style:decimal; }
+        .vg-ai li { margin:3px 0; }
+        .vg-ai .vg-err { color:#fca5a5; }
+        .vg-empty { text-align:center; padding:36px 10px; color:#9ca3af; font-weight:700; }
+        .vg-empty i { display:block; font-size:28px; color:#22c55e; margin-bottom:10px; }
         .todo-refresh { background: transparent; border: 1px solid #333; color: #ccc; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
         .todo-refresh:hover { border-color: rgba(255,215,0,.5); color: #fff; }
         .todo-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
@@ -2219,12 +2243,26 @@
                     <i class="fas fa-screwdriver-wrench mr-3"></i>TECHNIQUE
                 </h2>
                 <div class="mx-tabs" role="tablist" aria-label="Technique">
+                    <button type="button" class="mx-tab" role="tab" data-mx="vigie" onclick="setTechniqueTab('vigie')"><i class="fas fa-heart-pulse"></i>Vigie<span id="vigieTabCount" class="mx-count" style="display:none;"></span></button>
                     <button type="button" class="mx-tab" role="tab" data-mx="errors" onclick="setTechniqueTab('errors')"><i class="fas fa-bug"></i>Erreurs de l’app</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="wise" onclick="setTechniqueTab('wise')"><i class="fas fa-building-columns"></i>Destinataires Wise</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="repair" onclick="setTechniqueTab('repair')"><i class="fas fa-wrench"></i>Réparations</button>
                 </div>
 
-                <div id="tqErrorsPanel" class="mx-panel">
+                <div id="tqVigiePanel" class="mx-panel">
+                    <div class="vg-bar">
+                        <div id="vigieSummary" class="vg-sum"></div>
+                        <div class="vg-actions">
+                            <button type="button" class="todo-refresh" onclick="loadVigie()"><i class="fas fa-rotate-right mr-1"></i>Actualiser</button>
+                            <button type="button" id="vigieAllBtn" class="todo-refresh" onclick="_vgToggleAll()"><i class="fas fa-clock-rotate-left mr-1"></i>Voir les résolus</button>
+                            <button type="button" class="todo-refresh" onclick="_vgTestAlert(this)"><i class="fas fa-bell mr-1"></i>Tester les alertes</button>
+                        </div>
+                    </div>
+                    <div id="vigieTestMsg" class="vg-test" style="display:none;"></div>
+                    <div id="vigieList"><p style="color:#aaa;opacity:.6;font-weight:bold;">Chargement…</p></div>
+                </div>
+
+                <div id="tqErrorsPanel" class="mx-panel" style="display:none;">
                     <div class="mx-intro">Erreurs JS non gérées remontées automatiquement depuis app.html (window.onerror / promesses rejetées), sur navigateur comme dans l'app Android native. Utile pour diagnostiquer un plantage/écran noir signalé sur un appareil précis sans avoir besoin de le reproduire soi-même.</div>
                     <div id="clientErrorsList" style="color:#e0e0e0;">
                         <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
@@ -2741,7 +2779,7 @@
                 '#open-contournement': ['confiance', 'contournement'], '#open-images': ['confiance', 'images'],
                 '#open-reports': ['confiance', 'reports'], '#moderation': ['confiance'], '#confiance': ['confiance'],
                 '#payouts': ['finance', 'versements'], '#finance': ['finance'], '#marketplace': ['finance', 'overview'],
-                '#technique': ['technique'],
+                '#technique': ['technique'], '#vigie': ['technique', 'vigie'],
                 '#open-partners': ['partenaires'], '#partenaires': ['partenaires'],
                 '#open-clients': ['clients'], '#clients': ['clients'],
                 '#messages': ['messages'], '#open-messages': ['messages'], '#messagerie': ['messagerie'], '#conversations': ['conversations'],
@@ -3158,9 +3196,129 @@
         // Technique : Erreurs de l'app, Destinataires Wise, Réparations
         var _tqCurrent;
         function setTechniqueTab(tab) {
-            _tqCurrent = tab = ({ errors: 1, wise: 1, repair: 1 })[tab] ? tab : 'errors';
-            _showTabPanel('techniqueSection', { errors: 'tqErrorsPanel', wise: 'tqWisePanel', repair: 'tqRepairPanel' }, tab);
+            _tqCurrent = tab = ({ vigie: 1, errors: 1, wise: 1, repair: 1 })[tab] ? tab : 'vigie';
+            _showTabPanel('techniqueSection', { vigie: 'tqVigiePanel', errors: 'tqErrorsPanel', wise: 'tqWisePanel', repair: 'tqRepairPanel' }, tab);
             if (tab === 'errors') _whenDefined('loadClientErrors', function() { loadClientErrors(); });
+            if (tab === 'vigie') loadVigie();
+        }
+
+        // ── VIGIE (2026-12-20) : incidents détectés par server/vigie.js ──
+        var _vgShowAll = false, _vgSeq = 0, _vgPoll = null;
+        var VG_SEV = { critical: ['Critique', '#ef4444', 'tag-red'], high: ['Important', '#f97316', 'tag-amber'], warning: ['À surveiller', '#eab308', 'tag-grey'] };
+        var VG_URG = { immediate: ['Urgent maintenant', 'tag-red'], aujourd_hui: ['À traiter aujourd’hui', 'tag-amber'], a_surveiller: ['À surveiller', 'tag-grey'] };
+        var VG_CONF = { elevee: 'confiance élevée', moyenne: 'confiance moyenne', faible: 'confiance faible' };
+        function _vgDate(iso) { var t = Date.parse(iso); return isNaN(t) ? '—' : new Date(t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+        function _vgToggleAll() {
+            _vgShowAll = !_vgShowAll;
+            var b = document.getElementById('vigieAllBtn');
+            if (b) b.innerHTML = _vgShowAll ? '<i class="fas fa-filter mr-1"></i>Masquer les résolus' : '<i class="fas fa-clock-rotate-left mr-1"></i>Voir les résolus';
+            loadVigie();
+        }
+        async function loadVigie() {
+            var list = document.getElementById('vigieList'), sum = document.getElementById('vigieSummary');
+            if (!list) return;
+            var seq = ++_vgSeq;
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/vigie' + (_vgShowAll ? '?all=1' : ''));
+                var d = await r.json().catch(function() { return {}; });
+                if (seq !== _vgSeq) return;
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                var sm = d.summary || {}, inc = Array.isArray(d.incidents) ? d.incidents : [];
+                window._vgClaude = !!d.claude_available;
+                if (sum) sum.innerHTML = ['critical', 'high', 'warning'].map(function(k) {
+                    return '<span class="tag ' + VG_SEV[k][2] + ' tag-dot">' + VG_SEV[k][0] + ' : ' + (sm[k] || 0) + '</span>';
+                }).join('');
+                if (!inc.length) {
+                    list.innerHTML = '<div class="vg-empty"><i class="fas fa-circle-check"></i>Aucun incident' + (_vgShowAll ? '' : ' ouvert') + '.</div>';
+                } else {
+                    list.innerHTML = inc.map(_vgCard).join('');
+                }
+                clearTimeout(_vgPoll);
+                if (inc.some(function(i) { return i.analysis && i.analysis.status === 'running'; })) {
+                    _vgPoll = setTimeout(function() { var p = document.getElementById('tqVigiePanel'); if (p && p.style.display !== 'none') loadVigie(); }, 5000);
+                }
+            } catch (e) {
+                if (seq !== _vgSeq) return;
+                list.innerHTML = '<p style="color:#fca5a5;font-weight:700;">Impossible de charger la vigie (' + _escHtml(e.message || '') + '). <button type="button" class="todo-refresh" onclick="loadVigie()">Réessayer</button></p>';
+            }
+        }
+        function _vgCard(i) {
+            var sev = VG_SEV[i.severity] || VG_SEV.warning, open = i.status === 'open';
+            var meta = [i.count + ' fois'];
+            if (i.recent_count && i.recent_count !== i.count) meta.push(i.recent_count + ' dans la dernière heure');
+            if (i.account_count) meta.push(i.account_count + ' compte' + (i.account_count > 1 ? 's' : '') + ' touché' + (i.account_count > 1 ? 's' : ''));
+            meta.push('1re fois ' + _vgDate(i.first_at), 'dernière ' + _vgDate(i.last_at));
+            var roles = { partner: 'prestataire', client: 'client', admin: 'admin' };
+            var acc = (i.accounts || []).slice(0, 6).map(function(a) { return (roles[a.role] || a.role || '') + ' ' + a.email; });
+            if ((i.account_count || 0) > acc.length) acc.push('+ ' + (i.account_count - acc.length));
+            var samples = (i.samples || []).slice().reverse().map(function(x) {
+                return '<li>' + _escHtml(x.message || '') + ' <span>· ' + _vgDate(x.at) + (x.who ? ' · ' + _escHtml(x.who) : '') + '</span></li>';
+            }).join('');
+            var id = _studEsc(i.id), an = i.analysis, aiBtn = '';
+            if (open || an) {
+                var running = an && an.status === 'running';
+                aiBtn = '<button type="button" class="btn-review px-4 py-2 text-sm"' + (running ? ' disabled' : '') + ' onclick="_vgAnalyze(\'' + id + '\', this)"><i class="fas fa-wand-magic-sparkles mr-1"></i>' + (running ? 'Analyse en cours…' : (an && an.status === 'done' ? 'Relancer l’analyse' : 'Analyser avec Claude')) + '</button>';
+            }
+            return '<div class="vg-card' + (open ? '' : ' vg-done') + '" style="--vg-c:' + sev[1] + ';">'
+                + '<div class="vg-head"><div class="vg-title">' + _escHtml(i.title || '') + '</div>'
+                + '<div style="display:flex;gap:6px;flex-wrap:wrap;"><span class="tag ' + sev[2] + ' tag-dot">' + sev[0] + '</span>' + (open ? '' : '<span class="tag tag-green">Résolu</span>') + (i.reopened_at && open ? '<span class="tag tag-violet">Revenu</span>' : '') + '</div></div>'
+                + '<div class="vg-meta">' + _escHtml(meta.join(' · ')) + '</div>'
+                + (i.area ? '<div class="vg-acc"><i class="fas fa-location-dot mr-1"></i>' + _escHtml(i.area) + '</div>' : '')
+                + (acc.length ? '<div class="vg-acc"><i class="fas fa-user mr-1"></i>' + _escHtml(acc.join(' · ')) + '</div>' : '')
+                + (samples ? '<details><summary>Derniers messages (' + (i.samples || []).length + ')</summary><ul class="vg-samples">' + samples + '</ul></details>' : '')
+                + _vgAnalysisHtml(an)
+                + '<div class="vg-btns">' + aiBtn
+                + (open ? '<button type="button" class="btn-ghost px-4 py-2 text-sm" onclick="_vgResolve(\'' + id + '\', true)"><i class="fas fa-check mr-1"></i>Marquer résolu</button>'
+                        : '<button type="button" class="btn-ghost px-4 py-2 text-sm" onclick="_vgResolve(\'' + id + '\', false)"><i class="fas fa-rotate-left mr-1"></i>Rouvrir</button>')
+                + '</div></div>';
+        }
+        function _vgAnalysisHtml(an) {
+            if (!an) return '';
+            if (an.status === 'running') return '<div class="vg-ai"><i class="fas fa-spinner fa-spin mr-2" style="color:#ffd700;"></i>Claude analyse l’incident…</div>';
+            if (an.status === 'error') return '<div class="vg-ai"><span class="vg-err"><i class="fas fa-triangle-exclamation mr-1"></i>Analyse impossible : ' + _escHtml(an.error || '') + '</span></div>';
+            var r = an.result || {}, u = VG_URG[r.urgence] || VG_URG.a_surveiller;
+            return '<div class="vg-ai">'
+                + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;"><span class="tag ' + u[1] + '">' + u[0] + '</span><span class="tag tag-line">' + _escHtml(VG_CONF[r.confiance] || '') + '</span><span style="font-size:11px;color:#8a8a8a;align-self:center;">Analyse Claude · ' + _vgDate(an.at) + '</span></div>'
+                + '<h4>CE QUI SE PASSE</h4><div>' + _escHtml(r.resume || '') + '</div>'
+                + '<h4>CAUSE PROBABLE</h4><div>' + _escHtml(r.cause_probable || '') + '</div>'
+                + (r.impact ? '<h4>QUI EST TOUCHÉ</h4><div>' + _escHtml(r.impact) + '</div>' : '')
+                + ((r.actions || []).length ? '<h4>QUE FAIRE</h4><ol>' + r.actions.map(function(a) { return '<li>' + _escHtml(a) + '</li>'; }).join('') + '</ol>' : '')
+                + '</div>';
+        }
+        async function _vgAnalyze(id, btn) {
+            if (!window._vgClaude) { alert('L’analyse utilise l’API Claude : ajoutez la variable ANTHROPIC_API_KEY sur Render.'); return; }
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Analyse en cours…'; }
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/vigie/' + encodeURIComponent(id) + '/analyze', { method: 'POST' });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok && r.status !== 409) alert(d.error || ('Erreur ' + r.status));
+            } catch (e) { alert('Erreur de connexion au serveur'); }
+            loadVigie();
+        }
+        async function _vgResolve(id, resolve) {
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/vigie/' + encodeURIComponent(id) + (resolve ? '/resolve' : '/reopen'), { method: 'POST' });
+                if (!r.ok) { var d = await r.json().catch(function() { return {}; }); alert(d.error || ('Erreur ' + r.status)); }
+            } catch (e) { alert('Erreur de connexion au serveur'); }
+            loadVigie();
+            _refreshTodoSoon();
+        }
+        async function _vgTestAlert(btn) {
+            var box = document.getElementById('vigieTestMsg');
+            if (btn) btn.disabled = true;
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/vigie/test-alert', { method: 'POST' });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                if (box) {
+                    box.style.display = '';
+                    box.innerHTML = '<i class="fas fa-bell mr-1" style="color:#ffd700;"></i>Notification envoyée dans la cloche et sur les appareils admin abonnés. '
+                        + (d.email ? 'E-mail envoyé à l’adresse admin.' : '<span style="color:#fca5a5;">E-mail non envoyé' + (d.email_error ? ' (' + _escHtml(d.email_error) + ')' : '') + '.</span>');
+                }
+            } catch (e) {
+                if (box) { box.style.display = ''; box.innerHTML = '<span style="color:#fca5a5;">Test impossible : ' + _escHtml(e.message || '') + '</span>'; }
+            }
+            if (btn) btn.disabled = false;
         }
 
         // Croissance : Indicateurs, Visiteurs sans compte, Expert marketing, Outils marketing, Comptes de test
@@ -3192,6 +3350,7 @@
         // ET les compteurs du menu (Versements et Litiges n'avaient jamais été remplis). ──
         // Fonction (hissée) plutôt que var : la liste existe même si le bloc a été interrompu plus haut.
         function _todoDefs() { return [
+            { k: 'incidents', label: 'Incidents techniques (vigie)', icon: 'fa-heart-pulse', color: '#ef4444', go: function() { showSection('technique', 'vigie'); } },
             { k: 'disputes', label: 'Litiges à arbitrer', icon: 'fa-scale-balanced', color: '#ef4444', go: function() { showSection('litiges'); } },
             { k: 'support', label: 'Tickets support en attente de réponse', icon: 'fa-headset', color: '#f97316', go: function() { showSection('support'); } },
             { k: 'app_messages', label: 'Messages de l’app non lus', icon: 'fa-mobile-screen', color: '#f97316', go: function() { showSection('conversations'); } },
@@ -3254,6 +3413,7 @@
                 _setBadge('financeVersementsCount', n('payouts') + n('partner_withdrawals') + n('client_withdrawals'));
                 _setBadge('moderationBadge', n('images'));
                 _setBadge('trustImagesCount', n('images'));
+                _setBadge('vigieTabCount', n('incidents'));
                 if (!list || !sum) return;
                 var rows = _todoDefs().filter(function(d) { return n(d.k) > 0; });
                 if (!rows.length) {

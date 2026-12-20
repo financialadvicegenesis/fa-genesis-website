@@ -1841,6 +1841,70 @@ app.use('/api', function(req, res, next) {
 // Vrai par défaut (tests qui chargent server.js sans app.listen) ; le vrai démarrage le passe à
 // false dans le rappel de app.listen, exécuté avant toute requête (événement 'listening').
 var _dataReady = true;
+
+// ── VIGIE GENESIS (2026-12-20, voir server/vigie.js et CLAUDE.md) : l'admin est prévenu des
+// problèmes avant les utilisateurs. Capture : erreurs serveur (5xx), sessions refusées (401 sur une
+// route connectée), échecs de connexion répétés, plantages de l'app / de l'admin (/api/client-error),
+// plantages et redémarrages du serveur, console.error. Alertes : cloche + push admin + e-mail. ──
+var Vigie = require('./vigie');
+Vigie.init({
+    file: path.join(DATA_DIR, 'vigie_incidents.json'),
+    persist: function(rows) { return persistentStore.persistToCloud('vigie_incidents', rows); },
+    isReady: function() { return _dataReady; },
+    notifyAdmin: function(title, body, link) { notifyUser(null, 'admin', 'vigie', title, body, link, { jeremie: false }); },
+    sendEmail: function(subject, html) { return emailService.sendVigieAlertEmail(subject, html); },
+    hookConsole: process.env.VIGIE_CONSOLE !== 'off',
+    timers: process.env.NODE_ENV !== 'test' || process.env.VIGIE_TIMERS === 'on'
+});
+var _VIGIE_LOGIN_PATHS = { '/api/auth/login': 'client', '/api/partner/auth/login': 'partner' };
+var _VIGIE_401_SKIP = /^\/api\/(admin|auth\/(login|register|forgot-password|reset)|partner\/auth\/(login|register|forgot-password)|client-error|health)/;
+function _vigieIp(req) { return String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || ''; }
+app.use(function(req, res, next) {
+    if (String(req.originalUrl || req.url || '').indexOf('/api/') !== 0) return next();
+    var _json = res.json;
+    res.json = function(body) {
+        try { if (res.statusCode >= 400 && body && typeof body.error === 'string') res.locals.vigieMsg = String(body.error).slice(0, 200); } catch (e) {}
+        return _json.apply(this, arguments);
+    };
+    res.on('finish', function() {
+        try {
+            var st = res.statusCode, p = req.path || '', route = Vigie.normalizeRoute(p);
+            if (st >= 500 && !(st === 503 && !_dataReady)) {
+                Vigie.record({ kind: 'server_500', key: req.method + ' ' + route, title: 'Erreur serveur sur ' + req.method + ' ' + route,
+                    area: req.method + ' ' + route, message: 'HTTP ' + st + ((res.locals && res.locals.vigieMsg) ? ' : ' + res.locals.vigieMsg : ''), ip: _vigieIp(req) });
+                return;
+            }
+            if (_VIGIE_LOGIN_PATHS[p] && req.method === 'POST' && (st === 401 || st === 429)) {
+                var em = String((req.body && req.body.email) || '').trim().toLowerCase().slice(0, 160);
+                var who = em ? { email: em, role: _VIGIE_LOGIN_PATHS[p] } : null;
+                var lbl = _VIGIE_LOGIN_PATHS[p] === 'partner' ? 'prestataire' : 'client';
+                if (em) Vigie.record({ kind: 'login_fail', key: _VIGIE_LOGIN_PATHS[p] + ' ' + em, title: 'Connexion ' + lbl + ' refusée plusieurs fois (' + em + ')',
+                    area: 'Connexion ' + lbl, message: st === 429 ? 'Bloqué après trop d’essais (429)' : 'Identifiants refusés (401)', who: who, ip: _vigieIp(req) });
+                Vigie.record({ kind: 'login_burst', key: 'all', title: 'Vague d’échecs de connexion', area: 'Connexion', message: lbl + (st === 429 ? ' bloqué (429)' : ' refusé (401)'), who: who, ip: _vigieIp(req) });
+                return;
+            }
+            if (st === 401 && !_VIGIE_401_SKIP.test(p)) {
+                var auth = String(req.headers.authorization || ''), tok = auth.indexOf('Bearer ') === 0 ? auth.slice(7).trim() : '';
+                var hasTok = tok && tok !== 'null' && tok !== 'undefined';
+                // Sans jeton : seulement un ENREGISTREMENT (le cas « Token d'authentification requis »
+                // d'un prestataire qui enregistre ses prix) — les lectures sans jeton après une
+                // déconnexion sont normales.
+                if (!hasTok && req.method === 'GET') return;
+                var who2 = null;
+                if (hasTok) {
+                    var dec = null; try { dec = _jwt.decode(tok); } catch (e) {}
+                    var em2 = dec && (dec.email || dec.userEmail);
+                    if (em2) who2 = { email: String(em2).toLowerCase(), role: dec.role === 'partner' || p.indexOf('/api/partner') === 0 ? 'partner' : (dec.role || 'client') };
+                }
+                Vigie.record({ kind: 'session_401', key: (hasTok ? 'tok ' : 'notok ') + req.method + ' ' + route,
+                    title: (hasTok ? 'Session refusée sur ' : 'Enregistrement refusé sans jeton sur ') + req.method + ' ' + route,
+                    area: req.method + ' ' + route, message: (res.locals && res.locals.vigieMsg) || (hasTok ? 'Jeton envoyé mais refusé (401)' : 'Aucun jeton envoyé (401)'),
+                    who: who2, ip: _vigieIp(req) });
+            }
+        } catch (e) {}
+    });
+    next();
+});
 app.use('/api', function(req, res, next) {
     if (_dataReady || req.path === '/health') return next();
     res.set('Retry-After', '5');
@@ -11366,7 +11430,7 @@ app.get('/api/admin/todo', function(req, res) {
             partners: loadPartners(), users: loadUsers(), certificates: loadCertificates(),
             chat: loadChat(), messages: loadMessages(), tickets: loadSupportTickets(),
             disputes: loadDisputes(), payouts: loadPayouts(), withdrawals: loadWithdrawals(),
-            orders: loadOrders()
+            orders: loadOrders(), incidents: Vigie.openCounts()
         });
         res.json({ ok: true, items: todo.items, total: todo.total, generated_at: new Date().toISOString() });
     } catch (e) {
@@ -14041,10 +14105,71 @@ app.post('/api/client-error', function(req, res) {
         });
         while (rows.length > MAX_CLIENT_ERRORS) rows.shift();
         saveClientErrors(rows);
+        try {
+            var _isAdminErr = String(req.body.platform || '') === 'admin';
+            var _cmsg = String(req.body.message || '').substring(0, 300);
+            if (_cmsg && !/^Script error\.?$/i.test(_cmsg)) {
+                Vigie.record({ kind: _isAdminErr ? 'admin_crash' : 'app_crash', key: _cmsg,
+                    title: (_isAdminErr ? 'Erreur dans l’admin : ' : 'Plantage dans l’app : ') + _cmsg.slice(0, 90),
+                    area: (String(req.body.platform || 'web') + ' ' + String(req.body.hash || '')).trim().slice(0, 120),
+                    message: _cmsg + (req.body.stack ? ' | ' + String(req.body.stack).split('\n').slice(0, 2).join(' ').slice(0, 250) : ''),
+                    who: identity && identity.email ? { email: identity.email, role: identity.role } : null, ip: ip });
+            }
+        } catch (e) {}
         res.json({ ok: true });
     } catch (e) {
         res.status(500).json({ ok: false });
     }
+});
+
+// ── VIGIE (admin › Technique › Vigie) ──
+app.get('/api/admin/vigie', function(req, res) {
+    try {
+        Vigie.flush();
+        var out = Vigie.list({ all: req.query.all === '1' });
+        res.json({ ok: true, incidents: out.incidents, summary: out.summary, claude_available: !!process.env.ANTHROPIC_API_KEY });
+    } catch (e) { res.status(500).json({ error: 'Erreur serveur' }); }
+});
+app.post('/api/admin/vigie/:id/resolve', function(req, res) {
+    var inc = Vigie.resolve(String(req.params.id), req.admin && req.admin.email);
+    if (!inc) return res.status(404).json({ error: 'Incident introuvable' });
+    res.json({ ok: true });
+});
+app.post('/api/admin/vigie/:id/reopen', function(req, res) {
+    var inc = Vigie.reopen(String(req.params.id));
+    if (!inc) return res.status(404).json({ error: 'Incident introuvable' });
+    res.json({ ok: true });
+});
+// Analyse par Claude : en tâche de fond (délai Cloudflare de 100 s), l'admin relit la liste.
+app.post('/api/admin/vigie/:id/analyze', function(req, res) {
+    var inc = Vigie.get(String(req.params.id));
+    if (!inc) return res.status(404).json({ error: 'Incident introuvable' });
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ code: 'no_api_key', error: 'L’analyse utilise l’API Claude : ajoutez la variable ANTHROPIC_API_KEY sur Render.' });
+    if (inc.analysis && inc.analysis.status === 'running' && Date.now() - Date.parse(inc.analysis.started_at) < 10 * 60000) {
+        return res.status(409).json({ error: 'Analyse déjà en cours.' });
+    }
+    var started = new Date().toISOString();
+    Vigie.setAnalysis(inc.id, { status: 'running', started_at: started });
+    var others = Vigie.list({ all: true }).incidents.filter(function(o) { return Date.now() - Date.parse(o.last_at) <= 86400000; });
+    var data = Vigie.anonymizedForAnalysis(inc, others);
+    var content = '<incident>\n' + JSON.stringify(data, null, 1) + '\n</incident>';
+    aiService.analyzeIncident(Vigie.analysisSystemPrompt(), content, Vigie.ANALYSIS_SCHEMA).then(function(r) {
+        Vigie.setAnalysis(inc.id, r && r.success
+            ? { status: 'done', started_at: started, at: new Date().toISOString(), result: Vigie.cleanAnalysis(r.result), model: r.model || null }
+            : { status: 'error', started_at: started, at: new Date().toISOString(), error: String((r && r.error) || 'Échec de l’analyse').slice(0, 300) });
+    }).catch(function(e) {
+        Vigie.setAnalysis(inc.id, { status: 'error', started_at: started, at: new Date().toISOString(), error: String((e && e.message) || e).slice(0, 300) });
+    });
+    res.status(202).json({ ok: true, status: 'running' });
+});
+// Test des canaux d'alerte (cloche + push admin + e-mail), demandé depuis la vigie.
+app.post('/api/admin/vigie/test-alert', function(req, res) {
+    try {
+        notifyUser(null, 'admin', 'vigie', '[Vigie] Test des alertes', 'Si vous lisez ceci, les alertes de la vigie arrivent bien.', '/admin.html#vigie', { jeremie: false });
+        emailService.sendVigieAlertEmail('[Vigie] Test des alertes', '<p>Si vous lisez cet e-mail, les alertes de la vigie GENESIS arrivent bien.</p>').then(function(r) {
+            res.json({ ok: true, email: !!(r && r.success), email_error: r && !r.success ? (r.reason || null) : null });
+        });
+    } catch (e) { res.status(500).json({ error: 'Erreur serveur' }); }
 });
 
 /**
@@ -30108,6 +30233,22 @@ app.post('/api/admin/client-withdrawals/:order_id/confirm', function(req, res) {
     }
 });
 
+// Un plantage non intercepté arrêtait déjà le processus (Render le relance) : on garde ce
+// comportement, mais l'incident est enregistré (fichier + MongoDB) et signalé avant l'arrêt.
+function _vigieFatal(kind, err) {
+    try {
+        var msg = (err && err.message) || String(err);
+        Vigie.record({ kind: 'server_exception', key: kind + ' ' + msg.slice(0, 100), title: 'Plantage du serveur : ' + msg.slice(0, 90), area: kind,
+            message: msg + (err && err.stack ? ' | ' + String(err.stack).split('\n').slice(1, 4).join(' ').slice(0, 400) : '') });
+    } catch (e) {}
+    try { process.stderr.write('[FATAL] ' + kind + ': ' + ((err && err.stack) || err) + '\n'); } catch (e) {}
+    setTimeout(function() { process.exit(1); }, 3000).unref();
+}
+if (process.env.NODE_ENV !== 'test') {
+    process.on('uncaughtException', function(err) { _vigieFatal('uncaughtException', err); });
+    process.on('unhandledRejection', function(err) { _vigieFatal('unhandledRejection', err); });
+}
+
 var httpServer = app.listen(PORT, async () => {
     _dataReady = false;
     // Sécurité : une restauration bloquée ne doit pas laisser toute l'API en 503 indéfiniment.
@@ -30126,6 +30267,8 @@ var httpServer = app.listen(PORT, async () => {
         console.error('[STARTUP] Erreur restauration MongoDB:', mongoErr.message);
     }
     _dataReady = true;
+    Vigie.record({ kind: 'server_restart', key: 'restart', title: 'Redémarrage du serveur', area: 'Serveur',
+        message: 'Démarrage version ' + String(process.env.RENDER_GIT_COMMIT || '').slice(0, 7) });
     // Envoi d'une vidéo depuis un téléphone en 4G : peut dépasser les 5 min accordées par défaut
     // par Node pour recevoir une requête entière (connexion coupée en plein envoi sinon).
     try { httpServer.requestTimeout = 30 * 60 * 1000; } catch (e) {}

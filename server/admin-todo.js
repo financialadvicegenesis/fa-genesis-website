@@ -22,9 +22,11 @@
  *  - partner_withdrawals : retraits prestataires 'pending' ou 'failed' ('processing' = Wise en cours)
  *  - client_withdrawals  : virements GENESIS SAFE à faire au client (/api/admin/client-withdrawals)
  *  - images              : photos de portfolio / prestation en attente de décision humaine
+ *  - incidents           : incidents de la vigie ouverts, graves ou importants, ayant déclenché une
+ *                          alerte (src.incidents = Vigie.openCounts() : { count, oldest })
  */
 var KEYS = ['verification', 'students', 'app_messages', 'site_messages', 'support', 'disputes',
-    'payouts', 'partner_withdrawals', 'client_withdrawals', 'images'];
+    'payouts', 'partner_withdrawals', 'client_withdrawals', 'images', 'incidents'];
 
 function _ts(v) { var t = v ? Date.parse(v) : NaN; return isNaN(t) ? null : t; }
 function _add(acc, date) {
@@ -81,6 +83,11 @@ function buildTodo(src) {
         if (o.withdrawal_bank && o.withdrawal_bank.iban && !o.withdrawal_bank_paid) {
             _add(out.client_withdrawals, o.withdrawal_bank.requested_at || o.refunded_at || o.updated_at);
         }
+    }
+
+    if (src.incidents && src.incidents.count) {
+        out.incidents.count = src.incidents.count;
+        out.incidents.oldest = _ts(src.incidents.oldest);
     }
 
     var total = 0;
