@@ -10086,13 +10086,13 @@
         function _diTableHtml(d) {
             if (!d.rows.length) return '<div class="pf-sub">Aucun métier pour ces filtres.</div>';
             return '<div class="pf-table-wrap"><table class="pf-table di-table"><thead><tr><th>Métier</th><th style="text-align:right;">Recherches</th><th style="text-align:right;">Consultations</th><th style="text-align:right;">Devis</th>'
-                + '<th style="text-align:right;">Actifs</th><th style="text-align:right;">Profils complets</th><th style="text-align:right;">Opérationnels</th><th style="text-align:right;">Prestations</th><th style="text-align:right;">Demande / opérationnel</th><th>Couverture et recommandation</th></tr></thead><tbody>'
+                + '<th style="text-align:right;">Actifs</th><th style="text-align:right;">Profils complets</th><th style="text-align:right;">Opérationnels</th><th style="text-align:right;" title="Prestations actives / réservables (prix, Devis ou coworking, prestataire vérifié)">Prestations publiées / réservables</th><th style="text-align:right;">Demande / opérationnel</th><th>Couverture et recommandation</th></tr></thead><tbody>'
                 + d.rows.map(function(r) {
                     return '<tr><td><b>' + _pfEsc(r.label) + '</b><div class="pf-basis">' + _pfEsc(r.domain) + '</div></td>'
                         + '<td class="pf-n" title="' + r.searches_found + ' avec résultat, ' + r.searches_missed + ' sans résultat, ' + r.jeremie + ' via Jérémie">' + r.searches + (r.searches_missed + r.jeremie ? '<div class="pf-basis">' + (r.searches_missed + r.jeremie) + ' sans résultat</div>' : '') + '</td>'
                         + '<td class="pf-n" title="' + r.views + ' fiches, ' + r.service_views + ' prestations">' + r.consultations + '</td>'
                         + '<td class="pf-n">' + r.quotes + '</td><td class="pf-n">' + (r.custom ? '—' : r.active) + '</td><td class="pf-n">' + (r.custom ? '—' : r.complete) + '</td>'
-                        + '<td class="pf-n"><b>' + r.operational + '</b></td><td class="pf-n">' + (r.custom ? '—' : r.services) + '</td>'
+                        + '<td class="pf-n"><b>' + r.operational + '</b></td><td class="pf-n">' + (r.custom ? '—' : r.services + ' / ' + (r.bookable || 0)) + '</td>'
                         + '<td class="pf-n">' + (r.operational ? _diNum(r.ratio) : (r.demand ? 'aucune offre' : '—')) + '</td>'
                         + '<td class="di-reco">' + _diCls(r) + '<div><b>' + _pfEsc(r.action_label) + '</b></div>' + (r.action_detail ? '<div class="pf-basis" style="font-weight:500;">' + _pfEsc(r.action_detail) + '</div>' : '') + '</td></tr>';
                 }).join('') + '</tbody></table></div>';
@@ -10113,14 +10113,15 @@
             if (!d.misses.length) return '<div class="pf-sub">Aucune recherche sans résultat sur cette période.</div>';
             var opts = _diTypeOptions(d);
             return '<div class="pf-table-wrap"><table class="pf-table"><thead><tr><th>Texte recherché</th><th style="text-align:right;">Recherches</th><th>Dernière</th><th>Métier</th></tr></thead><tbody>'
-                + d.misses.map(function(m) {
+                + d.misses.map(function(m, i) {
                     var cell;
                     if (m.status === 'mapped' || m.status === 'ignored') cell = '<div class="di-map"><span class="pf-pill ' + (m.status === 'ignored' ? 'pf-na' : 'pf-up') + '">' + (m.status === 'ignored' ? 'Pas un métier' : '→ ' + _pfEsc(m.target_label)) + '</span><button type="button" class="di-mini" onclick="_diAliasRemove(this)">Retirer</button></div>';
                     else if (m.status === 'category') cell = '<span class="pf-basis">Filtre de l’annuaire : ' + _pfEsc(m.target_label) + '</span>';
                     else cell = '<div class="di-map">' + (m.suggestion ? '<button type="button" class="di-mini di-gold" data-target="' + _pfEsc(m.suggestion) + '" onclick="_diAliasSave(this, this.getAttribute(\'data-target\'))">Associer à ' + _pfEsc(m.suggestion_label) + ' ?</button>' : '')
                         + '<select aria-label="Choisir le métier" onchange="_diAliasPick(this)">' + opts + '</select><input type="text" maxlength="40" placeholder="Nom du métier" aria-label="Nom du métier hors catalogue" style="display:none;"><button type="button" class="di-mini" onclick="_diAliasSave(this)">Valider</button></div>';
-                    return '<tr data-term="' + _pfEsc(m.term) + '"><td><span class="di-term">' + _pfEsc(m.term) + '</span></td><td class="pf-n">' + m.count + '</td><td class="pf-n" style="text-align:left;">' + _pfDate(m.last_day) + '</td><td>' + cell + '<div class="di-err pf-err" style="font-size:11px;"></div></td></tr>';
+                    return '<tr data-term="' + _pfEsc(m.term) + '"' + (i >= 20 ? ' class="di-extra" style="display:none;"' : '') + '><td><span class="di-term">' + _pfEsc(m.term) + '</span></td><td class="pf-n">' + m.count + '</td><td class="pf-n" style="text-align:left;">' + _pfDate(m.last_day) + '</td><td>' + cell + '<div class="di-err pf-err" style="font-size:11px;"></div></td></tr>';
                 }).join('') + '</tbody></table></div>'
+                + (d.misses.length > 20 ? '<button type="button" class="di-mini" style="margin-top:8px;" onclick="var t=this.previousElementSibling;[].forEach.call(t.querySelectorAll(\'tr.di-extra\'),function(r){r.style.display=\'\'});this.remove();">Afficher les ' + (d.misses.length - 20) + ' autres recherches</button>' : '')
                 + '<div class="pf-sub" style="margin:8px 0 0;">Une recherche n’est comptée pour un métier qu’après votre validation. Les propositions viennent du dictionnaire de mots-clés GENESIS et ne sont jamais appliquées seules.</div>';
         }
         function _diCitiesHtml(d) {
@@ -10495,13 +10496,13 @@
         }
         function _giSetStatus(btn, status) {
             var key = btn.closest('.gi-card').getAttribute('data-key');
-            _giPost(btn, '/api/admin/growth/intelligence/status', { key: key, status: status }, function() { loadIntelligence(true); });
+            _giPost(btn, '/api/admin/growth/intelligence/status', { key: key, status: status }, function() { loadIntelligence(); });
         }
         function _giComment(btn) {
             var card = btn.closest('.gi-card'), ta = card.querySelector('textarea');
             var text = (ta.value || '').trim();
             if (text.length < 2) { var e = card.querySelector('.di-err'); if (e) e.textContent = 'Écrivez un commentaire.'; return; }
-            _giPost(btn, '/api/admin/growth/intelligence/comment', { key: card.getAttribute('data-key'), text: text }, function() { loadIntelligence(true); });
+            _giPost(btn, '/api/admin/growth/intelligence/comment', { key: card.getAttribute('data-key'), text: text }, function() { loadIntelligence(); });
         }
         function loadIntelligence(fresh) {
             var el = document.getElementById('giBody');

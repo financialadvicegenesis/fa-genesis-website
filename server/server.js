@@ -14619,13 +14619,15 @@ app.get('/api/admin/growth/intelligence', function(req, res) {
         res.status(500).json({ ok: false, error: 'Erreur serveur' });
     }
 });
+// Statut / commentaire : seul l'historique change → on met à jour la réponse en cache sans tout recalculer.
+function _giRefreshItems(list) { if (_giCache) _giCache.data.items = GrowthIntel.historyView(list); }
 function _giAdminName(req) { return String((req.admin && req.admin.email) || 'admin').split('@')[0].slice(0, 40); }
 app.post('/api/admin/growth/intelligence/status', function(req, res) {
     try {
         var list = loadGrowthRecos();
         var r = GrowthIntel.setStatus(list, String((req.body && req.body.key) || ''), String((req.body && req.body.status) || ''), _giAdminName(req));
         if (!r.ok) return res.status(r.code || 400).json(r);
-        saveGrowthRecos(list); _giCache = null;
+        saveGrowthRecos(list); _giRefreshItems(list);
         res.json({ ok: true });
     } catch (e) { res.status(500).json({ ok: false, error: 'Erreur serveur' }); }
 });
@@ -14634,7 +14636,7 @@ app.post('/api/admin/growth/intelligence/comment', function(req, res) {
         var list = loadGrowthRecos();
         var r = GrowthIntel.addComment(list, String((req.body && req.body.key) || ''), (req.body && req.body.text) || '', _giAdminName(req));
         if (!r.ok) return res.status(r.code || 400).json(r);
-        saveGrowthRecos(list); _giCache = null;
+        saveGrowthRecos(list); _giRefreshItems(list);
         res.json({ ok: true, comments: r.entry.comments });
     } catch (e) { res.status(500).json({ ok: false, error: 'Erreur serveur' }); }
 });

@@ -113,7 +113,7 @@ function buildDemand(data, deps, q) {
         return rows[key] || (rows[key] = {
             type: key, label: label, domain: domain, custom: !!custom,
             searches: 0, searches_found: 0, searches_missed: 0, jeremie: 0, views: 0, service_views: 0, quotes: 0,
-            active: 0, complete: 0, operational: 0, services: 0
+            active: 0, complete: 0, operational: 0, services: 0, bookable: 0
         });
     }
     types.forEach(function(t) { row(t.value, t.label, t.value === 'other' ? OTHER_DOMAIN : (domains[t.value] || OTHER_DOMAIN)); });
@@ -143,7 +143,10 @@ function buildDemand(data, deps, q) {
             if (complete) r.complete++;
             var svc = (p.services || []).filter(function(s) { return s && s.active !== false && deps.serviceCategoryOf(s, p) === t.value; });
             r.services += svc.length;
-            if (verified && svc.some(function(s) { return deps.serviceBookable(s); })) r.operational++;
+            // Réservable = publiée avec un prix, « Devis » ou coworking, chez un prestataire vérifié (opérationnel).
+            var bk = verified ? svc.filter(function(s) { return deps.serviceBookable(s); }).length : 0;
+            r.bookable += bk;
+            if (bk) r.operational++;
         });
     });
     function cityLabel(k) {
