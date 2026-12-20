@@ -29,6 +29,7 @@ const PartnerVerif = require('./partner-verification');
 const Growth = require('./growth');
 const GrowthPerf = require('./growth-performance');
 const DemandIntel = require('./demand-intelligence');
+const ConvFunnel = require('./conversion-funnel');
 const AdminTodo = require('./admin-todo');
 const ClientCo = require('./client-company');
 const aiService = require('./services/aiService');
@@ -14512,6 +14513,33 @@ app.delete('/api/admin/growth/demand/aliases', function(req, res) {
         _demandCache = {};
         res.json({ ok: true });
     } catch (e) { res.status(500).json({ ok: false, error: 'Erreur serveur' }); }
+});
+
+/**
+ * GENESIS CONVERSION FUNNEL (admin › Croissance › « Conversion », 2026-12-20) — server/conversion-funnel.js.
+ * GET /api/admin/growth/conversion?days=…|from,to  (cache 60 s, fresh=1)
+ * Deux populations jamais reliées : appareils invités (guest_visits) et comptes clients (+ commandes, devis).
+ */
+var _convCache = {};
+app.get('/api/admin/growth/conversion', function(req, res) {
+    try {
+        var q = { days: req.query.days, from: req.query.from, to: req.query.to };
+        var key = JSON.stringify(q);
+        var hit = _convCache[key];
+        if (hit && Date.now() - hit.at < 60000 && req.query.fresh !== '1') return res.json(hit.data);
+        var src = _growthSource();
+        var data = ConvFunnel.buildConversion({
+            users: src.users.map(function(u) { return { email: u.email, createdAt: u.createdAt || u.created_at }; }),
+            orders: src.orders, requests: src.requests, guests: loadGuestVisits(), ordersSince: src.ordersSince, now: Date.now()
+        }, { clientOrderCompleted: clientOrderCompleted }, q);
+        if (!data.ok) return res.status(400).json(data);
+        if (Object.keys(_convCache).length > 30) _convCache = {};
+        _convCache[key] = { at: Date.now(), data: data };
+        res.json(data);
+    } catch (e) {
+        console.error('[CONVERSION] Erreur:', e);
+        res.status(500).json({ ok: false, error: 'Erreur serveur' });
+    }
 });
 
 /**

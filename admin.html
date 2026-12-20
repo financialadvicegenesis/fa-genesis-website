@@ -862,6 +862,34 @@
         .pf-apply{background:var(--c-gold);color:#0a0a0a;border:none;border-radius:12px;padding:8px 14px;font-weight:900;font-size:12px;cursor:pointer;}
         .pf-err{color:#f87171;font-weight:700;}
         .pf-range{color:#9ca3af;font-size:12px;font-weight:600;margin:0 0 14px;}
+        /* GENESIS CONVERSION FUNNEL (2026-12-20) */
+        .cv-part{font-size:10.5px;font-weight:900;color:#a3a3a3;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px;}
+        .cv-step{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid #1c1c1c;}
+        .cv-step:last-child{border-bottom:none;}
+        .cv-step .cv-l{font-size:12.5px;font-weight:800;color:#e5e5e5;}
+        .cv-step .cv-n{font-size:15px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;}
+        .cv-step .cv-n small{font-size:11px;color:#8a8a8a;font-weight:600;}
+        .cv-step .pf-bar{grid-column:1 / -1;margin:3px 0 1px;}
+        .cv-step .cv-meta{grid-column:1 / -1;display:flex;gap:4px 12px;flex-wrap:wrap;font-size:11px;color:#9ca3af;}
+        .cv-step .cv-meta b{color:#d4d4d4;font-variant-numeric:tabular-nums;}
+        .cv-step .pf-help{grid-column:1 / -1;font-size:11px;}
+        .cv-step.cv-nm .pf-bar i{background:repeating-linear-gradient(135deg,#333 0 4px,#222 4px 8px);width:100%!important;}
+        .cv-rates{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:22px;}
+        .cv-rate b{font-size:30px;}
+        .cv-rate .cv-frac{font-size:12px;color:#d4d4d4;font-weight:700;font-variant-numeric:tabular-nums;}
+        .cv-flag{display:inline-block;align-self:flex-start;font-size:10.5px;font-weight:800;border-radius:999px;padding:2px 8px;}
+        .cv-flag.cv-small{color:#fbbf24;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.3);}
+        .cv-flag.cv-main{color:#f87171;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);margin-left:6px;}
+        .cv-flag.cv-p-haute{color:#f87171;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);}
+        .cv-flag.cv-p-moyenne{color:#fbbf24;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.3);}
+        .cv-flag.cv-p-surveiller{color:#93c5fd;background:rgba(96,165,250,.1);border:1px solid rgba(96,165,250,.3);}
+        .cv-recos{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:22px;}
+        .cv-reco{display:flex;flex-direction:column;gap:6px;}
+        .cv-reco p{margin:0;font-size:12.5px;color:#e5e5e5;line-height:1.5;}
+        .cv-reco .pf-basis b{color:#d4d4d4;}
+        .pf-table tr.cv-main-row td{background:rgba(239,68,68,.05);}
+        .cv-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-bottom:12px;}
+        @media (max-width:640px){ .cv-two{grid-template-columns:1fr;} .cv-rate b{font-size:24px;} }
         /* GENESIS DEMAND INTELLIGENCE (2026-12-20) */
         .di-filters{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 14px;color:#bbb;font-size:12px;font-weight:700;}
         .di-filters label{display:flex;align-items:center;gap:6px;}
@@ -2213,6 +2241,7 @@
                 <div class="mx-tabs" role="tablist" aria-label="Croissance">
                     <button type="button" class="mx-tab" role="tab" data-mx="performance" onclick="setCroissanceTab('performance')"><i class="fas fa-gauge-high"></i>Performance</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="demande" onclick="setCroissanceTab('demande')"><i class="fas fa-magnifying-glass-chart"></i>Demande<span id="diPendingCount" class="mx-count" style="display:none;"></span></button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="conversion" onclick="setCroissanceTab('conversion')"><i class="fas fa-filter"></i>Conversion</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="indicateurs" onclick="setCroissanceTab('indicateurs')"><i class="fas fa-chart-line"></i>Indicateurs</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="visiteurs" onclick="setCroissanceTab('visiteurs')"><i class="fas fa-user-clock"></i>Visiteurs sans compte</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="expert" onclick="setCroissanceTab('expert')"><i class="fas fa-lightbulb"></i>Expert marketing</button>
@@ -2264,6 +2293,27 @@
                     </div>
                     <div id="diBody" style="color:#e0e0e0;"><p style="color:#aaa;opacity:.6;font-weight:bold;">Chargement…</p></div>
                     <div id="diTip" class="pf-tip" role="tooltip" hidden></div>
+                </div>
+
+                <div id="grConversionPanel" class="mx-panel" style="display:none;">
+                    <div class="pf-title">GENESIS CONVERSION FUNNEL</div>
+                    <div class="gr-intro" style="margin:4px 0 0;">De la première visite à la prestation terminée : où les visiteurs avancent et où ils s’arrêtent.</div>
+                    <div id="cvPeriod" class="pf-period" role="group" aria-label="Période">
+                        <button type="button" class="gv-per" data-d="7" onclick="loadConversion({days:7})">7 jours</button>
+                        <button type="button" class="gv-per" data-d="30" onclick="loadConversion({days:30})">30 jours</button>
+                        <button type="button" class="gv-per" data-d="90" onclick="loadConversion({days:90})">90 jours</button>
+                        <button type="button" class="gv-per" data-d="365" onclick="loadConversion({days:365})">12 mois</button>
+                        <button type="button" class="gv-per" data-d="0" onclick="loadConversion({days:0})">Depuis le début</button>
+                        <button type="button" class="gv-per" data-d="custom" onclick="toggleConvCustom()">Période personnalisée</button>
+                        <button type="button" class="gv-per gv-refresh" onclick="loadConversion(null, true)"><i class="fas fa-rotate-right"></i> Actualiser</button>
+                    </div>
+                    <div id="cvCustom" class="pf-custom" style="display:none;">
+                        <label>Du <input type="date" id="cvFrom"></label>
+                        <label>au <input type="date" id="cvTo"></label>
+                        <button type="button" class="pf-apply" onclick="applyConvCustom()">Appliquer</button>
+                        <span id="cvCustomErr" class="pf-err" role="alert"></span>
+                    </div>
+                    <div id="cvBody" style="color:#e0e0e0;"><p style="color:#aaa;opacity:.6;font-weight:bold;">Chargement…</p></div>
                 </div>
 
                 <div id="grIndicateursPanel" class="mx-panel" style="display:none;">
@@ -2641,7 +2691,7 @@
                 '#open-clients': ['clients'], '#clients': ['clients'],
                 '#messages': ['messages'], '#open-messages': ['messages'], '#messagerie': ['messagerie'], '#conversations': ['conversations'],
                 '#commandes': ['commandes'], '#open-commandes': ['commandes'],
-                '#croissance': ['croissance'], '#invites': ['croissance', 'visiteurs'], '#niveaux': ['niveaux'],
+                '#croissance': ['croissance'], '#conversion': ['croissance', 'conversion'], '#invites': ['croissance', 'visiteurs'], '#niveaux': ['niveaux'],
                 '#communication': ['communication'], '#actualites': ['communication', 'actualites'], '#evenements': ['communication', 'evenements']
             };
             hash = String(hash || '');
@@ -3061,11 +3111,12 @@
         // Croissance : Indicateurs, Visiteurs sans compte, Expert marketing, Outils marketing, Comptes de test
         var _grCurrent;
         function setCroissanceTab(tab) {
-            _grCurrent = tab = ({ performance: 1, demande: 1, indicateurs: 1, visiteurs: 1, expert: 1, outils: 1, tests: 1 })[tab] ? tab : 'performance';
-            _showTabPanel('croissanceSection', { performance: 'grPerfPanel', demande: 'grDemandPanel', indicateurs: 'grIndicateursPanel', visiteurs: 'grVisiteursPanel', expert: 'grExpertPanel', outils: 'grOutilsPanel', tests: 'grTestsPanel' }, tab);
+            _grCurrent = tab = ({ performance: 1, demande: 1, conversion: 1, indicateurs: 1, visiteurs: 1, expert: 1, outils: 1, tests: 1 })[tab] ? tab : 'performance';
+            _showTabPanel('croissanceSection', { performance: 'grPerfPanel', demande: 'grDemandPanel', conversion: 'grConversionPanel', indicateurs: 'grIndicateursPanel', visiteurs: 'grVisiteursPanel', expert: 'grExpertPanel', outils: 'grOutilsPanel', tests: 'grTestsPanel' }, tab);
             // Fonctions définies dans le <script> plus tardif du document.
             if (tab === 'performance') _whenDefined('loadPerformance', function() { loadPerformance(); });
             else if (tab === 'demande') _whenDefined('loadDemand', function() { loadDemand(); });
+            else if (tab === 'conversion') _whenDefined('loadConversion', function() { loadConversion(); });
             else if (tab === 'indicateurs') _whenDefined('loadGrowth', function() { loadGrowth(); });
             else if (tab === 'visiteurs') _whenDefined('loadGuestVisits', function() { loadGuestVisits(); });
             else if (tab === 'expert') _whenDefined('loadGrowthAnalysis', function() { loadGrowthAnalysis(); });
@@ -10139,6 +10190,172 @@
                     if (pc) { pc.textContent = x.j.misses_pending || ''; pc.style.display = x.j.misses_pending ? '' : 'none'; }
                 })
                 .catch(function() { if (seq === _diSeq) el.innerHTML = '<div style="color:#f87171;padding:12px;font-weight:700;">Connexion impossible au serveur. Réessayez avec « Actualiser ».</div>'; });
+        }
+
+        // ── GENESIS CONVERSION FUNNEL (2026-12-20) : GET /api/admin/growth/conversion ──
+        // Deux populations jamais reliées : appareils sans compte (mesure anonyme) et comptes clients.
+        var _cvQuery = { days: 30 }, _cvSeq = 0;
+        function _cvPct(v) { return v === null || v === undefined ? '—' : String(v).replace('.', ',') + ' %'; }
+        function _cvDur(ms) {
+            if (ms === null || ms === undefined) return '—';
+            var m = ms / 60000;
+            if (m < 1) return 'moins d’une minute';
+            if (m < 60) return Math.round(m) + ' min';
+            var h = m / 60;
+            if (h < 48) return String(Math.round(h * 10) / 10).replace('.', ',') + ' h';
+            return String(Math.round(h / 24 * 10) / 10).replace('.', ',') + ' jours';
+        }
+        function _cvStepHtml(st, first) {
+            var w = first ? Math.max(st.n ? 1.5 : 0, st.n * 100 / first) : 0;
+            var meta = [];
+            if (st.of_base !== undefined && st.of_base !== null) meta.push('<span><b>' + _cvPct(st.of_base) + '</b> ' + _pfEsc(st.base_label) + '</span>');
+            if (st.events !== null && st.events !== undefined && st.events !== st.n) meta.push('<span><b>' + st.events + '</b> événement' + (st.events > 1 ? 's' : '') + ' au total</span>');
+            if (st.prev !== null && st.prev !== undefined) meta.push('<span>Période précédente : <b>' + st.prev + '</b></span>');
+            else if (st.prev_unmeasured) meta.push('<span>Période précédente : non mesurée</span>');
+            if (st.key === 'guest_session' && (st.excluded_partner || st.excluded_login)) meta.push('<span>Écartés : ' + st.excluded_partner + ' futur' + (st.excluded_partner > 1 ? 's' : '') + ' prestataire' + (st.excluded_partner > 1 ? 's' : '') + ', ' + st.excluded_login + ' connexion' + (st.excluded_login > 1 ? 's' : '') + ' à un compte existant</span>');
+            var note = '';
+            if (st.not_measured) note = '<div class="pf-warn">Pas encore mesuré sur cette période.</div>';
+            else if (st.measured_since) note = '<div class="pf-note">Mesuré depuis le ' + _pfDate(st.measured_since, true) + '.</div>';
+            if (st.orders_since) note += '<div class="pf-note">Commandes réelles comptées depuis le ' + _pfDate(st.orders_since, true) + '.</div>';
+            return '<div class="cv-step' + (st.not_measured ? ' cv-nm' : '') + '"><span class="cv-l">' + _pfEsc(st.label) + '</span>'
+                + '<span class="cv-n">' + (st.not_measured ? '—' : st.n) + ' <small>' + _pfEsc(st.basis) + '</small></span>'
+                + '<div class="pf-bar"><i style="width:' + w + '%"></i></div>'
+                + (meta.length ? '<div class="cv-meta">' + meta.join('') + '</div>' : '') + note
+                + '<details class="pf-help"><summary>Ce qui est compté</summary>' + _pfEsc(st.mapping) + '</details></div>';
+        }
+        function _cvFunnelHtml(d) {
+            var g = d.steps.filter(function(s) { return s.source === 'guest'; }), a = d.steps.filter(function(s) { return s.source === 'account'; });
+            function card(title, sub, list) {
+                var first = list[0] ? list[0].n : 0;
+                var h = '<div class="pf-card"><div class="cv-part">' + _pfEsc(sub) + '</div><h3><span>' + _pfEsc(title) + '</span></h3>';
+                if (!first) return h + '<div class="pf-sub" style="padding:14px 0;">Données insuffisantes : aucune entrée sur la période.</div></div>';
+                return h + list.map(function(s) { return _cvStepHtml(s, first); }).join('') + '</div>';
+            }
+            return '<div class="cv-two">' + card('Appareils sans compte', 'Partie 1 · appareils arrivés sur la période', g)
+                + card('Comptes clients', 'Partie 2 · comptes créés sur la période, suivis à ce jour', a) + '</div>'
+                + '<div class="pf-note" style="margin:0 0 22px;">' + _pfEsc(d.bridge) + '</div>';
+        }
+        function _cvRatesHtml(d) {
+            return '<div class="cv-rates">' + d.rates.map(function(r) {
+                var na = r.status === 'insufficient';
+                var h = '<div class="pf-kpi cv-rate' + (na ? ' pf-kpi-na' : '') + '"><span class="pf-lbl">' + _pfEsc(r.label) + '</span>'
+                    + '<b>' + (na ? 'Données insuffisantes' : _cvPct(r.rate)) + '</b>'
+                    + '<span class="cv-frac">' + r.n + ' sur ' + r.of + '</span>'
+                    + '<span class="pf-basis">' + _pfEsc(r.numerator) + ' / ' + _pfEsc(r.denominator) + '</span>';
+                if (r.status === 'small') h += '<span class="cv-flag cv-small">Petit échantillon : moins de ' + d.rules.small + '</span>';
+                if (r.delta_pts !== null) {
+                    var cls = r.delta_pts > 0 ? 'pf-up' : (r.delta_pts < 0 ? 'pf-down' : 'pf-flat');
+                    h += '<span class="pf-trend ' + cls + '">' + (r.delta_pts > 0 ? '+' : '') + String(r.delta_pts).replace('.', ',') + ' points <span class="pf-prev">(' + _cvPct(r.prev_rate) + ' sur la période précédente)</span></span>';
+                } else if (r.prev_note) {
+                    h += '<span class="pf-prev">' + _pfEsc(r.prev_note) + '</span>';
+                } else if (r.prev_rate !== null && r.prev_rate !== undefined) {
+                    h += '<span class="pf-prev">Période précédente : ' + _cvPct(r.prev_rate) + ' sur ' + r.prev_of + ' (trop peu pour comparer)</span>';
+                }
+                if (r.in_progress) h += '<span class="pf-basis">' + r.in_progress + ' encore en cours ou non terminée' + (r.in_progress > 1 ? 's' : '') + '</span>';
+                if (r.orders_since) h += '<span class="pf-partial">Commandes depuis le ' + _pfDate(r.orders_since, true) + '</span>';
+                return h + '<details class="pf-help"><summary>Périmètre</summary>' + _pfEsc(r.scope) + '</details></div>';
+            }).join('') + '</div>';
+        }
+        function _cvAbandonsHtml(d) {
+            return '<div class="pf-card" style="margin-bottom:22px;"><div class="pf-table-wrap"><table class="pf-table"><thead><tr><th>Étape</th><th>Population</th><th style="text-align:right;">Abandons</th><th style="text-align:right;">Sur</th><th style="text-align:right;">Part</th><th>Détail</th></tr></thead><tbody>'
+                + d.abandons.map(function(x) {
+                    return '<tr' + (x.main ? ' class="cv-main-row"' : '') + '><td><b>' + _pfEsc(x.label) + '</b>' + (x.main ? '<span class="cv-flag cv-main">Principal abandon</span>' : '') + '</td><td>' + _pfEsc(x.population) + '</td>'
+                        + '<td class="pf-n">' + x.n + '</td><td class="pf-n" title="' + _pfEsc(x.of_label) + '">' + x.of + '</td>'
+                        + '<td class="pf-n">' + (x.of ? _cvPct(x.share) : '—') + (x.small && x.of ? '<div class="pf-basis">petit échantillon</div>' : '') + '</td>'
+                        + '<td><span class="pf-basis">' + _pfEsc(x.of_label) + '. </span>' + _pfEsc(x.detail) + '</td></tr>';
+                }).join('') + '</tbody></table></div></div>';
+        }
+        function _cvTimingsHtml(d) {
+            return '<div class="pf-card" style="margin-bottom:22px;"><div class="pf-sub">Durée médiane : la moitié des cas va plus vite, l’autre moitié plus lentement.</div><div class="pf-table-wrap"><table class="pf-table"><thead><tr><th>Entre</th><th>Population</th><th style="text-align:right;">Durée médiane</th><th style="text-align:right;">Cas mesurés</th><th>Remarque</th></tr></thead><tbody>'
+                + d.timings.map(function(t) {
+                    var rk = t.status === 'insufficient' ? 'Données insuffisantes' : (t.status === 'small' ? 'Petit échantillon' : '');
+                    if (t.measured_since) rk += (rk ? ' · ' : '') + 'mesuré depuis le ' + _pfDate(t.measured_since, true);
+                    return '<tr><td><b>' + _pfEsc(t.label) + '</b></td><td>' + _pfEsc(t.population) + '</td><td class="pf-n">' + _cvDur(t.median_ms) + '</td><td class="pf-n">' + t.n + '</td><td class="pf-basis">' + _pfEsc(rk) + '</td></tr>';
+                }).join('') + '</tbody></table></div></div>';
+        }
+        function _cvCohortsHtml(d) {
+            var C = d.cohorts, unit = C.granularity === 'week' ? 'Semaine du' : 'Mois de';
+            function lbl(k) { return C.granularity === 'week' ? _pfDate(k, true) : new Date(k + 'T12:00:00Z').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }); }
+            function cell(pct, n) { return '<td class="pf-n">' + (pct === null || pct === undefined ? '<span class="pf-basis">trop récent</span>' : _cvPct(pct) + (n !== undefined ? ' <span class="pf-basis">(' + n + ')</span>' : '')) + '</td>'; }
+            var g = '<div class="pf-card"><h3><span>Appareils sans compte</span></h3><div class="pf-sub">Par ' + (C.granularity === 'week' ? 'semaine' : 'mois') + ' d’arrivée, ce que ces appareils ont fait depuis.</div>';
+            g += !C.guests.length ? '<div class="pf-sub">Aucun appareil sur la période.</div>' : '<div class="pf-table-wrap"><table class="pf-table"><thead><tr><th>' + unit + '</th><th style="text-align:right;">Appareils</th><th style="text-align:right;">Fiche ouverte</th><th style="text-align:right;">Intention</th><th style="text-align:right;">Compte créé</th></tr></thead><tbody>'
+                + C.guests.map(function(c) { return '<tr><td>' + lbl(c.start) + '</td><td class="pf-n">' + c.size + '</td>' + cell(c.profile_pct, c.profile) + cell(c.intent_pct, c.intent) + cell(c.signup_pct, c.signup) + '</tr>'; }).join('') + '</tbody></table></div>';
+            g += '</div>';
+            var a = '<div class="pf-card"><h3><span>Comptes clients</span></h3><div class="pf-sub">Par ' + (C.granularity === 'week' ? 'semaine' : 'mois') + ' d’inscription. Payé ≤ 7 / 30 jours après l’inscription : calculé seulement quand chaque compte a eu ce délai. Payé, Terminé : à ce jour.</div>';
+            a += !C.accounts.length ? '<div class="pf-sub">Aucun compte créé sur la période.</div>' : '<div class="pf-table-wrap"><table class="pf-table"><thead><tr><th>' + unit + '</th><th style="text-align:right;">Comptes</th><th style="text-align:right;">Payé ≤ 7 j</th><th style="text-align:right;">Payé ≤ 30 j</th><th style="text-align:right;">Payé</th><th style="text-align:right;">Terminé</th></tr></thead><tbody>'
+                + C.accounts.map(function(c) { return '<tr><td>' + lbl(c.start) + (c.before_orders ? '<div class="pf-basis">avant les vraies commandes</div>' : '') + '</td><td class="pf-n">' + c.size + '</td>' + cell(c.paid_7d_pct) + cell(c.paid_30d_pct) + cell(c.paid_pct, c.paid) + cell(c.completed_pct, c.completed) + '</tr>'; }).join('') + '</tbody></table></div>';
+            a += '</div>';
+            return '<div class="pf-sub" style="margin:-4px 0 10px;">Une cohorte suit les mêmes personnes dans le temps. Elle se lit différemment des volumes de la période, qui comparent simplement deux périodes.</div><div class="cv-two" style="margin-bottom:22px;">' + g + a + '</div>';
+        }
+        function _cvRecosHtml(d) {
+            return '<div class="cv-recos">' + d.recommendations.map(function(r) {
+                var pk = r.priority === 'HAUTE' ? 'haute' : (r.priority === 'MOYENNE' ? 'moyenne' : 'surveiller');
+                return '<div class="pf-card cv-reco"><span class="cv-flag cv-p-' + pk + '">' + _pfEsc(r.priority) + '</span>'
+                    + (r.step ? '<span class="pf-lbl" style="font-size:11px;color:#a3a3a3;font-weight:800;text-transform:uppercase;letter-spacing:.05em;">' + _pfEsc(r.step) + '</span>' : '')
+                    + '<p>' + _pfEsc(r.text) + '</p>'
+                    + (r.data ? '<span class="pf-basis"><b>Données :</b> ' + _pfEsc(r.data) + '</span>' : '')
+                    + (r.metric ? '<span class="pf-basis"><b>À suivre :</b> ' + _pfEsc(r.metric) + '</span>' : '') + '</div>';
+            }).join('') + '</div>';
+        }
+        function _cvRender(d) {
+            var r = d.range, R = d.rules;
+            var h = '<div class="pf-range">' + _pfEsc(r.label) + ' : du ' + _pfDate(r.from, true) + ' au ' + _pfDate(r.to, true)
+                + (r.prev_from ? ' · comparé au ' + _pfDate(r.prev_from, true) + ' – ' + _pfDate(r.prev_to, true) : ' · pas de période précédente à comparer') + '</div>';
+            h += '<ul class="di-limits">' + d.limits.map(function(l) { return '<li>' + _pfEsc(l) + '</li>'; }).join('') + '</ul>';
+            h += '<div class="pf-sec">Taux de conversion</div>' + _cvRatesHtml(d);
+            h += '<div class="pf-sec">Entonnoir</div>' + _cvFunnelHtml(d);
+            h += '<div class="pf-sec">Recommandations</div>' + _cvRecosHtml(d);
+            h += '<div class="pf-sec">Abandons</div>' + _cvAbandonsHtml(d);
+            h += '<div class="pf-sec">Délais entre les étapes</div>' + _cvTimingsHtml(d);
+            h += '<div class="pf-sec">Cohortes</div>' + _cvCohortsHtml(d);
+            h += '<details class="di-rules"><summary>Règles</summary><ul>'
+                + '<li>Un taux n’est interprété qu’à partir de ' + R.small + ' cas au dénominateur ; l’écart avec la période précédente aussi.</li>'
+                + '<li>Commande créée non payée depuis plus de ' + R.unpaid_abandon_hours + ' h : considérée abandonnée. Payée et non terminée depuis plus de ' + R.paid_stale_days + ' jours : à suivre.</li>'
+                + '<li>Recommandations : fiche → intention sous ' + R.reco_fiche_intent + ' % (au moins ' + R.reco_min_fiche + ' appareils), intention → inscription sous ' + R.reco_intent_signup + ' % et inscription → commande payée sous ' + R.reco_signup_paid + ' % (au moins ' + R.reco_min + ' cas), au moins 3 commandes non payées, ou une commande payée non terminée depuis plus de ' + R.paid_stale_days + ' jours.</li>'
+                + '</ul></details>';
+            return h;
+        }
+        function toggleConvCustom() {
+            var c = document.getElementById('cvCustom'); if (!c) return;
+            var show = c.style.display === 'none';
+            c.style.display = show ? 'flex' : 'none';
+            if (show) {
+                var to = document.getElementById('cvTo'), fr = document.getElementById('cvFrom');
+                var today = new Date().toISOString().slice(0, 10);
+                if (to && !to.value) to.value = today;
+                if (fr && !fr.value) fr.value = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
+                if (to) to.max = today; if (fr) fr.max = today;
+            }
+        }
+        function applyConvCustom() {
+            var fr = (document.getElementById('cvFrom') || {}).value, to = (document.getElementById('cvTo') || {}).value;
+            var err = document.getElementById('cvCustomErr');
+            if (!fr || !to) { if (err) err.textContent = 'Choisissez les deux dates.'; return; }
+            if (fr > to) { if (err) err.textContent = 'La date de début doit précéder la date de fin.'; return; }
+            if (err) err.textContent = '';
+            loadConversion({ from: fr, to: to });
+        }
+        function loadConversion(q, fresh) {
+            if (q) _cvQuery = q;
+            var custom = !!_cvQuery.from;
+            Array.prototype.forEach.call(document.querySelectorAll('#cvPeriod .gv-per[data-d]'), function(b) {
+                var v = b.getAttribute('data-d');
+                b.classList.toggle('on', custom ? v === 'custom' : v !== 'custom' && +v === +_cvQuery.days);
+            });
+            var el = document.getElementById('cvBody');
+            if (!el) return;
+            el.innerHTML = '<p style="color:#aaa;opacity:.6;font-weight:bold;"><i class="fas fa-spinner fa-spin" style="margin-right:6px;"></i>Calcul en cours…</p>';
+            var seq = ++_cvSeq; // réponse plus ancienne qu’une période choisie entre-temps : ignorée
+            var qs = custom ? 'from=' + encodeURIComponent(_cvQuery.from) + '&to=' + encodeURIComponent(_cvQuery.to) : 'days=' + _cvQuery.days;
+            var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+            fetch(API_BASE_URL + '/api/admin/growth/conversion?' + qs + (fresh ? '&fresh=1' : ''), { headers: { 'Authorization': 'Bearer ' + tok } })
+                .then(function(r) { return r.json().then(function(j) { return { st: r.status, j: j }; }); })
+                .then(function(x) {
+                    if (seq !== _cvSeq) return;
+                    if (!x.j || !x.j.ok) { el.innerHTML = '<div style="color:#f87171;padding:12px;font-weight:700;">' + _pfEsc((x.j && x.j.error) || 'Impossible de calculer l’entonnoir.') + ' Réessayez avec « Actualiser ».</div>'; return; }
+                    el.innerHTML = _cvRender(x.j);
+                })
+                .catch(function() { if (seq === _cvSeq) el.innerHTML = '<div style="color:#f87171;padding:12px;font-weight:700;">Connexion impossible au serveur. Réessayez avec « Actualiser ».</div>'; });
         }
 
         function loadGrowth(days) {

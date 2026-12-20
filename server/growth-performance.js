@@ -369,5 +369,6 @@ module.exports = {
     DAY: DAY, DAYS_ALLOWED: DAYS_ALLOWED, SMALL_SAMPLE: SMALL_SAMPLE, KPI_DEFS: KPI_DEFS,
     parseRange: parseRange, prepare: prepare, computeKpi: computeKpi, buildKpis: buildKpis, buildSeries: buildSeries,
     buildFunnel: buildFunnel, buildWeekly: buildWeekly, weeklyComment: weeklyComment, buildPerformance: buildPerformance,
-    orderPaidAt: orderPaidAt, orderCompletedAt: orderCompletedAt, orderPayments: orderPayments, guestDepth: guestDepth, dayKey: dayKey
+    orderPaidAt: orderPaidAt, orderCompletedAt: orderCompletedAt, orderPayments: orderPayments, guestDepth: guestDepth, dayKey: dayKey,
+    orderEmail: orderEmail, orderPaid: orderPaid, orderCancelled: orderCancelled, frDate: frDate
 };
