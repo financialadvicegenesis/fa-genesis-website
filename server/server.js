@@ -17996,6 +17996,16 @@ function profileReminderPush(p, gaps) {
     return { title: 'Complétez votre profil pour attirer plus de clients',
         body: 'Les clients choisissent d’abord les profils avec des prix clairs et des photos. ' + list };
 }
+// Envoi d'une relance profil (notification + e-mail adaptés). Commun à la tâche automatique et à
+// la relance manuelle de l'admin (2026-12-20). Renvoie la promesse de l'e-mail.
+function sendProfileReminder(p, gaps) {
+    var push = profileReminderPush(p, gaps), link = profileReminderLink(gaps);
+    notifyUser(p.email, 'partner', 'profil-rappel', push.title, push.body, '/app.html' + link, { jeremie: false });
+    return emailService.sendPartnerProfileReminderEmail(p, {
+        items: gaps.map(function(g) { return PROFILE_GAP_LABELS_LONG[g]; }),
+        pricesMissing: gaps.indexOf('prices') !== -1, link: link
+    });
+}
 function _profileReminderBase(p) {
     var v = p.verification || {};
     var t = Math.max(Date.parse(v.verified_at || '') || 0, Date.parse(p.approvedAt || p.approved_at || p.activatedAt || p.activated_at || '') || 0,
@@ -18031,19 +18041,66 @@ function checkPartnerProfileReminders(nowMs) {
         });
         savePartners(fresh);
         sent.forEach(function(x) {
-            var push = profileReminderPush(x.p, x.gaps), link = profileReminderLink(x.gaps);
-            notifyUser(x.p.email, 'partner', 'profil-rappel', push.title, push.body, '/app.html' + link, { jeremie: false });
             if (x.email) {
-                emailService.sendPartnerProfileReminderEmail(x.p, {
-                    items: x.gaps.map(function(g) { return PROFILE_GAP_LABELS_LONG[g]; }),
-                    pricesMissing: x.gaps.indexOf('prices') !== -1, link: link
-                }).catch(function(e) { console.warn('[PROFIL] e-mail relance:', e && e.message); });
+                sendProfileReminder(x.p, x.gaps).catch(function(e) { console.warn('[PROFIL] e-mail relance:', e && e.message); });
+            } else {
+                var push = profileReminderPush(x.p, x.gaps);
+                notifyUser(x.p.email, 'partner', 'profil-rappel', push.title, push.body, '/app.html' + profileReminderLink(x.gaps), { jeremie: false });
             }
         });
         console.log('[PROFIL] Relances « profil incomplet » envoyées :', sent.length);
         return sent.length;
     } catch (e) { console.error('[PROFIL] relances:', e.message); return 0; }
 }
+// POST /api/admin/partners/profile-reminder { ids: [...] } — l'admin relance tout de suite (notification
+// + e-mail adaptés) des prestataires visibles dont le profil est incomplet : sans prestation (donc
+// invisibles des clients), ou sans photos (2026-12-20, demande FA GENESIS). 80 au plus par appel ; un
+// e-mail de relance profil par prestataire et par 24 h au plus (automatique compris).
+app.post('/api/admin/partners/profile-reminder', async function(req, res) {
+    try {
+        var ids = Array.isArray(req.body && req.body.ids) ? req.body.ids.filter(function(x) { return typeof x === 'string'; }).slice(0, 80) : [];
+        if (!ids.length) return res.status(400).json({ error: 'Aucun prestataire sélectionné.' });
+        var all = loadPartners(), now = Date.now(), results = [], toSend = [];
+        ids.forEach(function(id) {
+            var p = all.find(function(x) { return x.id === id; });
+            if (!p) return results.push({ id: id, status: 'not_found' });
+            if (!partnerIsListed(p) || p.is_test || p.deleted || p.deletedAt) return results.push({ id: id, status: 'not_listed' });
+            var gaps = partnerProfileGaps(p);
+            if (!gaps.length) return results.push({ id: id, status: 'complete' });
+            var last = Date.parse((p.profile_reminders || {}).last_email_at || '');
+            if (!isNaN(last) && now - last < 24 * 3600000) return results.push({ id: id, status: 'recent', last_email_at: new Date(last).toISOString() });
+            toSend.push({ p: p, gaps: gaps });
+        });
+        var sentIds = {};
+        for (var i = 0; i < toSend.length; i++) {
+            var x = toSend[i];
+            try {
+                var out = await sendProfileReminder(x.p, x.gaps);
+                if (out && out.success === false) { results.push({ id: x.p.id, status: 'email_failed', error: out.error || out.reason || '' }); continue; }
+                sentIds[x.p.id] = x.gaps;
+                results.push({ id: x.p.id, status: 'sent', gaps: x.gaps });
+            } catch (e) { results.push({ id: x.p.id, status: 'email_failed', error: e.message }); }
+        }
+        var n = Object.keys(sentIds).length;
+        if (n) {
+            var fresh = loadPartners(), iso = new Date().toISOString();
+            fresh.forEach(function(p) {
+                if (!sentIds[p.id]) return;
+                var r = p.profile_reminders || { count: 0, last_at: null, emails: 0 };
+                r.emails = (r.emails || 0) + 1;
+                r.manual = (r.manual || 0) + 1;
+                r.last_email_at = iso; r.last_manual_at = iso; r.gaps = sentIds[p.id];
+                p.profile_reminders = r;
+            });
+            savePartners(fresh);
+        }
+        console.log('[PROFIL] Relance manuelle par ' + ((req.admin && req.admin.email) || 'admin') + ' : ' + n + ' envoyée(s) sur ' + ids.length);
+        res.json({ success: true, sent: n, results: results });
+    } catch (e) {
+        console.error('[PROFIL] relance manuelle:', e);
+        res.status(500).json({ error: 'Erreur serveur' });
+    }
+});
 setTimeout(function() { checkPartnerProfileReminders(); }, 240000);
 setInterval(function() { checkPartnerProfileReminders(); }, 60 * 60 * 1000);
 
@@ -20438,7 +20495,7 @@ function buildClientSpaceGuide() {
     g.push('PROFIL (toutes les sections) : Mes commandes ; Mes paiements ; Portefeuille GENESIS SAFE ; Mes reservations ; Mes contrats ; Suivi des prestations ; Mes livrables ; Mes favoris ; Offres promotionnelles (les promotions en cours des prestataires) ; Mes Niveaux GENESIS (QG et avantages de chaque niveau) ; Missions GENESIS (defis qui rapportent des QG) ; Hall of Fame GENESIS (classement des clients de sa categorie, du mois ou de tous les temps ; on peut y masquer sa photo et son prenom) ; Mon palmares (niveau, anciennete, chiffres) ; Assistance (ecrire a l\'equipe FA GENESIS) ; Messages ; Mes litiges ; Espace partenaire (pour proposer ses services comme prestataire) ; Langue (10 langues) ; Gestion des donnees personnelles ; Gestion des cookies ; Notifications ; Parametres du compte (modifier son profil, changer son mot de passe) ; Aide, Mentions legales, CGU, CGV, Protection des donnees personnelles, Cookies (pages informatives) ; code de parrainage a copier ou partager en bas du Profil ; "Desactiver temporairement mon compte", "Supprimer mon compte" et "Deconnexion". Sur l\'app, deverrouillage par empreinte ou Face ID possible.');
     g.push('STATUT ETUDIANT ET ENTREPRISE : un etudiant envoie son certificat de scolarite pour etre "Etudiant verifie" (valable jusqu\'au 31 octobre suivant, a renouveler chaque annee) et voir les tarifs etudiants ; une entreprise fait verifier son SIRET. Un particulier n\'a rien a fournir.');
     g.push('FAVORIS ET AVIS : coeur sur une carte ou une fiche -> Profil > Mes favoris (filtre "Deja travaille avec vous"). Apres une prestation terminee, le client recoit une demande d\'avis (note de 1 a 5 et commentaire) ; chaque avis rapporte +30 QG et le prestataire le voit dans son espace.');
-    g.push('JEREMIE IA : poser une question ou decrire un besoin ; Jeremie propose de vrais prestataires de GENESIS (cartes a faire defiler a partir du niveau Createur). Quand Jeremie trouve des professionnels du metier demande, leurs cartes s\'ouvrent directement par-dessus la conversation : glisser a droite ou toucher le coeur = ajouter a ses favoris (aucune demande n\'est envoyee), glisser a gauche ou la croix = passer, la fleche = profil precedent, le bonhomme = fiche complete ; le bouton "Conversation" en haut des cartes ramene a la conversation, ou le bouton "Revoir les professionnels" les rouvre ; les cartes sont dans l\'ordre ou Jeremie presente les prestataires, et seuls ceux qu\'il recommande y figurent ; pendant sa note vocale, Jeremie fait defiler lui-meme les cartes et ouvre la fiche de chaque prestataire sur ses Prestations au moment ou il en annonce les prix (toucher l\'ecran reprend la main). Dans la conversation : la corbeille sous une reponse efface cet echange, la corbeille en haut efface toute la conversation ; le bouton haut-parleur active la voix de Jeremie : il repond alors par message vocal (lecture automatique, bouton lecture/pause, vitesse 1x / 1,5x / 2x, "Afficher le texte" pour lire la reponse ; les messages vocaux restent dans la conversation et se reecoutent) ; si le client ouvre la fiche ou la messagerie d\'un prestataire depuis les cartes pendant que Jeremie parle, sa voix continue ; pour revenir a la conversation : fermer la fiche puis "Conversation" en haut des cartes, ou toucher l\'icone de Jeremie ; le bouton d\'agrandissement passe en plein ecran.');
+    g.push('JEREMIE IA : poser une question ou decrire un besoin ; Jeremie propose de vrais prestataires de GENESIS (cartes a faire defiler a partir du niveau Createur). Quand Jeremie trouve des professionnels du metier demande, leurs cartes s\'ouvrent directement par-dessus la conversation : glisser a droite ou toucher le coeur = ajouter a ses favoris (aucune demande n\'est envoyee), glisser a gauche ou la croix = passer, la fleche = profil precedent, le bonhomme = fiche complete ; le bouton "Conversation" en haut des cartes ramene a la conversation, ou le bouton "Revoir les professionnels" les rouvre ; les cartes sont dans l\'ordre ou Jeremie presente les prestataires, et seuls ceux qu\'il recommande y figurent ; pendant sa note vocale, Jeremie fait defiler lui-meme les cartes et ouvre la fiche de chaque prestataire sur ses Prestations au moment ou il en annonce les prix, puis sur son Portfolio quand il parle de ses realisations, et la referme pour passer au suivant (toucher l\'ecran reprend la main). Sur chaque carte : "Voir ses prestations" ou le bonhomme ouvre la fiche (prestations, prix, portfolio, avis), "Contacter le professionnel" ouvre la messagerie, "Demander un devis" pour une prestation sur devis ; sur la fiche, l\'icone de message en haut permet aussi d\'ecrire au professionnel. Dans la conversation : la corbeille sous une reponse efface cet echange, la corbeille en haut efface toute la conversation ; le bouton haut-parleur active la voix de Jeremie : il repond alors par message vocal (lecture automatique, bouton lecture/pause, vitesse 1x / 1,5x / 2x, "Afficher le texte" pour lire la reponse ; les messages vocaux restent dans la conversation et se reecoutent) ; si le client ouvre la fiche ou la messagerie d\'un prestataire depuis les cartes pendant que Jeremie parle, sa voix continue ; pour revenir a la conversation : fermer la fiche puis "Conversation" en haut des cartes, ou toucher l\'icone de Jeremie ; le bouton d\'agrandissement passe en plein ecran.');
     if (COWORKING_BOOKING_ENABLED) {
         g.push('RESERVER UN ESPACE COWORKING : onglet Prestataires > Espaces Coworking, ouvrir la fiche de l\'espace : ses offres en grandes cartes photo ("Par poste / journee", "Par journee", "Format 4h"), bouton "Reserver" ; chaque carte indique la capacite ("N postes", "Jusqu\'a N personnes", ou pour une salle "Reunion : 20 pers." et "Conference / theatre : 60 pers."). Pour une salle a dispositions, choisir d\'abord la "Disposition de la salle" (elle fixe le nombre maximum de personnes). Choisir le jour, l\'heure d\'arrivee et de depart (dans les horaires d\'ouverture), le nombre de personnes, puis payer (Evenement / soiree en Format 4h : 1 fois, Acompte + reste ou Plusieurs fois selon l\'espace). Dans Mes reservations : code d\'arrivee a 4 chiffres, adresse et instructions d\'acces (visibles seulement apres le paiement), reste a payer avec "Regler depuis mon Wallet". Annulation gratuite et remboursement complet jusqu\'a 24 h avant le creneau ("Annuler la reservation"), plus apres. A l\'arrivee, donner le code a l\'accueil : une fois le code valide par l\'espace, la reservation est reglee. Sans code valide, le client peut "Signaler un probleme" pendant le creneau et jusqu\'a 24 h apres. L\'avis n\'est possible que si le code d\'arrivee a ete valide. Si l\'espace annule, le client est rembourse integralement.');
     }
@@ -20992,22 +21049,27 @@ function orderIdsByMention(names, reply) {
     return mentionPositions(names, reply).map(function(m) { return m.id; });
 }
 // Repères pour la voix (0 à 1 dans le texte PRONONCÉ) : `at` = Jérémie nomme le prestataire,
-// `price` = début de la phrase où il annonce un prix de ce prestataire (null s'il n'en dit pas).
-// L'app fait défiler les cartes et ouvre les prestations au bon moment de la note vocale.
+// `price` = début de la phrase où il annonce un prix de ce prestataire (null s'il n'en dit pas),
+// `pf` = début de la phrase où il parle de ses réalisations / de son portfolio (2026-12-20, null sinon).
+// L'app fait défiler les cartes, ouvre les prestations puis le portfolio au bon moment de la note vocale.
+var _PF_SPEECH_RE = /(^|[^a-z])(portfolio|portefolio|realisations?|travaux|creations|book|ses photos|ses videos|ses images|ses reportages)([^a-z]|$)/;
 function discoveryVoiceCues(names, spoken) {
     var t = _speechNorm(spoken), len = t.length;
     if (!len) return [];
     var ms = mentionPositions(names, spoken);
     return ms.map(function(m, i) {
         var end = i + 1 < ms.length ? ms[i + 1].pos : len;
-        var seg = t.slice(m.pos, end), price = null;
-        var mm = /(^|[^a-z])(euros?|eur)([^a-z]|$)|€/.exec(seg);
-        if (mm) {
-            var at = m.pos + mm.index;
+        var seg = t.slice(m.pos, end), price = null, pf = null;
+        function sentenceStart(at) {
             var cut = Math.max(t.lastIndexOf('.', at), t.lastIndexOf('!', at), t.lastIndexOf('?', at), t.lastIndexOf(';', at), t.lastIndexOf(':', at));
-            price = Math.max(m.pos, cut + 1);
+            return Math.max(m.pos, cut + 1);
         }
-        return { id: m.id, at: Math.round(m.pos / len * 1000) / 1000, price: price === null ? null : Math.round(price / len * 1000) / 1000 };
+        var mm = /(^|[^a-z])(euros?|eur)([^a-z]|$)|€/.exec(seg);
+        if (mm) price = sentenceStart(m.pos + mm.index);
+        var mp = _PF_SPEECH_RE.exec(seg);
+        if (mp) pf = sentenceStart(m.pos + mp.index + mp[1].length);
+        function r(x) { return x === null ? null : Math.round(x / len * 1000) / 1000; }
+        return { id: m.id, at: r(m.pos), price: r(price), pf: r(pf) };
     });
 }
 function buildPartnerContextForJeremie(message, audience, out, opts) {
@@ -21135,7 +21197,14 @@ function buildPartnerContextForJeremie(message, audience, out, opts) {
         lines.splice(2, 0, 'ORDRE DE PRESENTATION : les prestataires sont numerotes. Quand tu en presentes plusieurs, presente-les ' +
             'dans cet ordre exact (1, puis 2, puis 3...), sans en sauter un pour y revenir apres : l\'application affiche leurs ' +
             'cartes dans ce meme ordre pendant que tu parles. Ne dis pas les numeros a voix haute. Presente chaque prestataire d\'un bloc ' +
-            '(son nom complet, puis ses prestations et ses prix) avant de passer au suivant : l\'application ouvre ses prix au moment ou tu les annonces. ' +
+            '(son nom complet, puis ses prestations et ses prix, puis ses realisations s\'il a un portfolio) avant de passer au suivant : ' +
+            'l\'application ouvre ses prix au moment ou tu les annonces, puis son portfolio quand tu parles de ses realisations. ' +
+            'BOUTONS DES CARTES : quand tu presentes des prestataires, leurs cartes sont deja affichees au client. Ne l\'envoie donc pas ' +
+            'chercher les prix ou le portfolio dans l\'onglet Prestataires : invite-le plutot a agir sur ces cartes. L\'icone du profil ' +
+            '(le bonhomme) ou « Voir ses prestations » ouvre la fiche du professionnel (prestations, prix, portfolio, avis) ; ' +
+            '« Contacter le professionnel », ou l\'icone de message en haut de sa fiche, permet de lui ecrire ; « Demander un devis » ' +
+            'pour une prestation sur devis ; le coeur l\'ajoute a sa selection. Une phrase suffit, en fin de reponse. ' +
+            'Ne parle du portfolio que d\'un prestataire qui en a un (portfolio : 1 element ou plus dans la liste). ' +
             'SEULS les prestataires que tu nommes sont montres au client : nomme uniquement ceux qui correspondent a ce qu\'il a demande, ' +
             'jamais un prestataire hors de sa demande pour completer.');
         if (opts.showcase) {
@@ -21307,7 +21376,11 @@ function jeremieOralRule() {
         '« 110 euros », « 10 pour cent », « numero », « rendez-vous ». Donne du ton : une vraie question avec « ? », un ' +
         'enthousiasme sincere avec « ! », des phrases de longueurs variees. Reste concis : 2 a 5 phrases sauf si on te demande ' +
         'une explication detaillee. Pour proposer ton aide en francais, utilise mot pour mot « Qu\'est-ce que je peux faire pour vous ' +
-        'aujourd\'hui ? » (ou « pour toi » si tu tutoies), jamais une variante.';
+        'aujourd\'hui ? » (ou « pour toi » si tu tutoies), jamais une variante. ' +
+        'PENDANT TA NOTE VOCALE, quand tu presentes des prestataires de la liste, c\'est toi qui montres leur fiche au client : ' +
+        'l\'application ouvre la fiche de chacun au moment ou tu annonces ses prix, puis son portfolio quand tu parles de ses ' +
+        'realisations, et passe au suivant quand tu le nommes. Tu peux donc dire naturellement « je vous montre ses prix » ou ' +
+        '« regardez ses realisations ». Le client peut toucher l\'ecran a tout moment pour reprendre la main.';
 }
 
 app.post('/api/jeremie/chat', function(req, res) {
@@ -26365,6 +26438,9 @@ app.get('/api/admin/partners', (req, res) => {
             var _vm = safe.verif_group === 'unfinished' && _verifReminderTarget(p) ? verificationMissing(p) : null;
             safe.verif_missing = _vm ? (_vm.ready ? ['l’envoi de votre dossier'] : _vm.short) : [];
             safe.profile_gaps = p.accountStatus === 'active' ? partnerProfileGaps(p) : [];
+            safe.services_online = (p.services || []).filter(function(s) { return s && s.active !== false; }).length;
+            safe.profile_relance_ok = safe.profile_gaps.length > 0 && partnerIsListed(p) && !p.is_test;
+            safe.profile_last_email_at = (p.profile_reminders && p.profile_reminders.last_email_at) || null;
             return safe;
         });
         const assignments = loadPartnerAssignments();

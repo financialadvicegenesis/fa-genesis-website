@@ -2417,9 +2417,9 @@ body.jt-on .jeremie-think-layer{opacity:1;}
 .jd-back i{color:#FFD700;font-size:12px;}
 .jd-autotap{animation:jdAutoTap .42s ease-out;}
 @keyframes jdAutoTap{0%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,215,0,.75);}45%{transform:scale(.9);box-shadow:0 0 0 9px rgba(255,215,0,.3);}100%{transform:scale(1);box-shadow:0 0 0 16px rgba(255,215,0,0);}}
-#p-svc-grid.jer-pointing{animation:jerPoint 2.6s ease-out;border-radius:16px;}
+#p-svc-grid.jer-pointing,.p-dir-pf-bento.jer-pointing{animation:jerPoint 2.6s ease-out;border-radius:16px;}
 @keyframes jerPoint{0%,65%{box-shadow:0 0 0 2px rgba(255,215,0,.85),0 0 24px rgba(255,215,0,.3);}100%{box-shadow:0 0 0 0 rgba(255,215,0,0);}}
-@media (prefers-reduced-motion: reduce){.jd-autotap,#p-svc-grid.jer-pointing{animation:none;}}
+@media (prefers-reduced-motion: reduce){.jd-autotap,#p-svc-grid.jer-pointing,.p-dir-pf-bento.jer-pointing{animation:none;}}
 .jd-progress{width:100%;max-width:440px;display:flex;gap:4px;margin-bottom:10px;}
 .jd-progress span{flex:1;height:3px;border-radius:2px;background:#2a2a2a;}
 .jd-progress span.done{background:#FFD700;}
@@ -12937,7 +12937,7 @@ function _jdProfile(o){
     _jdSuspended = true;
     _jdLeaveChat();
     var el = _jdEl(); if(el) el.classList.remove('on');
-    if(auto) _jdShowPrices();
+    if(auto){ if(o.focus === 'pf') _jdShowPortfolio(); else _jdShowPrices(); }
   }, { noView: auto });
 }
 function _jdResumeAfterProfile(){
@@ -12965,17 +12965,33 @@ function _jdGuideStart(cues, ticket){
   });
 }
 function _jdGuideOk(g){ return !!(g && _jdGuide === g && !g.off && _jd); }
+// Étapes calées sur l'audio, pour chaque prestataire cité : carte (0,3 s avant son nom), prix (1,3 s
+// avant, le temps d'ouvrir la fiche), portfolio (2026-12-20 : quand il parle de ses réalisations ; sans
+// mention, quelques secondes après les prix s'il reste du temps avant le prestataire suivant).
+function _jdGuideEvents(cues, d){
+  var ev = [];
+  cues.forEach(function(c, i){
+    var next = cues[i + 1], end = next ? next.at * d - 0.3 : d;
+    ev.push({ t: c.at * d - 0.3, id: c.id, stage: 'card' });
+    var pT = (typeof c.price === 'number') ? c.price * d - 1.3 : null;
+    if(pT !== null) ev.push({ t: pT, id: c.id, stage: 'prices' });
+    var fT = null;
+    if(typeof c.pf === 'number') fT = c.pf * d - (pT !== null && c.pf >= c.price ? 0.6 : 1.3);
+    else if(pT !== null){ var room = end - pT; if(room >= 6.5) fT = pT + Math.max(3.5, Math.min(6, room * 0.5)); }
+    if(fT !== null && fT < end - 0.8) ev.push({ t: fT, id: c.id, stage: 'pf' });
+  });
+  return ev.sort(function(a, b){ return a.t - b.t; });
+}
 function _jdGuideTick(){
   var g = _jdGuide, a = _jerAudio;
   if(!g || g.off || g.busy || !a || a.src !== g.url || a.paused) return;
   var d = a.duration; if(!isFinite(d) || d <= 0) return;
   if(!_jd || !_jd.cards.length || _jdOpening) return;
+  if(!g.ev || g.evD !== d){ g.ev = _jdGuideEvents(g.cues, d); g.evD = d; }
   var t = a.currentTime, target = null;
-  g.cues.forEach(function(c){
-    if(t >= c.at * d - 0.3) target = { id: c.id, prices: (typeof c.price === 'number' && t >= c.price * d - 1.3) };
-  });
+  g.ev.forEach(function(e){ if(t >= e.t) target = e; });
   if(!target) return;
-  var key = target.id + (target.prices ? ':p' : ':c');
+  var key = target.id + ':' + target.stage;
   if(key === g.cur) return;
   g.cur = key;
   _jdGuideApply(g, target);
@@ -12986,9 +13002,13 @@ function _jdGuideApply(g, tg){
   var ds = document.getElementById('detail-sheet');
   var detailOpen = !!(_jdSuspended && ds && ds.classList.contains('on'));
   if(_jdSuspended && !detailOpen) return;
+  // Fiche de CE prestataire déjà ouverte : on descend aux prix ou au portfolio, sans la refermer.
+  if(detailOpen && _jd.idx === idx && tg.stage !== 'card'){
+    if(tg.stage === 'pf') _jdShowPortfolio(); else _jdShowPrices();
+    return;
+  }
   var wait = 0;
   if(detailOpen){
-    if(_jd.idx === idx && tg.prices) return;
     closeDetail(); // retour aux cartes, puis carte suivante
     wait = 380;
   }
@@ -13001,7 +13021,7 @@ function _jdGuideApply(g, tg){
       if(idx === _jd.idx + 1){ _jdAdvance(-1); moved = 320; }
       else { _jd.history.push(_jd.idx); _jd.idx = idx; _jdRender(); moved = 60; }
     }
-    if(!tg.prices){ done(moved); return; }
+    if(tg.stage === 'card'){ done(moved); return; }
     setTimeout(function(){
       if(!_jdGuideOk(g)){ done(); return; }
       var btn = document.querySelector('#jer-discover .jd-cta[onclick="_jdProfile()"]') || document.querySelector('#jer-discover .jd-btn.sm[onclick="_jdProfile()"]');
@@ -13009,11 +13029,25 @@ function _jdGuideApply(g, tg){
       setTimeout(function(){
         if(!_jdGuideOk(g)){ done(); return; }
         g.auto = true;
-        _jdProfile({ auto: true });
+        _jdProfile({ auto: true, focus: tg.stage });
         done(700);
       }, 420);
     }, moved + 150);
   }, wait);
+}
+// Fiche ouverte par Jérémie : il descend jusqu'au Portfolio (2026-12-20), mis en évidence. Sans
+// portfolio, la fiche reste sur les prix.
+function _jdShowPortfolio(){
+  var panel = document.querySelector('#detail-sheet .detail-panel');
+  var sec = null;
+  Array.prototype.forEach.call(document.querySelectorAll('#detail-content .pf-sec'), function(el){ if(!sec && el.querySelector('.fa-images')) sec = el; });
+  if(!panel || !sec) return false;
+  var top = Math.max(0, sec.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop - 10);
+  var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  try{ panel.scrollTo({ top: top, behavior: reduce ? 'auto' : 'smooth' }); }catch(e){ panel.scrollTop = top; }
+  var grid = document.querySelector('#detail-content .p-dir-pf-bento');
+  if(grid){ grid.classList.remove('jer-pointing'); void grid.offsetWidth; grid.classList.add('jer-pointing'); }
+  return true;
 }
 // Fiche ouverte par Jérémie : on descend jusqu'aux Prestations (les prix), mises en évidence.
 function _jdShowPrices(){

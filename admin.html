@@ -1581,6 +1581,11 @@
                 <div class="mb-4" id="partnerVerifWrap" style="display:none;">
                     <div class="trade-chips" id="partnerVerifChips" role="group" aria-label="Filtrer par vérification"></div>
                 </div>
+                <!-- Prestataires par prestations (2026-12-20) : sans prestation = invisibles des clients -->
+                <div class="mb-4" id="partnerSvcWrap" style="display:none;">
+                    <div class="trade-chips" id="partnerSvcChips" role="group" aria-label="Filtrer par prestations"></div>
+                    <div class="trade-focus" id="partnerSvcFocus" style="display:none;"></div>
+                </div>
                 <!-- Prestataires par métier (2026-12-05) : un prestataire à plusieurs métiers compte dans chacun -->
                 <div class="mb-6" id="partnerTradeWrap" style="display:none;">
                     <div class="trade-chips" id="partnerTradeChips" role="group" aria-label="Filtrer par métier"></div>
@@ -5378,6 +5383,130 @@
             _partnerVerifFilter = k || 'all';
             loadPartnersList(((document.getElementById('partnerSearchInput') || {}).value) || undefined);
         }
+        // ── Prestataires par prestations (2026-12-20, demande FA GENESIS) ──
+        // « Sans prestation » = invisibles de tous les clients connectés ; « Photos manquantes » = en ligne
+        // mais sans photo de prestation, de profil ou de portfolio. Relance : notification + e-mail adaptés.
+        var _partnerSvcFilter = 'all';
+        var PARTNER_SVC_GROUPS = [
+            { k: 'online', label: 'Avec prestations en ligne', color: '#22c55e', title: 'Au moins une prestation active' },
+            { k: 'none', label: 'Sans prestation (invisibles des clients)', color: '#ef4444', title: 'Aucune prestation active : le prestataire n’apparaît chez aucun client' },
+            { k: 'photos', label: 'Photos manquantes', color: '#f59e0b', title: 'Prestations en ligne, mais photo de prestation, de profil ou portfolio manquant' }
+        ];
+        function partnerSvcGroupOf(p) {
+            var n = (typeof p.services_online === 'number') ? p.services_online : (p.services || []).filter(function(s) { return s && s.active !== false; }).length;
+            if (!n) return 'none';
+            return (p.profile_gaps && p.profile_gaps.length) ? 'photos' : 'online';
+        }
+        function renderPartnerSvcChips(list) {
+            var wrap = document.getElementById('partnerSvcWrap'), box = document.getElementById('partnerSvcChips'), focus = document.getElementById('partnerSvcFocus');
+            if (!wrap || !box) return;
+            var n = { online: 0, none: 0, photos: 0 };
+            (list || []).forEach(function(p) { n[partnerSvcGroupOf(p)]++; });
+            if (!(list || []).length) { wrap.style.display = 'none'; return; }
+            wrap.style.display = '';
+            function chip(k, label, count, title, color) {
+                var on = _partnerSvcFilter === k;
+                return '<button type="button" class="trade-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" title="' + _escHtml(title) + '" onclick="setPartnerSvc(\'' + k + '\')">'
+                    + (color ? '<span class="chip-dot" style="background:' + color + ';"></span>' : '') + _escHtml(label) + ' <b>' + count + '</b></button>';
+            }
+            var h = chip('all', 'Toutes les prestations', (list || []).length, 'Tous les prestataires de la liste', '');
+            PARTNER_SVC_GROUPS.forEach(function(g) { h += chip(g.k, g.label, n[g.k], g.title, g.color); });
+            box.innerHTML = h;
+            if (!focus) return;
+            if (_partnerSvcFilter !== 'none' && _partnerSvcFilter !== 'photos') { focus.style.display = 'none'; focus.innerHTML = ''; return; }
+            var grp = (list || []).filter(function(p) { return partnerSvcGroupOf(p) === _partnerSvcFilter; });
+            var ok = grp.filter(function(p) { return p.profile_relance_ok; });
+            var recent = ok.filter(function(p) { return p.profile_last_email_at && Date.now() - Date.parse(p.profile_last_email_at) < 24 * 3600000; });
+            var can = ok.length - recent.length;
+            var pend = grp.filter(function(p) { return p.accountStatus === 'pending'; }).length;
+            focus.style.display = '';
+            focus.innerHTML = '<span>' + (_partnerSvcFilter === 'none'
+                    ? '<strong style="color:#fff;">' + grp.length + '</strong> sans prestation, dont <strong style="color:#fff;">' + ok.length + '</strong> validé' + (ok.length > 1 ? 's' : '') + ' et visibles une fois leurs prix ajoutés'
+                    : '<strong style="color:#fff;">' + grp.length + '</strong> avec des photos manquantes')
+                + (pend ? ' · ' + pend + ' en attente de vérification (relancés par la vérification)' : '')
+                + (recent.length ? ' · ' + recent.length + ' déjà relancé' + (recent.length > 1 ? 's' : '') + ' il y a moins de 24 h' : '') + '</span>'
+                + (can > 0 ? '<button type="button" id="svcRelanceAllBtn" onclick="relanceProfileGroup()">Relancer les ' + can + ' (notification + e-mail)</button>' : '');
+        }
+        function setPartnerSvc(k) {
+            _partnerSvcFilter = k || 'all';
+            loadPartnersList(((document.getElementById('partnerSearchInput') || {}).value) || undefined);
+        }
+        async function sendProfileRelance(ids) {
+            var r = await fetch(API_BASE_URL + '/api/admin/partners/profile-reminder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids }) });
+            var d = await r.json();
+            if (!r.ok || !d.success) throw new Error(d.error || ('Erreur ' + r.status));
+            return d;
+        }
+        async function relanceProfileGroup() {
+            var ids = allPartners.filter(function(p) {
+                return partnerSvcGroupOf(p) === _partnerSvcFilter && p.profile_relance_ok && !(p.profile_last_email_at && Date.now() - Date.parse(p.profile_last_email_at) < 24 * 3600000);
+            }).map(function(p) { return p.id; });
+            if (!ids.length) return;
+            if (!confirm('Relancer maintenant ' + ids.length + ' prestataire(s) ?\n\nChacun reçoit une notification et un e-mail qui listent ce qui lui manque (prestations et prix, photos des prestations, photo de profil, portfolio).')) return;
+            var btn = document.getElementById('svcRelanceAllBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Envoi…'; }
+            var sent = 0, failed = 0;
+            try {
+                for (var i = 0; i < ids.length; i += 40) {
+                    var d = await sendProfileRelance(ids.slice(i, i + 40));
+                    sent += d.sent; failed += d.results.filter(function(x) { return x.status === 'email_failed'; }).length;
+                }
+                alert(sent + ' relance(s) envoyée(s)' + (failed ? ', ' + failed + ' e-mail(s) en échec' : '') + '.');
+            } catch (e) { alert('Erreur : ' + e.message); }
+            loadPartnersList(((document.getElementById('partnerSearchInput') || {}).value) || undefined);
+        }
+        async function relanceProfileOne(partnerId) {
+            if (!confirm('Relancer maintenant ce prestataire (notification + e-mail qui listent ce qui manque à son profil) ?')) return;
+            var msg = document.getElementById('svcRelanceMsg');
+            try {
+                var d = await sendProfileRelance([partnerId]);
+                var r0 = d.results[0] || {};
+                var txt = { sent: 'Relance envoyée (notification + e-mail).', recent: 'Déjà relancé il y a moins de 24 h.', complete: 'Profil complet : rien à relancer.', not_listed: 'Prestataire non visible des clients (compte en attente, masqué ou de test).', email_failed: 'E-mail en échec : ' + (r0.error || '') }[r0.status] || r0.status;
+                if (msg) { msg.style.color = r0.status === 'sent' ? '#51cf66' : '#fbbf24'; msg.textContent = txt; }
+            } catch (e) { if (msg) { msg.style.color = '#ff6b6b'; msg.textContent = e.message; } }
+        }
+        // Prestations du prestataire dans sa fiche admin (2026-12-20) : ce que voient les clients.
+        var SVC_AUD_ADMIN = { etudiant: 'Étudiant', particulier: 'Particulier', entreprise: 'Entreprise', promo: 'Promo' };
+        var SVC_PAY_ADMIN = { single: '1 fois', deposit_balance: 'Acompte + reste', installments: 'Plusieurs fois' };
+        function partnerServicesAdminHtml(p) {
+            var list = (p.services || []).filter(Boolean);
+            var gaps = (p.profile_gaps || []).map(function(g) { return PROFILE_GAP_ADMIN[g] || g; });
+            var pf = (p.portfolio || []).filter(function(it) { return it && it.type !== 'video'; });
+            var h = '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">'
+                + '<span class="tag ' + (list.some(function(s) { return s.active !== false; }) ? 'tag-green' : 'tag-red') + '">' + list.filter(function(s) { return s.active !== false; }).length + ' prestation(s) en ligne</span>'
+                + '<span class="tag tag-line">Portfolio : ' + pf.length + ' média(s)</span>'
+                + '<span class="tag tag-line">Photo de profil : ' + (p.photo ? 'oui' : 'non') + '</span></div>';
+            if (!list.length) {
+                h += '<p style="color:#fca5a5;font-size:13px;font-weight:700;margin:0 0 10px;">Aucune prestation : ce prestataire n’apparaît chez aucun client.</p>';
+            } else {
+                h += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:12px;">' + list.map(function(sv) {
+                    var aud = (Array.isArray(sv.audience) ? sv.audience : [sv.audience || 'particulier']).map(function(a) { return SVC_AUD_ADMIN[a] || a; }).join(', ');
+                    var isQuote = sv.pricing_type === 'quote';
+                    var price = isQuote ? 'Sur devis' : (parseFloat(sv.price) || 0) + ' €';
+                    var disc = (!isQuote && sv.discount_pct) ? ' <span style="color:#4ade80;">-' + sv.discount_pct + ' %' + (sv.discount_ends_at ? ' jusqu’au ' + new Date(sv.discount_ends_at).toLocaleDateString('fr-FR') : '') + '</span>' : '';
+                    var mod = sv.image_moderation && sv.image_moderation.status && sv.image_moderation.status !== 'approved' ? ' <span style="color:#fbbf24;">(photo ' + (sv.image_moderation.status === 'pending' ? 'à vérifier' : 'refusée') + ')</span>' : '';
+                    var pay = SVC_PAY_ADMIN[sv.payment_mode || 'single'] || '';
+                    if (sv.payment_mode === 'deposit_balance' && sv.deposit_pct != null) pay += ' (' + sv.deposit_pct + ' %)';
+                    if (sv.payment_mode === 'installments' && sv.installment_count) pay += ' (' + sv.installment_count + ' fois)';
+                    var feats = (sv.features || []).filter(Boolean).slice(0, 4).map(function(f) { return '<li>' + _escHtml(f) + '</li>'; }).join('');
+                    return '<div style="border:1px solid #2a2a2a;border-radius:14px;overflow:hidden;background:#111;' + (sv.active === false ? 'opacity:.5;' : '') + '">'
+                        + (sv.image ? '<img src="' + _studEsc(sv.image) + '" alt="" style="width:100%;height:120px;object-fit:cover;display:block;">' : '<div style="height:60px;display:flex;align-items:center;justify-content:center;color:#666;font-size:12px;background:#181818;"><i class="fas fa-image" style="margin-right:6px;"></i>Sans photo</div>')
+                        + '<div style="padding:10px 12px;">'
+                        + '<div style="color:#fff;font-weight:800;font-size:13px;">' + _escHtml(sv.label || 'Sans titre') + (sv.active === false ? ' <span style="color:#999;">(désactivée)</span>' : '') + '</div>'
+                        + '<div style="color:#FFD700;font-weight:900;font-size:14px;margin-top:2px;">' + price + disc + '</div>'
+                        + '<div style="color:#aaa;font-size:11.5px;margin-top:4px;">' + _escHtml(aud) + (sv.category ? ' · ' + _escHtml(partnerTypeLabelAdmin(sv.category, p)) : '') + (pay ? ' · ' + pay : '') + mod + '</div>'
+                        + (feats ? '<ul style="color:#ccc;font-size:11.5px;margin:6px 0 0 16px;padding:0;list-style:disc;">' + feats + '</ul>' : '')
+                        + '</div></div>';
+                }).join('') + '</div>';
+            }
+            if (gaps.length) {
+                h += '<div style="border-top:1px solid #2a2a2a;padding-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">'
+                    + '<span style="color:#93c5fd;font-size:12px;font-weight:700;"><i class="fas fa-image" style="margin-right:5px;"></i>Profil incomplet : ' + _escHtml(gaps.join(' · ')) + '</span>'
+                    + (p.accountStatus === 'active' ? '<button type="button" onclick="relanceProfileOne(\'' + String(p.id).replace(/'/g, '') + '\')" style="background:#FFD700;color:#0a0a0a;border:none;border-radius:9px;padding:8px 14px;font-weight:900;font-size:12px;cursor:pointer;"><i class="fas fa-paper-plane" style="margin-right:6px;"></i>Relancer maintenant (notification + e-mail)</button>' : '<span style="color:#999;font-size:11.5px;">Compte en attente : la relance de vérification s’applique.</span>')
+                    + '<span id="svcRelanceMsg" style="font-size:11.5px;color:#999;">' + ((p.profile_reminders && p.profile_reminders.last_email_at) ? 'Dernière relance profil le ' + new Date(p.profile_reminders.last_email_at).toLocaleString('fr-FR') + '.' : '') + '</span>'
+                    + '</div>';
+            }
+            return h;
+        }
         // Ce qui manque, sous le nom (vérification non terminée) ; profil incomplet pour un compte actif.
         var PROFILE_GAP_ADMIN = { prices: 'aucune prestation en ligne', service_photos: 'prestations sans photo', photo: 'sans photo de profil', portfolio: 'portfolio vide' };
         function partnerGapsHtml(p) {
@@ -5431,6 +5560,10 @@
                 if (_partnerVerifFilter !== 'all') {
                     partners = partners.filter(function(p) { return partnerVerifGroupOf(p) === _partnerVerifFilter; });
                 }
+                renderPartnerSvcChips(partners);
+                if (_partnerSvcFilter !== 'all') {
+                    partners = partners.filter(function(p) { return partnerSvcGroupOf(p) === _partnerSvcFilter; });
+                }
                 renderPartnerTradeChips(partners);
                 if (_partnerTradeFilter !== 'all') {
                     partners = partners.filter(function(p) { return partnerTradesOf(p).indexOf(_partnerTradeFilter) !== -1; });
@@ -5482,6 +5615,7 @@
                             '<div class="tag-row">' +
                                 '<span class="tag tag-gold">' + _escHtml(typeLabel) + '</span>' +
                                 partnerSecondaryBadgesHtml(partner) +
+                                (partnerSvcGroupOf(partner) === 'none' ? '<span class="tag tag-red">Aucune prestation</span>' : '<span class="tag tag-line">' + partner.services_online + ' prestation' + (partner.services_online > 1 ? 's' : '') + '</span>') +
                                 partnerStatusTag(partner) +
                             '</div>' +
                             '<div onclick="event.stopPropagation();" style="display:flex;gap:8px;flex-wrap:wrap;">' +
@@ -5587,6 +5721,9 @@
                 '<hr class="border-2 border-black my-6">' +
                 '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-users mr-2"></i>CLIENTS</h3>' +
                 renderPartnerAudienceExtraEditor(partner) +
+                '<hr class="border-2 border-black my-6">' +
+                '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-bolt mr-2"></i>PRESTATIONS</h3>' +
+                partnerServicesAdminHtml(Object.assign({}, (allPartners || []).find(function(x) { return x.id === partner.id; }) || {}, partner)) +
                 '<hr class="border-2 border-black my-6">' +
                 '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-sack-dollar mr-2"></i>REVENUS & COMMISSION GENESIS</h3>' +
                 (financials ?
