@@ -1,6 +1,13 @@
 <!DOCTYPE html>
 <html lang="fr" translate="no">
 <head>
+<script>
+// ADRESSE AVEC DOUBLE BARRE (2026-12-20, vu dans Technique › Erreurs de l’app) : ouverte en
+// https://fagenesis.com//app.html, la page plantait sur history.replaceState(…, location.pathname)
+// (« //app.html » = adresse vers un AUTRE site → SecurityError) et le reste du script s’arrêtait.
+// On recharge une seule fois à l’adresse correcte, avant tout autre script.
+(function(){ try { var p = location.pathname || ''; if (/^\/\/+/.test(p)) location.replace(location.origin + '/' + p.replace(/^\/+/, '') + location.search + location.hash); } catch (e) {} })();
+</script>
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
 <script>
@@ -4651,14 +4658,14 @@ function showApp(){
   try {
     var _urlParams = new URLSearchParams(window.location.search);
     if(_urlParams.get('stripe_return') === '1' || _urlParams.get('stripe_refresh') === '1'){
-      window.history.replaceState(null, '', window.location.pathname);
+      (function(){ try { history.replaceState(null, '', '/' + String(location.pathname || '').replace(/^\/+/, '')); } catch (e) {} })();
       setTimeout(function(){
         nav('partner');
         setTimeout(function(){ _ptnrNav('versements'); }, 500);
       }, 800);
     } else if(_urlParams.get('stripe_payment') === '1'){
       // Retour après redirection Stripe (3DS, virement bancaire, etc.)
-      window.history.replaceState(null, '', window.location.pathname);
+      (function(){ try { history.replaceState(null, '', '/' + String(location.pathname || '').replace(/^\/+/, '')); } catch (e) {} })();
       localStorage.setItem('_fa_recent_payment', String(Date.now()));
       try{ if(localStorage.getItem('_fa_cart_payment_pending')){ localStorage.removeItem('_fa_cart_payment_pending'); APP_CART=[]; _saveCart(); } }catch(e){}
       setTimeout(function(){
@@ -15987,7 +15994,7 @@ function _promptLoginForPendingLink(){
   // Lien ouvert dans un onglet où l'app est déjà chargée (seule la partie # change, pas de rechargement).
   window.addEventListener('hashchange', function(){
     var h=(location.hash||'').slice(1);
-    if(_openResetFromLink(h) && history.replaceState) history.replaceState(null, '', location.pathname);
+    if(_openResetFromLink(h) && history.replaceState) (function(){ try { history.replaceState(null, '', '/' + String(location.pathname || '').replace(/^\/+/, '')); } catch (e) {} })();
   });
 })();
 
@@ -20042,11 +20049,11 @@ if('serviceWorker' in navigator){
   }catch(e){}
   if(!_initHash) return;
   if(typeof _openResetFromLink === 'function' && _openResetFromLink(_initHash)){
-    if(history.replaceState) history.replaceState(null, '', window.location.pathname);
+    if(history.replaceState) (function(){ try { history.replaceState(null, '', '/' + String(location.pathname || '').replace(/^\/+/, '')); } catch (e) {} })();
     return;
   }
   window._pendingDeepLinkHash = _initHash;
-  if(history.replaceState) history.replaceState(null, '', window.location.pathname);
+  if(history.replaceState) (function(){ try { history.replaceState(null, '', '/' + String(location.pathname || '').replace(/^\/+/, '')); } catch (e) {} })();
 })();
 
 // Extend nav() to handle partner tab logic
