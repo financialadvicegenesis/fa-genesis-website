@@ -27281,6 +27281,10 @@ app.get('/api/admin/partners', (req, res) => {
             safe.verif_missing = _vm ? (_vm.ready ? ['l’envoi de votre dossier'] : _vm.short) : [];
             safe.profile_gaps = p.accountStatus === 'active' ? partnerProfileGaps(p) : [];
             safe.services_online = (p.services || []).filter(function(s) { return s && s.active !== false; }).length;
+            // Visible côté client = même règle que l'annuaire : compte actif non masqué + au moins une prestation
+            // active pour la catégorie du client (étudiant, particulier, entreprise). Un client ne voit que les
+            // prestations de SA catégorie : le nombre de prestataires visibles dépend donc de qui regarde.
+            safe.visible_audiences = (partnerIsListed(p) && !p.is_test) ? CLIENT_AUDIENCES.filter(function(a) { return scopePartnerForAudience(p, a).services.length > 0; }) : [];
             safe.profile_relance_ok = safe.profile_gaps.length > 0 && partnerIsListed(p) && !p.is_test;
             safe.profile_last_email_at = (p.profile_reminders && p.profile_reminders.last_email_at) || null;
             return safe;

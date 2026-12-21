@@ -1785,6 +1785,7 @@
                 </div>
                 <!-- Prestataires par prestations (2026-12-20) : sans prestation = invisibles des clients -->
                 <div class="mb-4" id="partnerSvcWrap" style="display:none;">
+                    <div id="partnerVisibleLine" style="font-size:12.5px;color:#ccc;margin-bottom:8px;"></div>
                     <div class="trade-chips" id="partnerSvcChips" role="group" aria-label="Filtrer par prestations"></div>
                     <div class="trade-focus" id="partnerSvcFocus" style="display:none;"></div>
                 </div>
@@ -5884,6 +5885,13 @@
                 var on = _partnerSvcFilter === k;
                 return '<button type="button" class="trade-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" title="' + _escHtml(title) + '" onclick="setPartnerSvc(\'' + k + '\')">'
                     + (color ? '<span class="chip-dot" style="background:' + color + ';"></span>' : '') + _escHtml(label) + ' <b>' + count + '</b></button>';
+            }
+            var vl = document.getElementById('partnerVisibleLine');
+            if (vl) {
+                var va = { any: 0, etudiant: 0, particulier: 0, entreprise: 0 };
+                (list || []).forEach(function(p) { var a = p.visible_audiences || []; if (a.length) va.any++; a.forEach(function(x) { va[x]++; }); });
+                vl.innerHTML = '<b style="color:#FFD700;">' + va.any + '</b> prestataire' + (va.any > 1 ? 's' : '') + ' visible' + (va.any > 1 ? 's' : '') + ' côté client · un client ne voit que les prestations de sa catégorie : '
+                    + va.etudiant + ' pour les étudiants, ' + va.particulier + ' pour les particuliers, ' + va.entreprise + ' pour les entreprises';
             }
             var h = chip('all', 'Toutes les prestations', (list || []).length, 'Tous les prestataires de la liste', '');
             PARTNER_SVC_GROUPS.forEach(function(g) { h += chip(g.k, g.label, n[g.k], g.title, g.color); });
