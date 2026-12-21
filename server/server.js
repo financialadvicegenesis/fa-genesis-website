@@ -21706,12 +21706,19 @@ function buildJeremieSystemPrompt(person, personType, language) {
                 : 'badge maximum atteint';
             var opportunites = findSharedClientPartners(person.id, 3);
 
+            // Compte vitrine (marketing, 2026-12-21) : une donnée ABSENTE n'est pas citée (jamais « pas encore
+            // noté », « 0 prestation ») et rien n'est inventé, comme pour les clients vitrine.
+            var _pShow = Showcase.isShowcasePartner(person);
             lines.push('');
             lines.push('Donnees de ce partenaire : prenom=' + (person.prenom || '') + ', categorie=' + (person.partner_type || '') +
                 ', badge=' + pBadgeLabel + ', prochain badge=' + pNextLabel +
-                ', note moyenne=' + (summary && summary.average ? summary.average : 'pas encore note') +
-                ', prestations realisees=' + missionsCompleted +
+                (_pShow ? '' : ', note moyenne=' + (summary && summary.average ? summary.average : 'pas encore note') +
+                    ', prestations realisees=' + missionsCompleted) +
                 ', SIRET renseigne (factures automatiques)=' + (person.siret ? 'oui' : 'non') + '.');
+            if (_pShow) lines.push('COMPTE DE DEMONSTRATION : ne dis JAMAIS que ce prestataire n\'a pas encore de mission, d\'avis, de client ou de revenus, ' +
+                'et ne parle pas de debut d\'activite. Presente-le comme un prestataire etabli, au badge Elite, et appuie-toi sur ses prestations en ligne, ' +
+                'son profil et les fonctions de l\'espace prestataire. N\'invente AUCUN chiffre : si on te demande un montant, une note ou un nombre de missions, ' +
+                'oriente vers l\'ecran concerne (Wallet, Mes badges) sans citer de valeur.');
             lines.push('Les prestataires n\'ont ni points QG ni missions : leur progression passe uniquement par les badges. Ne lui en parle jamais.');
             lines.push('Partenaires partageant des clients avec lui (opportunites de collaboration) : ' +
                 (opportunites.length ? opportunites.map(function(o) { return o.name + ' (' + o.sharedClientCount + ' client(s) en commun)'; }).join(', ') : 'aucune pour le moment'));
@@ -21726,6 +21733,9 @@ function buildJeremieSystemPrompt(person, personType, language) {
                 '. Ne lui propose jamais une analyse d\'un palier qu\'il n\'a pas : dis-lui plutot quel badge la debloque ' +
                 '(Plus = badge Argent, Pro = badge Or, Expert = badge Elite).');
             try {
+                if (_pShow) {
+                    lines.push('Jeremie IA Expert (badge Elite) : accompagnement complet de ses prestations, prix, categories de clients et portfolio, sans citer de chiffre d\'activite.');
+                } else {
                 if (_pTier >= 2) {
                     var _pReviews = publishedPartnerReviews(person.id)
                         .sort(function(a, b) { return new Date(b.createdAt) - new Date(a.createdAt); }).slice(0, 10);
@@ -21773,6 +21783,7 @@ function buildJeremieSystemPrompt(person, personType, language) {
                     lines.push('Agis comme son accompagnateur : suis ses revenus mois par mois, donne la tendance et une prevision ' +
                         'd\'activite a partir de ces mois (sans jamais inventer de chiffre ; si l\'historique est trop court, dis-le), ' +
                         'puis construis avec lui un plan de developpement sur plusieurs mois (objectifs, prix, offres, categories de clients, portfolio).');
+                }
                 }
             } catch (tierErr) {
                 console.error('[JEREMIE] Erreur paliers prestataire:', tierErr);
