@@ -2859,7 +2859,7 @@ body.jt-on .jeremie-think-layer{opacity:1;}
 <script src="app-i18n.js?v=20261018c"></script>
 <script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient chargés à chaque
    ouverture de l'app (web et applis natives). Changer de langue recharge la page (AppI18n.setAppLanguage). */
-(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261220b"><\/script>');})();</script>
+(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261221a"><\/script>');})();</script>
 <!-- Détecteur de liens externes / coordonnées : MÊME fichier que le serveur (server/link-guard.js),
      pour que l'app refuse exactement ce que le serveur refuse. Facultatif côté app : s'il ne
      charge pas, le serveur bloque quand même (voir les gardes `window.LinkGuard`). -->
@@ -18301,6 +18301,9 @@ function _pvDocRow(kind, v, locked){
     h += '<a class="ptnr-link-btn" style="display:inline-block;padding:8px 0 0;text-align:left;width:auto;text-decoration:none;" href="https://avis-situation-sirene.insee.fr/" target="_blank" rel="noopener noreferrer" onclick="return openInBrowser(this.href)"><i class="fa-solid fa-arrow-up-right-from-square" style="margin-right:5px;"></i><span>Obtenir mon avis de situation SIRENE</span></a>';
   }
   h += '<div class="pv-doc-actions">'+btn+'<span class="pv-doc-progress" id="pv-prog-'+kind+'"></span></div>';
+  if((kind === 'face_video' || kind === 'selfie') && !locked && _pvCamState !== false){
+    h += '<button type="button" class="ptnr-link-btn" style="padding:8px 0 0;text-align:left;width:auto;font-size:12px;" onclick="_ptnrVerifPick(\''+kind+'\', true)">L’application se ferme quand je filme ? '+(kind === 'face_video' ? 'Filmez avec l’appareil photo du téléphone, puis choisissez la vidéo ici.' : 'Prenez la photo avec l’appareil photo du téléphone, puis choisissez-la ici.')+'</button>';
+  }
   if(kind === 'activity'){
     if(locked){ if(v.activity_proof) h += '<div class="pv-doc-hint" style="margin-top:8px;color:#ccc;" data-i18n-skip>'+_escHtml(v.activity_proof)+'</div>'; }
     else h += '<textarea id="pv-activity-proof" class="ptnr-input" rows="3" maxlength="1000" placeholder="Ou décrivez votre activité avec au moins un lien : vos travaux, votre page professionnelle, vos références clients…" oninput="_pvActivityDraft=this.value;_pvRefreshSubmitState()" style="margin:10px 0 0;resize:vertical;"></textarea>';
@@ -18417,7 +18420,7 @@ function _pvSetIdType(t){
     else showToast('Erreur', (d && d.error) || 'Réessayez.', 'error');
   }).catch(function(){ showToast('Erreur de connexion', 'Vérifiez votre connexion et réessayez.', 'error'); });
 }
-function _ptnrVerifPick(kind){
+function _ptnrVerifPick(kind, fromLibrary){
   if(_ptnrVerifBusy) return;
   if((kind === 'identity' || kind === 'identity_back') && _ptnrVerif && !_ptnrVerif.id_doc_type){
     showToast('Quelle pièce envoyez-vous ?', 'Choisissez d’abord : carte d’identité, titre de séjour ou passeport.', 'info');
@@ -18427,6 +18430,8 @@ function _ptnrVerifPick(kind){
   var inp = document.getElementById(kind === 'selfie' ? 'ptnr-verif-selfie' : (kind === 'face_video' ? 'ptnr-verif-video' : 'ptnr-verif-file'));
   if(!inp) return;
   inp.value = '';
+  // « Choisir depuis ma galerie » : sans caméra intégrée, pour les téléphones où l’app redémarre pendant le film.
+  if(fromLibrary){ inp.removeAttribute('capture'); inp.click(); return; }
   // Le clic doit partir tout de suite (geste de l'utilisateur) : l'état de la caméra est connu
   // d'avance (vérifié à l'affichage de l'écran, voir _ptnrRenderVerification).
   var _C = window.Capacitor;
@@ -24288,7 +24293,8 @@ function _cropScaled(src, w, h, max){
 function _cropPrepare(img, outSize){
   var W = img.naturalWidth, H = img.naturalHeight;
   if(!(W > 0 && H > 0)) return null;
-  var work = _cropScaled(img, W, H, Math.min(4096, Math.max(1600, (outSize || 800) * 4)));
+  // Plafond 2400 px (et non 4096) : une photo de 50 Mpx faisait redémarrer l’app sur un téléphone modeste.
+  var work = _cropScaled(img, W, H, Math.min(2400, Math.max(1600, (outSize || 800) * 2)));
   var prev = Math.max(work.width, work.height) > 2048 ? _cropScaled(work, work.width, work.height, 2048) : work;
   return { work: work, preview: prev, blur: _cropScaled(prev, prev.width, prev.height, 40), w: work.width, h: work.height };
 }
