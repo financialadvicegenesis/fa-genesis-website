@@ -76,6 +76,60 @@ var DEMO = {
         ]
     }
 };
+// ── PRESTATAIRES VITRINE (2026-12-21) : un indépendant / freelance et une entreprise, pour filmer
+// l'espace prestataire. Jamais proposés aux clients (partnerIsListed les exclut), toujours is_test,
+// badge Élite lu à la volée (getPartnerBadge), aucune mission, avis ni versement enregistrés.
+var PARTNER_ACCOUNTS = [
+    { key: 'freelance', label: 'Indépendant / freelance', email: 'vitrine.freelance@' + DOMAIN, prenom: 'Inès', nom: 'Vitrine',
+      partner_type: 'photographer', city: 'Montpellier', legal_profile: 'micro', business_kind: 'independent',
+      bio: 'Photographe indépendante : portraits, reportages d’événements et photos de produits. Livraison rapide, retouches incluses.',
+      services: [
+        { label: 'Shooting portrait professionnel', price: 150, audience: 'particulier', description: 'Séance de 1 h, 10 photos retouchées livrées en haute définition.', features: ['1 h de séance', '10 photos retouchées', 'Livraison sous 5 jours'], payment_mode: 'deposit_balance', deposit_pct: 30 },
+        { label: 'Portrait étudiant (CV et LinkedIn)', price: 80, audience: 'etudiant', description: 'Un portrait soigné pour votre CV et vos réseaux professionnels.', features: ['30 min de séance', '5 photos retouchées'], payment_mode: 'single' },
+        { label: 'Reportage événement d’entreprise', price: 450, audience: 'entreprise', description: 'Couverture photo de votre événement, galerie livrée sous 7 jours.', features: ['Jusqu’à 3 h', '60 photos retouchées', 'Galerie en ligne'], payment_mode: 'deposit_balance', deposit_pct: 30 }
+      ] },
+    { key: 'agence', label: 'Entreprise', email: 'vitrine.agence@' + DOMAIN, prenom: 'Nora', nom: 'Vitrine',
+      partner_type: 'community_manager', city: 'Paris', legal_profile: 'company', business_kind: 'company', company: 'Agence Vitrine', representative: 'Nora Vitrine',
+      bio: 'Agence de communication : gestion des réseaux sociaux, identité visuelle et sites vitrines pour les petites entreprises.',
+      services: [
+        { label: 'Gestion de vos réseaux sociaux (1 mois)', price: 650, audience: 'entreprise', description: 'Calendrier éditorial, création des publications et suivi des résultats.', features: ['12 publications', 'Calendrier éditorial', 'Bilan mensuel'], payment_mode: 'installments', installment_count: 2 },
+        { label: 'Identité visuelle complète', price: 900, audience: 'entreprise', description: 'Logo, couleurs, typographies et kit réseaux sociaux.', features: ['Logo et déclinaisons', 'Charte graphique', 'Kit réseaux sociaux'], payment_mode: 'deposit_balance', deposit_pct: 40 },
+        { label: 'Pack réseaux sociaux pour particuliers', price: 200, audience: 'particulier', description: 'Un profil professionnel clair et cohérent sur 2 réseaux.', features: ['Optimisation de 2 profils', '5 visuels'], payment_mode: 'single' },
+        { label: 'Audit de présence en ligne', price: 0, pricing_type: 'quote', audience: 'entreprise', description: 'Analyse de votre présence en ligne et plan d’action sur devis.', features: [], payment_mode: 'single' }
+      ] }
+];
+var PARTNER_EMAILS = PARTNER_ACCOUNTS.map(function (a) { return a.email; });
+function isShowcasePartnerEmail(email) { return PARTNER_EMAILS.indexOf(String(email || '').toLowerCase()) !== -1; }
+// Prestataire RÉELLEMENT marqué vitrine par l'admin (drapeau + adresse vitrine).
+function isShowcasePartner(p) { return !!p && p.showcase === true && isShowcasePartnerEmail(p.email); }
+
+function applyShowcasePartner(p, def, nowIso, termsVersion, contractVersion) {
+    p.showcase = true; p.showcase_key = def.key; p.is_test = true;
+    if (!p.test_marked_at) p.test_marked_at = nowIso;
+    p.accountStatus = 'active';
+    p.partner_type = def.partner_type; p.city = def.city; p.bio = def.bio; p.country = 'France';
+    p.company = def.company || '';
+    p.contract_signed = true; p.contract_signed_at = p.contract_signed_at || nowIso; p.contract_version = contractVersion;
+    p.commission_terms_accepted_at = p.commission_terms_accepted_at || nowIso; p.commission_terms_version = termsVersion;
+    p.verification_grandfathered = true;
+    p.verification = { status: 'verified', docs: {}, legal_profile: def.legal_profile, business_kind: def.business_kind, level: 'business',
+        company_name: def.company || undefined, representative: def.representative || undefined, siret_check: { status: 'showcase' }, verified_at: p.verification && p.verification.verified_at || nowIso };
+    p.updatedAt = nowIso;
+    return p;
+}
+function newPartner(def, id, hashedPassword, nowIso, svcId, termsVersion, contractVersion) {
+    var p = {
+        id: id, prenom: def.prenom, nom: def.nom, email: def.email, telephone: '', password: hashedPassword,
+        partner_type: def.partner_type, partner_type_other: '', services: def.services.map(function (s) {
+            return { id: svcId(), category: def.partner_type, label: s.label, description: s.description, price: s.price, pricing_type: s.pricing_type || 'fixed', active: true,
+                audience: s.audience, discount_pct: null, discount_ends_at: null, discount_since: null, image: '', features: (s.features || []).slice(),
+                payment_mode: s.payment_mode || 'single', deposit_pct: s.deposit_pct || null, installment_count: s.installment_count || null };
+        }),
+        sessionToken: null, founderBadge: false, referredBy: null, createdAt: nowIso, lastLogin: null, createdBy: 'showcase', signup_flags: []
+    };
+    return applyShowcasePartner(p, def, nowIso, termsVersion, contractVersion);
+}
+
 var EMAILS = ACCOUNTS.map(function (a) { return a.email; });
 
 // Test rapide (aucune lecture de fichier) : l'adresse est-elle celle d'un compte vitrine ?
@@ -162,5 +216,9 @@ module.exports = {
     isShowcaseEmail: isShowcaseEmail,
     demoFor: demoFor,
     applyShowcase: applyShowcase,
-    newUser: newUser
+    newUser: newUser,
+    PARTNER_ACCOUNTS: PARTNER_ACCOUNTS,
+    isShowcasePartner: isShowcasePartner,
+    applyShowcasePartner: applyShowcasePartner,
+    newPartner: newPartner
 };

@@ -15370,6 +15370,45 @@ app.post('/api/admin/showcase-accounts', async function(req, res) {
         res.status(500).json({ ok: false, error: 'Erreur serveur' });
     }
 });
+// ── PRESTATAIRES VITRINE (2026-12-21) : indépendant + entreprise, mêmes règles que les clients vitrine.
+function _showcasePartnerRow(def, p) {
+    return { key: 'p:' + def.key, label: def.label, email: def.email, exists: !!p, id: p ? p.id : null, kind: 'partner',
+             partner_type: def.partner_type, services: p ? (p.services || []).length : def.services.length,
+             badge: p ? getPartnerBadge(p) : null, last_login: p ? (p.lastLogin || null) : null, company: def.company || null };
+}
+app.get('/api/admin/showcase-partners', function(req, res) {
+    try {
+        var ps = loadPartners();
+        res.json({ ok: true, accounts: Showcase.PARTNER_ACCOUNTS.map(function(def) {
+            return _showcasePartnerRow(def, ps.find(function(x) { return String(x.email || '').toLowerCase() === def.email; }));
+        }) });
+    } catch (e) { console.error('[VITRINE] Erreur:', e); res.status(500).json({ ok: false, error: 'Erreur serveur' }); }
+});
+app.post('/api/admin/showcase-partners', async function(req, res) {
+    try {
+        var want = Array.isArray((req.body || {}).keys) ? req.body.keys : null;
+        var ps = loadPartners(), nowIso = new Date().toISOString(), out = [];
+        for (var i = 0; i < Showcase.PARTNER_ACCOUNTS.length; i++) {
+            var def = Showcase.PARTNER_ACCOUNTS[i];
+            var p = ps.find(function(x) { return String(x.email || '').toLowerCase() === def.email; });
+            if (p && (!want || want.indexOf(def.key) === -1)) continue;
+            var pwd = Showcase.generatePassword();
+            var hash = await bcrypt.hash(pwd, await bcrypt.genSalt(10));
+            if (p) {
+                p.password = hash; p.sessionToken = null;
+                Showcase.applyShowcasePartner(p, def, nowIso, 'v8-2026', 'v8-2026');
+            } else {
+                p = Showcase.newPartner(def, 'PTN-' + uuidv4().split('-')[0].toUpperCase(), hash, nowIso, function() { return 'SVC-' + uuidv4().split('-')[0]; }, 'v8-2026', 'v8-2026');
+                ps.push(p);
+            }
+            out.push(Object.assign(_showcasePartnerRow(def, p), { password: pwd }));
+        }
+        savePartners(ps);
+        console.log('[VITRINE] ' + out.length + ' prestataire(s) vitrine créé(s) ou réinitialisé(s)');
+        res.set('Cache-Control', 'no-store');
+        res.json({ ok: true, accounts: out });
+    } catch (e) { console.error('[VITRINE] Erreur:', e); res.status(500).json({ ok: false, error: 'Erreur serveur' }); }
+});
 // Trois modes de l'expert marketing (2026-12-01) : weekly = 3 actions de la semaine ; content = plan
 // de contenu réseaux sociaux (5 contenus scénarisés) ; question = conseil sur une question libre.
 var GROWTH_KINDS = ['weekly', 'content', 'question'];
@@ -18600,7 +18639,7 @@ function cleanupPartnerContactCities() {
 }
 
 function partnerIsListed(p) {
-    return !!p && p.accountStatus === 'active' && !PartnerVerif.isHiddenForVerification(p) && !Commission.pausedForTerms(p);
+    return !!p && p.accountStatus === 'active' && !PartnerVerif.isHiddenForVerification(p) && !Commission.pausedForTerms(p) && !Showcase.isShowcasePartner(p);
 }
 
 function _verifLocked(v) { return !!v && (v.status === 'submitted' || v.status === 'verified'); }
@@ -20233,6 +20272,7 @@ const PARTNER_BADGE_TIERS = [
 function getPartnerBadge(partner, ratingSummary, missionsCompleted) {
     if (!partner) return null;
     if (partner.founderBadge === true) return 'fondateur';
+    if (Showcase.isShowcasePartner(partner)) return 'elite';   // compte vitrine (marketing) : lu à la volée, rien d'enregistré
     const summary = ratingSummary || getPartnerRatingSummary(partner.id);
     const missions = typeof missionsCompleted === 'number' ? missionsCompleted : getPartnerMissionsCompleted(partner.id);
     for (const tier of PARTNER_BADGE_TIERS) {
@@ -20243,6 +20283,7 @@ function getPartnerBadge(partner, ratingSummary, missionsCompleted) {
 
 // Progression vers le palier suivant : deux conditions a remplir (missions ET note), le pourcentage retenu est le plus bas des deux
 function getPartnerBadgeProgress(partner, ratingSummary, missionsCompleted) {
+    if (Showcase.isShowcasePartner(partner)) return { currentBadge: 'elite', nextBadge: null, missionsCurrent: 100, missionsTarget: 100, ratingCurrent: 5, ratingTarget: 5, percent: 100 };
     const summary = ratingSummary || getPartnerRatingSummary(partner.id);
     const missions = typeof missionsCompleted === 'number' ? missionsCompleted : getPartnerMissionsCompleted(partner.id);
     const currentBadge = getPartnerBadge(partner, summary, missions);
