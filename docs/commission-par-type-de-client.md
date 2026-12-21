@@ -34,3 +34,12 @@ Version 8 : article 3 = commission selon le type de client, taux indiqué avant 
 - Bandeau du site : « Commission de 5 à 15 % selon le client, sans abonnement ».
 - Écran prestataire avant d'accepter une mission : « Montant payé par le client / Commission GENESIS (x %) / Votre net ».
 - Traductions des 9 langues : à relire par un locuteur si possible.
+
+## Passage du 5 % au barème : préavis et acceptation (2026-12-21)
+Les prestataires qui ont signé v4 à v7 ont accepté « 5 % fixe » ; l'article 5 leur promet un préavis de 30 jours pour tout changement tarifaire majeur. Mécanisme construit :
+- **Date d'entrée en vigueur** : `effective_from` dans `server/commission-rates.json` (`null` tant qu'elle n'est pas fixée). Sans date, TOUT le monde reste à `legacy_pct` (5 %).
+- **Taux par prestataire** : le barème s'applique seulement si la date est passée ET si le prestataire a accepté (`commission_terms_accepted_at`). Un prestataire qui n'accepte pas reste à 5 % (option prudente). Les missions déjà créées gardent leur taux (figé sur le dispatch).
+- **Acceptation** : en signant le contrat v8 (nouveaux inscrits) ou par la bannière « J'accepte la nouvelle commission » de l'espace prestataire (`POST /api/partner/commission-terms/accept`, refusé si le contrat n'est pas signé). La bannière n'apparaît que si une date est fixée.
+- **Suivi admin** : Prestataires → puces « Barème accepté / non accepté », étiquette sur la fiche, ligne de synthèse (date, acceptations, qui reste à 5 %) via `GET /api/admin/commission-terms`.
+- **Non construit** : rendre l'acceptation obligatoire avant de mettre une prestation en ligne.
+- **Mise en service** : fixer `effective_from` (≥ 30 jours après l'envoi du préavis), envoyer le préavis (`docs/preavis-commission-email.md`, brouillon non envoyé), puis fusionner. Ne rien déployer sans accord.

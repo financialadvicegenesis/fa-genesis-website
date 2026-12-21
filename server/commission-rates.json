@@ -1,7 +1,9 @@
 {
-  "_comment": "Barème de la commission GENESIS selon le type de client qui paie la mission (en %). Seul fichier à modifier pour changer un taux.",
+  "_comment": "Barème de la commission GENESIS selon le type de client qui paie la mission (en %). effective_from : date d'entrée en vigueur (ISO, au moins 30 jours après le préavis, contrat de partenariat art. 5 point 5) ; tant qu'elle est vide, ou pour un prestataire qui n'a pas accepté le contrat v8, la commission reste legacy_pct.",
   "etudiant": 5,
   "particulier": 10,
   "entreprise": 15,
-  "default": "particulier"
+  "default": "particulier",
+  "legacy_pct": 5,
+  "effective_from": null
 }

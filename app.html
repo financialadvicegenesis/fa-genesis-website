@@ -2859,7 +2859,7 @@ body.jt-on .jeremie-think-layer{opacity:1;}
 <script src="app-i18n.js?v=20261018c"></script>
 <script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient chargés à chaque
    ouverture de l'app (web et applis natives). Changer de langue recharge la page (AppI18n.setAppLanguage). */
-(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261221b"><\/script>');})();</script>
+(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261221c"><\/script>');})();</script>
 <!-- Détecteur de liens externes / coordonnées : MÊME fichier que le serveur (server/link-guard.js),
      pour que l'app refuse exactement ce que le serveur refuse. Facultatif côté app : s'il ne
      charge pas, le serveur bloque quand même (voir les gardes `window.LinkGuard`). -->
@@ -3847,6 +3847,9 @@ function _genesisVersionFooter(){
           <div class="ptnr-notif-txt" id="ptnr-verif-bar-txt"></div>
           <button class="ptnr-notif-btn" onclick="_ptnrNav('verification')">Vérifier</button>
         </div>
+
+        <!-- Nouvelle commission selon le client (préavis + acceptation du contrat v8, 2026-12-21) -->
+        <div id="ptnr-comm-bar" style="display:none;background:rgba(255,215,0,.07);border:1px solid rgba(255,215,0,.35);border-radius:14px;padding:14px 16px;margin:0 0 12px;"></div>
 
         <!-- Push notification bar (shown if not subscribed) -->
         <div class="ptnr-notif-bar" id="ptnr-notif-bar" style="display:none;">
@@ -18128,6 +18131,42 @@ function _pvSiretStatusHtml(d){
 }
 
 // ── Bandeau de l'accueil ──
+// ── Nouvelle commission selon le client : préavis et acceptation du contrat v8 (2026-12-21) ──
+// La bannière n'existe que si une date d'entrée en vigueur est fixée et que le prestataire n'a pas encore accepté.
+var _ptnrCommTerms = null;
+function _ptnrLoadCommissionTerms(){
+  _ptnrFetch('/api/partner/commission-terms').then(function(d){
+    if(d && d.terms){ _ptnrCommTerms = d.terms; _ptnrRenderCommissionBar(); }
+  }).catch(function(){});
+}
+function _ptnrRenderCommissionBar(){
+  var bar = document.getElementById('ptnr-comm-bar'), t = _ptnrCommTerms;
+  if(!bar) return;
+  if(!t || !t.announced || !t.needs_acceptance){ bar.style.display = 'none'; bar.innerHTML = ''; return; }
+  var r = t.rates || {}, row = 'display:flex;justify-content:space-between;gap:12px;font-size:13px;margin:3px 0;';
+  var d = t.effective_from ? new Date(t.effective_from).toLocaleDateString('fr-FR', {day:'numeric', month:'long', year:'numeric'}) : '';
+  bar.innerHTML = '<div style="font-weight:800;color:var(--yellow);font-size:14px;margin-bottom:6px;"><i class="fa-solid fa-percent" style="margin-right:6px;"></i><span>Nouvelle commission à partir du</span> <span data-i18n-skip>'+_escHtml(d)+'</span></div>'
+    + '<div style="font-size:13px;color:#ddd;margin-bottom:6px;">La commission s’adapte à chaque clientèle :</div>'
+    + '<div style="background:rgba(255,255,255,.04);border-radius:10px;padding:8px 12px;margin-bottom:8px;">'
+    + '<div style="'+row+'"><span>Étudiant vérifié</span><b data-i18n-skip>'+r.etudiant+' %</b></div>'
+    + '<div style="'+row+'"><span>Particulier</span><b data-i18n-skip>'+r.particulier+' %</b></div>'
+    + '<div style="'+row+'"><span>Entreprise</span><b data-i18n-skip>'+r.entreprise+' %</b></div></div>'
+    + '<div style="font-size:12px;color:#bbb;line-height:1.5;margin-bottom:6px;">Pour l’appliquer à votre compte, acceptez le nouveau contrat. Sans acceptation, votre commission reste inchangée.</div>'
+    + '<div style="font-size:12px;color:#bbb;line-height:1.5;margin-bottom:10px;">Vous pouvez aussi mettre fin à votre contrat sans pénalité avant cette date : contactez-nous depuis l’aide de l’application.</div>'
+    + '<div id="ptnr-comm-article" style="display:none;font-size:12px;color:#ccc;line-height:1.55;background:rgba(0,0,0,.25);border-radius:10px;padding:10px 12px;margin-bottom:10px;" data-i18n-skip><b>'+_escHtml(t.article_title||'')+'</b><br>'+_escHtml(t.article||'')+'</div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;">'
+    + '<button type="button" class="ptnr-notif-btn" style="background:transparent;border:1px solid rgba(255,215,0,.5);color:var(--yellow);" onclick="var a=document.getElementById(\'ptnr-comm-article\');a.style.display=a.style.display===\'none\'?\'block\':\'none\'">Lire l’article 3 du contrat</button>'
+    + '<button type="button" id="ptnr-comm-accept" class="ptnr-notif-btn" onclick="_ptnrAcceptCommissionTerms(this)">J’accepte la nouvelle commission</button></div>';
+  bar.style.display = 'block';
+}
+function _ptnrAcceptCommissionTerms(btn){
+  if(btn){ btn.disabled = true; }
+  _ptnrFetch('/api/partner/commission-terms/accept','POST',{}).then(function(d){
+    if(d && d.terms){ _ptnrCommTerms = d.terms; _ptnrRenderCommissionBar(); showToast('Commission acceptée', 'Merci, votre acceptation est enregistrée.', 'success'); }
+    else { if(btn) btn.disabled = false; showToast('Acceptation impossible', (d && d.error) || 'Réessayez.', 'error'); }
+  }).catch(function(){ if(btn) btn.disabled = false; showToast('Acceptation impossible', 'Vérifiez votre connexion et réessayez.', 'error'); });
+}
+
 function _ptnrUpdateVerifBar(){
   var bar = document.getElementById('ptnr-verif-bar'), txt = document.getElementById('ptnr-verif-bar-txt');
   var pendingBar = document.getElementById('ptnr-pending-bar');
@@ -18626,6 +18665,7 @@ function _ptnrShowDash(){
     var pendingBar = document.getElementById('ptnr-pending-bar'); if(pendingBar) pendingBar.style.display = (p.accountStatus === 'pending') ? 'flex' : 'none';
     if(p.accountStatus === 'pending') _ptnrStartStatusPoll(); else _ptnrStopStatusPoll();
     _ptnrUpdateVerifBar();
+    _ptnrLoadCommissionTerms();
     _ptnrFetch('/api/partner/verification').then(function(d){ if(d && d.verification){ _ptnrVerif = d.verification; _ptnrUpdateVerifBar(); } }).catch(function(){});
     _ptnrFetch('/api/partner/reputation').then(function(data){
       _ptnrLastRepData = data;

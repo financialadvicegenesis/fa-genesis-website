@@ -748,6 +748,7 @@ module.exports = {
     partnershipVersionFor,
     partnershipClauses,
     generateServiceContractHtml,
+    translateText: translateServerText,
     generatePdfBuffer,
     CONTRACT_VERSION,
     CONTRACTS_FILE

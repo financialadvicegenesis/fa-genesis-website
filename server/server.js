@@ -1673,7 +1673,7 @@ function createPartnerServiceDispatch(order) {
         // Taux selon le type de client qui paie (étudiant vérifié, particulier, entreprise), figé sur le dispatch.
         var partner = getPartnerById(order.partner_id);
         var _commClientType = commissionClientTypeOfEmail(order.client_info && order.client_info.email);
-        var _faPct = Commission.pctFor(_commClientType);
+        var _faPct = Commission.pctFor(_commClientType, partner);
         var partnerPct = 100 - _faPct;
         // Si une réduction bienvenue a été absorbée par GENESIS, le partenaire est payé
         // sur le prix plein (avant réduction). La différence est à la charge de GENESIS.
@@ -20903,16 +20903,16 @@ function commissionClientTypeOfEmail(email) {
     var user = e ? loadUsers().find(function(u) { return String(u.email || '').toLowerCase() === e; }) : null;
     return Commission.clientTypeFor(user, ClientCo.isStudentVerified);
 }
-function commissionPctForClientEmail(email) { return Commission.pctFor(commissionClientTypeOfEmail(email)); }
-// Part du prestataire (%) quand un ancien dispatch n'a pas de partner_pct : barème par défaut.
-function defaultPartnerPct() { return 100 - Commission.pctFor(); }
+function commissionPctForClientEmail(email, partner) { return Commission.pctFor(commissionClientTypeOfEmail(email), partner); }
+// Part du prestataire (%) quand un ancien dispatch n'a pas de partner_pct : ancien taux.
+function defaultPartnerPct() { return 100 - Commission.legacyPct(); }
 // Taux d'une commande : celui figé sur son dispatch au paiement, sinon recalculé d'après le client.
 function commissionPctForOrder(order) {
-    if (!order) return Commission.pctFor();
+    if (!order) return Commission.legacyPct();
     var d = loadDispatches().find(function(x) { return x.order_id === order.id && x.partner_pct != null; });
     if (d) return 100 - d.partner_pct;
     var ci = order.client_info || {};
-    return commissionPctForClientEmail(ci.email || order.client_email || order.user_email);
+    return commissionPctForClientEmail(ci.email || order.client_email || order.user_email, order.partner_id ? getPartnerById(order.partner_id) : null);
 }
 
 function getBenefitsForBadge(badge) {
@@ -24601,7 +24601,7 @@ app.get('/api/partner/requests', authenticatePartner, function(req, res) {
                 // en attente et non payée — un prestataire pouvait le lire et contacter le client hors
                 // GENESIS. L'app prestataire ne s'en sert pas : retiré.
                 var _reqEmail = String(r.client_email || '').toLowerCase();
-                out.commission_pct = Commission.pctFor(Commission.clientTypeFor(_usersForRate.find(function(u) { return String(u.email || '').toLowerCase() === _reqEmail; }), ClientCo.isStudentVerified));
+                out.commission_pct = Commission.pctFor(Commission.clientTypeFor(_usersForRate.find(function(u) { return String(u.email || '').toLowerCase() === _reqEmail; }), ClientCo.isStudentVerified), req.partner);
                 delete out.client_email;
                 out.audience = requestAudience(r, allRequestsForPtnr);
                 out.dispatch_id = dispatchForReq ? dispatchForReq.id : null;
@@ -25955,6 +25955,11 @@ app.post('/api/partner/contract/sign', authenticatePartner, function(req, res) {
         partners[idx].contract_signature_name = signatureName;
         partners[idx].contract_version = signVersion;
         partners[idx].contract_commission_rates = Commission.rates();
+        // Contrat v8 signé = nouveau barème accepté (les contrats v4 à v7 disent « commission fixe de 5 % »).
+        if (['v4-2026', 'v5-2026', 'v6-2026', 'v7-2026'].indexOf(signVersion) === -1) {
+            partners[idx].commission_terms_accepted_at = now;
+            partners[idx].commission_terms_version = signVersion;
+        }
         partners[idx].contract_signature_ip = signIp;
         partners[idx].contract_id = contractId;
         partners[idx].updatedAt = now;
@@ -27307,6 +27312,7 @@ app.get('/api/admin/partners', (req, res) => {
             // Visible côté client = même règle que l'annuaire : compte actif non masqué + au moins une prestation
             // active pour la catégorie du client (étudiant, particulier, entreprise). Un client ne voit que les
             // prestations de SA catégorie : le nombre de prestataires visibles dépend donc de qui regarde.
+            safe.commission_terms_accepted_at = p.commission_terms_accepted_at || null;
             safe.visible_audiences = (partnerIsListed(p) && !p.is_test) ? CLIENT_AUDIENCES.filter(function(a) { return scopePartnerForAudience(p, a).services.length > 0; }) : [];
             safe.profile_relance_ok = safe.profile_gaps.length > 0 && partnerIsListed(p) && !p.is_test;
             safe.profile_last_email_at = (p.profile_reminders && p.profile_reminders.last_email_at) || null;
@@ -27683,6 +27689,49 @@ app.get('/api/partner/contract/partnership', authenticatePartner, function(req, 
         console.error('[CONTRACT] Erreur génération contrat partenariat:', e);
         res.status(500).json({ error: 'Erreur serveur' });
     }
+});
+
+// ── Nouveau barème de commission (2026-12-21) : annonce, acceptation, suivi admin ──
+// L'annonce n'existe que si une date d'entrée en vigueur est fixée dans server/commission-rates.json.
+function _commissionTermsPayload(partner) {
+    var t = Commission.termsFor(partner);
+    var art = contractService.partnershipClauses('v8-2026').filter(function(c) { return c.id === 'commission'; })[0];
+    t.article_title = art ? art.title : '';
+    t.article = art ? contractService.translateText(art.body, getUserLanguage(partner.email, 'partner')) : '';
+    return t;
+}
+app.get('/api/partner/commission-terms', authenticatePartner, function(req, res) {
+    try { res.json({ success: true, terms: _commissionTermsPayload(req.partner) }); }
+    catch (e) { console.error('[COMMISSION] terms:', e); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+app.post('/api/partner/commission-terms/accept', authenticatePartner, function(req, res) {
+    try {
+        var partners = loadPartners();
+        var idx = partners.findIndex(function(x) { return x.id === req.partner.id; });
+        if (idx === -1) return res.status(404).json({ error: 'Prestataire introuvable' });
+        var p = partners[idx];
+        if (!p.contract_signed) return res.status(409).json({ error: 'Signez d’abord votre contrat de partenariat.', code: 'contract_not_signed' });
+        if (!p.commission_terms_accepted_at) {
+            p.commission_terms_accepted_at = new Date().toISOString();
+            p.commission_terms_version = 'v8-2026';
+            p.updatedAt = p.commission_terms_accepted_at;
+            savePartners(partners);
+            console.log('[COMMISSION] Nouveau barème accepté par ' + p.id);
+        }
+        res.json({ success: true, terms: _commissionTermsPayload(p) });
+    } catch (e) { console.error('[COMMISSION] accept:', e); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+app.get('/api/admin/commission-terms', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var live = loadPartners().filter(function(p) { return p && p.accountStatus !== 'deactivated' && !p.is_test && !p.deleted; });
+        var signed = live.filter(function(p) { return p.contract_signed; });
+        res.json({ success: true, rates: Commission.rates(), legacy_pct: Commission.legacyPct(), effective_from: Commission.effectiveFrom(),
+            signed: signed.length, accepted: signed.filter(Commission.acceptedNewTerms).length,
+            not_accepted: signed.filter(function(p) { return !Commission.acceptedNewTerms(p); }).map(function(p) {
+                return { id: p.id, name: ((p.prenom || '') + ' ' + (p.nom || '')).trim() || p.email, contract_version: p.contract_version || 'v4-2026', services_online: (p.services || []).filter(function(s) { return s && s.active !== false; }).length };
+            }) });
+    } catch (e) { res.status(500).json({ error: 'Erreur serveur' }); }
 });
 
 // GET /api/partner/contracts — liste des contrats du partenaire connecté
