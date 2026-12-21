@@ -18600,7 +18600,7 @@ function cleanupPartnerContactCities() {
 }
 
 function partnerIsListed(p) {
-    return !!p && p.accountStatus === 'active' && !PartnerVerif.isHiddenForVerification(p);
+    return !!p && p.accountStatus === 'active' && !PartnerVerif.isHiddenForVerification(p) && !Commission.pausedForTerms(p);
 }
 
 function _verifLocked(v) { return !!v && (v.status === 'submitted' || v.status === 'verified'); }

@@ -5857,7 +5857,7 @@
                 + chip('signed', 'Contrat signé', yes, 'Contrat de partenariat signé', '#22c55e')
                 + chip('unsigned', 'Contrat non signé', no, 'Contrat de partenariat pas encore signé : le compte ne peut pas être activé', '#ef4444')
                 + chip('terms_ok', 'Barème accepté', live.filter(partnerTermsAccepted).length, 'A signé le contrat v8 ou accepté l’avenant : le barème par client s’applique à lui à la date d’entrée en vigueur', '#FFD700')
-                + chip('terms_no', 'Barème non accepté', live.filter(function(p) { return p.contract_signed && !p.commission_terms_accepted_at; }).length, 'Contrat signé mais barème non accepté : sa commission reste à l’ancien taux', '#f59e0b');
+                + chip('terms_no', 'Barème non accepté', live.filter(function(p) { return p.contract_signed && !p.commission_terms_accepted_at; }).length, 'Contrat signé mais barème non accepté : masqué aux clients après la date d’entrée en vigueur', '#f59e0b');
             _loadPartnerCommissionLine();
         }
         function partnerTermsAccepted(p) { return !!(p && p.accountStatus !== 'deactivated' && p.commission_terms_accepted_at); }
@@ -5871,7 +5871,7 @@
                 el.innerHTML = 'Barème ' + rt.etudiant + ' / ' + rt.particulier + ' / ' + rt.entreprise + ' % (étudiant vérifié / particulier / entreprise) : '
                     + (d.effective_from ? 'entre en vigueur le <b style="color:#FFD700;">' + new Date(d.effective_from).toLocaleDateString('fr-FR') + '</b>' : '<b style="color:#f59e0b;">aucune date fixée : tous les prestataires restent à ' + d.legacy_pct + ' %</b>')
                     + ' · acceptations : <b>' + d.accepted + '</b> sur ' + d.signed + ' contrats signés'
-                    + (d.not_accepted && d.not_accepted.length ? ' · restent à ' + d.legacy_pct + ' % : ' + d.not_accepted.map(function(p) { return _escHtml(p.name) + (p.services_online ? '' : ' (sans prestation)'); }).join(', ') : '');
+                    + (d.not_accepted && d.not_accepted.length ? ' · ' + (d.effective_from && new Date(d.effective_from) <= new Date() ? 'masqués aux clients' : 'seront masqués aux clients à la date') + ' : ' + d.not_accepted.map(function(p) { return _escHtml(p.name) + (p.services_online ? '' : ' (sans prestation)'); }).join(', ') : '');
             } catch (e) {}
         }
         function setPartnerContract(k) {

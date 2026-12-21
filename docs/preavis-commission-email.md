@@ -1,5 +1,5 @@
 # Préavis de changement de commission — brouillon (NON ENVOYÉ)
-À valider par un juriste avant envoi. À envoyer à tous les prestataires ayant signé le contrat (priorité : ceux visibles côté client), par e-mail ET notification dans l'application. Remplacer `[DATE]` par une date au moins 30 jours après l'envoi, la même que `effective_from` dans `server/commission-rates.json`.
+À valider par un juriste avant envoi. À envoyer à tous les prestataires ayant signé le contrat (priorité : ceux visibles côté client), par e-mail ET notification dans l'application. Date recommandée : lundi 25 janvier 2027 (envoi les 22 ou 23 décembre 2026, soit environ 34 jours). Remplacer `[DATE]`, la même date que `effective_from` dans `server/commission-rates.json`.
 
 **Objet : Évolution de la commission GENESIS à partir du [DATE]**
 
@@ -13,12 +13,11 @@ GENESIS s'ouvre aux étudiants, aux particuliers et aux entreprises, et la commi
 
 Avant d'accepter une mission, vous voyez toujours le montant payé par le client, la commission GENESIS et votre net.
 
-Ce qui reste inchangé :
-- les missions déjà acceptées ou en cours gardent leur commission actuelle ;
-- tant que vous n'avez pas accepté la nouvelle commission, la vôtre reste à 5 % ;
-- les badges n'ont aucun effet sur la commission.
+Vos prix : vous les avez fixés avant cette évolution. Selon le client, vous percevrez 95 %, 90 % ou 85 % du montant payé ; vous pouvez ajuster vos prix dès maintenant depuis l'application.
 
-Pour l'appliquer à votre compte, ouvrez l'application : une bannière vous permet de lire l'article 3 du nouveau contrat et d'accepter. Vous pouvez aussi mettre fin à votre contrat sans pénalité avant le [DATE] en nous contactant depuis l'aide de l'application.
+À faire avant le [DATE] : ouvrez l'application, lisez l'article 3 du nouveau contrat dans la bannière et acceptez. À partir du [DATE], votre profil n'est proposé aux clients que si vous avez accepté ; vous le retrouvez dès l'acceptation. Les badges n'ont aucun effet sur la commission.
+
+Vous pouvez aussi mettre fin à votre contrat sans pénalité avant le [DATE] en nous contactant depuis l'aide de l'application.
 
 Merci pour votre confiance.
 L'équipe GENESIS

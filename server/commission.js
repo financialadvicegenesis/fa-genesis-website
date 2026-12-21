@@ -54,6 +54,13 @@ function inForce(partner, nowMs) {
     return !!c.effectiveMs && (nowMs == null ? Date.now() : nowMs) >= c.effectiveMs && acceptedNewTerms(partner);
 }
 
+// Date d'entrée en vigueur passée et barème non accepté : le prestataire n'est plus proposé aux clients
+// (aucune nouvelle mission) jusqu'à son acceptation. Les missions déjà créées continuent.
+function pausedForTerms(partner, nowMs) {
+    var c = config();
+    return !!c.effectiveMs && (nowMs == null ? Date.now() : nowMs) >= c.effectiveMs && !acceptedNewTerms(partner);
+}
+
 // Taux du barème pour un type de client (sans tenir compte du prestataire ni de la date).
 function tablePct(clientType) {
     var c = config();
@@ -85,7 +92,7 @@ function termsFor(partner, nowMs) {
     return {
         rates: rates(), legacy_pct: c.legacy, effective_from: effectiveFrom(),
         announced: !!c.effectiveMs, accepted: accepted, accepted_at: accepted ? partner.commission_terms_accepted_at : null,
-        in_force: inForce(partner, now),
+        in_force: inForce(partner, now), paused: pausedForTerms(partner, now),
         days_left: c.effectiveMs ? Math.max(0, Math.ceil((c.effectiveMs - now) / 86400000)) : null,
         needs_acceptance: !!(partner && partner.contract_signed && !accepted)
     };
@@ -103,5 +110,5 @@ function _override(cfg) {
 function _reset() { _cache = null; }
 
 module.exports = { TYPES: TYPES, rates: rates, legacyPct: legacyPct, effectiveFrom: effectiveFrom, clientTypeFor: clientTypeFor,
-    acceptedNewTerms: acceptedNewTerms, inForce: inForce, tablePct: tablePct, pctFor: pctFor, split: split, rateListText: rateListText,
+    acceptedNewTerms: acceptedNewTerms, pausedForTerms: pausedForTerms, inForce: inForce, tablePct: tablePct, pctFor: pctFor, split: split, rateListText: rateListText,
     termsFor: termsFor, _override: _override, _reset: _reset };
