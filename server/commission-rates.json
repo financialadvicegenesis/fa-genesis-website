@@ -1,0 +1,7 @@
+{
+  "_comment": "Barème de la commission GENESIS selon le type de client qui paie la mission (en %). Seul fichier à modifier pour changer un taux.",
+  "etudiant": 5,
+  "particulier": 10,
+  "entreprise": 15,
+  "default": "particulier"
+}

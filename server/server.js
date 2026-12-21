@@ -33,6 +33,7 @@ const ConvFunnel = require('./conversion-funnel');
 const GrowthIntel = require('./growth-intelligence');
 const AdminTodo = require('./admin-todo');
 const ClientCo = require('./client-company');
+const Commission = require('./commission');   // barème : server/commission-rates.json
 const aiService = require('./services/aiService');
 // Voix de Jérémie (ElevenLabs) : tickets pour les vraies réponses seulement, voir jeremie-voice.js
 const JerVoice = require('./jeremie-voice');
@@ -766,11 +767,11 @@ function getWithdrawalMethodsForCountry(country) {
 // le montant brut payé par le client. À utiliser pour tout clawback (cancel-refund,
 // force-refund) : debitPartnerWallet() échouait systématiquement pour "solde insuffisant" en
 // essayant de reprendre order.deposit_amount (100% du prix client) alors que le partenaire n'a
-// jamais reçu que sa part après commission (75% par défaut) — trouvé en testant l'annulation
+// jamais reçu que sa part après commission (barème par défaut si le dispatch n'a pas de taux) — trouvé en testant l'annulation
 // d'une commande Acompte+Solde où le clawback échouait à chaque fois.
 function _partnerDepositShare(order, dispatch) {
     if (dispatch && parseFloat(dispatch.partner_deposit_amount) > 0) return parseFloat(dispatch.partner_deposit_amount);
-    var partnerPct = (dispatch && dispatch.partner_pct) || 75;
+    var partnerPct = (dispatch && dispatch.partner_pct) || defaultPartnerPct();
     var depositAmt = parseFloat(order.deposit_amount || order.total_amount || 0);
     return parseFloat((depositAmt * partnerPct / 100).toFixed(2));
 }
@@ -1372,7 +1373,7 @@ async function processDispatchPayout(dispatch, stage, opts) {
         // création du dispatch (broadcast réclamé vs. commande "prestation partenaire" directe).
         if (!dispatch || !(dispatch.claimed_by_partner_id || dispatch.partner_id)) return false;
 
-        var partnerPct = dispatch.partner_pct || 75;
+        var partnerPct = dispatch.partner_pct || defaultPartnerPct();
         var faPct = 100 - partnerPct;
 
         var orders = loadOrders();
@@ -1386,7 +1387,7 @@ async function processDispatchPayout(dispatch, stage, opts) {
             stageTotal = order ? parseFloat(order.deposit_amount || order.total_amount || 0) : 0;
             // Si le montant n'est pas sur le dispatch, calculer via le % partenaire
             if (paidAmount <= 0 && stageTotal > 0) {
-                paidAmount = parseFloat((stageTotal * partnerPct / 100).toFixed(2));
+                paidAmount = Commission.split(stageTotal, faPct).net;
             }
         } else {
             // Toute étape non-acompte : 'balance' (2 tranches, ou 3+ tranches "plusieurs fois" -
@@ -1423,7 +1424,7 @@ async function processDispatchPayout(dispatch, stage, opts) {
                 if (_pdoTotal > 0 && _pdoTarget > 0) {
                     paidAmount = parseFloat((_pdoTarget * (stageTotal / _pdoTotal)).toFixed(2));
                 } else {
-                    paidAmount = parseFloat((stageTotal * partnerPct / 100).toFixed(2));
+                    paidAmount = Commission.split(stageTotal, faPct).net;
                 }
             } else {
                 // Repli : pas de détail par tranche disponible — verser tout le solde restant
@@ -1436,7 +1437,7 @@ async function processDispatchPayout(dispatch, stage, opts) {
                 var _depositAmt  = order ? parseFloat(order.deposit_amount || 0) : 0;
                 stageTotal = order ? parseFloat(order.balance_amount || (_orderTotal - _depositAmt)) : 0;
                 if (paidAmount <= 0 && stageTotal > 0) {
-                    paidAmount = parseFloat((stageTotal * partnerPct / 100).toFixed(2));
+                    paidAmount = Commission.split(stageTotal, faPct).net;
                 }
             }
         }
@@ -1669,10 +1670,10 @@ function createPartnerServiceDispatch(order) {
         var existing = dispatches.find(function(d) { return d.order_id === order.id; });
         if (existing) return existing;
 
-        // Taux selon badge du partenaire (Bronze 25% FA → 75% partenaire, Argent 22%, Or 19%, Élite 15%)
+        // Taux selon le type de client qui paie (étudiant vérifié, particulier, entreprise), figé sur le dispatch.
         var partner = getPartnerById(order.partner_id);
-        var _partnerBadge = getPartnerBadge(partner);
-        var _faPct = getBenefitsForBadge(_partnerBadge).commissionPct;
+        var _commClientType = commissionClientTypeOfEmail(order.client_info && order.client_info.email);
+        var _faPct = Commission.pctFor(_commClientType);
         var partnerPct = 100 - _faPct;
         // Si une réduction bienvenue a été absorbée par GENESIS, le partenaire est payé
         // sur le prix plein (avant réduction). La différence est à la charge de GENESIS.
@@ -1691,8 +1692,8 @@ function createPartnerServiceDispatch(order) {
         // au prix plein, au lieu de réécraser ce ratio par 30% en dur.
         var depositRatio = discountedTotal > 0 ? (depositAmount / discountedTotal) : 1;
         var fullDeposit = welcomeDiscount > 0 ? parseFloat((totalAmount * depositRatio).toFixed(2)) : depositAmount;
-        var partnerDeposit = parseFloat((fullDeposit * partnerPct / 100).toFixed(2));
-        var partnerTotal = parseFloat((totalAmount * partnerPct / 100).toFixed(2));
+        var partnerDeposit = Commission.split(fullDeposit, _faPct).net;
+        var partnerTotal = Commission.split(totalAmount, _faPct).net;
 
         var users = loadUsers();
         var clientEmail = (order.client_info && order.client_info.email) || '';
@@ -1714,6 +1715,8 @@ function createPartnerServiceDispatch(order) {
             offer_total_price: totalAmount,
             partner_type: partner ? partner.partner_type : null,
             partner_pct: partnerPct,
+            commission_pct: _faPct,
+            client_type: _commClientType,
             partner_deposit_amount: partnerDeposit,
             partner_total_amount: partnerTotal,
             client_availability: null,
@@ -7759,7 +7762,10 @@ app.get('/api/partner/dispatches/pending', authenticatePartner, async (req, res)
         // Enrichir avec les infos de la commande
         var enriched = dispatches.map(function(d) {
             var order = getOrderById(d.order_id);
+            var _bkPct = d.partner_pct != null ? 100 - d.partner_pct : commissionPctForOrder(order);
             return Object.assign({}, d, {
+                // Ce que le prestataire voit AVANT d'accepter : total payé, commission GENESIS, net.
+                breakdown: Commission.split(d.offer_total_price != null ? d.offer_total_price : (order && (order.total_amount || order.total_price)), _bkPct),
                 order: order ? {
                     product_name: order.product_name,
                     deposit_amount: order.deposit_amount,
@@ -8606,8 +8612,8 @@ app.get('/api/partner/wallet', authenticatePartner, function(req, res) {
         function calcOrderAmounts(order) {
             var held = 0;
             var released = 0;
-            // Part du partenaire = 100% - commission GENESIS (5% fixe, identique pour tous les badges).
-            var partnerPct = 100 - getBenefitsForBadge(getPartnerBadge(req.partner)).commissionPct;
+            // Part du partenaire = 100 % - commission GENESIS, selon le client qui a payé cette commande.
+            var partnerPct = 100 - commissionPctForOrder(order);
 
             var hasPaidInst = Array.isArray(order.installments) && order.installments.some(function(i) { return i.paid; });
             // 'sent' = transféré via Stripe Connect ; 'pending_admin' = en cours traitement GENESIS
@@ -8621,7 +8627,7 @@ app.get('/api/partner/wallet', authenticatePartner, function(req, res) {
                     var payout = payouts.find(function(p) {
                         return p.order_id === order.id && p.stage === inst.stage && _isReleased(p);
                     });
-                    var instPartnerAmt = Math.round((parseFloat(inst.amount) || 0) * partnerPct) / 100;
+                    var instPartnerAmt = Commission.split(inst.amount, 100 - partnerPct).net;
                     if (payout) released += instPartnerAmt;
                     else held += instPartnerAmt;
                 });
@@ -8633,8 +8639,8 @@ app.get('/api/partner/wallet', authenticatePartner, function(req, res) {
                 var totalAmt = parseFloat(order.total_price || order.total_amount || 0);
                 var depositAmt = parseFloat(order.deposit_amount || order.depositAmount || (order.payment_tier === 'small' ? totalAmt : totalAmt * 0.30));
                 var balanceAmt = parseFloat(order.balance_amount || (totalAmt - depositAmt));
-                var partnerDeposit = Math.round(depositAmt * partnerPct) / 100;
-                var partnerBalance = Math.round(balanceAmt * partnerPct) / 100;
+                var partnerDeposit = Commission.split(depositAmt, 100 - partnerPct).net;
+                var partnerBalance = Commission.split(balanceAmt, 100 - partnerPct).net;
 
                 if (depositPaid) {
                     var depPayout = payouts.find(function(p) {
@@ -11963,7 +11969,7 @@ function buildContactDraftSystemPrompt() {
         '- ' + Growth.SAFE_FACT,
         '- Un devis refusé ou sans réponse peut être transmis automatiquement par Jérémie à d\'autres prestataires du même métier ; le client choisit.',
         '- Jérémie : l\'assistant IA de l\'application, qui répond aux questions et oriente les clients.',
-        '- Prestataires : inscription gratuite, sans abonnement, commission de 5 % sur chaque paiement reçu. Vérification d\'identité ' +
+        '- Prestataires : inscription gratuite, sans abonnement, commission de ' + Commission.rateListText() + ' selon le type de client (étudiant vérifié, particulier, entreprise) sur chaque paiement reçu. Vérification d\'identité ' +
         '(pièce d\'identité et courte vidéo du visage) et, en France, numéro SIRET. Inscription prestataire : fagenesis.com/partner-register.html ou dans l\'application.',
         '- Fidélité clients : points QG et niveaux (Créateur, Bâtisseur, Visionnaire, Générateur), parrainage et missions. Aucune réduction financée par GENESIS.',
         '- Un problème sur une commande, un paiement ou un litige se traite depuis l\'application (Profil > Assistance, ou Mes litiges).',
@@ -12600,9 +12606,9 @@ app.get('/api/tier-benefits', function(req, res) {
             var b = GENESIS_TIER_BENEFITS[badge];
             var _cr = b.commissionReduction || 0;
             var _cl = _cr <= 0 ? 'Standard' : (_cr <= 2 ? 'Avantageuse' : 'Privilégiée');
-            return { badge: badge, commissionLabel: _cl, commissionReduction: _cr, commissionPct: b.commissionPct || 5, events: b.events, monthlyBoosts: b.monthlyBoosts || 0 };
+            return { badge: badge, commissionLabel: _cl, commissionReduction: _cr, events: b.events, monthlyBoosts: b.monthlyBoosts || 0 };
         });
-        res.json({ ok: true, tiers: tiers });
+        res.json({ ok: true, tiers: tiers, commissionRates: Commission.rates() });
     } catch (e) { res.status(500).json({ error: 'Erreur serveur' }); }
 });
 
@@ -12758,7 +12764,6 @@ app.get('/api/partner/badge-progress-full', function(req, res) {
                 missions: tier ? tier.missions : 0,
                 rating: tier ? tier.rating : 0,
                 unlocked: unlocked,
-                commissionPct: benefits.commissionPct,
                 monthlyBoosts: benefits.monthlyBoosts,
                 events: benefits.events,
                 advantages: advantages.map(function(adv) {
@@ -15196,7 +15201,7 @@ function _ccGetServer() {
     _ccServer = McpConn.createServer({
         serverInfo: { name: 'genesis', title: 'GENESIS (FA GENESIS)', version: '1.0.0' },
         instructions: [
-            'GENESIS est la plateforme de FA GENESIS (Montpellier) qui met en relation des clients (étudiants, particuliers, entreprises) et des prestataires de services (photo, vidéo, graphisme, web, marketing, coworking, événementiel…), avec paiement sécurisé GENESIS SAFE et commission de 5 %.',
+            'GENESIS est la plateforme de FA GENESIS (Montpellier) qui met en relation des clients (étudiants, particuliers, entreprises) et des prestataires de services (photo, vidéo, graphisme, web, marketing, coworking, événementiel…), avec paiement sécurisé GENESIS SAFE et commission de ' + Commission.rateListText() + ' selon le type de client.',
             'Ces outils sont en LECTURE SEULE et ne renvoient que des chiffres agrégés, sans donnée personnelle. Commence par vue_ensemble, puis approfondis.',
             Growth.SAFE_FACT,
             'Règles pour toute recommandation : ne jamais proposer de réduction ni de gratuité financée par GENESIS, pas de faux avis ni de chiffre public invérifiable, notifications et e-mails promotionnels seulement aux personnes qui les ont acceptés.',
@@ -20882,15 +20887,33 @@ const WELCOME_DISCOUNT_PCT_WITH_REFERRAL = 10;
 const WELCOME_DISCOUNT_PCT = WELCOME_DISCOUNT_PCT_WITH_REFERRAL; // alias backwards-compat
 const REFERRAL_FILLEUL_DISCOUNT_PCT     = WELCOME_DISCOUNT_PCT_WITH_REFERRAL; // alias legacy
 
-// Avantages par badge prestataire — commission unique de 5% pour tous les prestataires, quel que soit leur badge (2026-09-24) —
-// les badges ne donnent plus de réduction de commission ni de vitesse de versement, seulement visibilité/événements.
+// Avantages par badge prestataire : visibilité et événements seulement. Les badges n'ont AUCUN effet sur
+// la commission (2026-09-24), qui dépend du type de client qui paie (2026-12-21, server/commission.js).
 const GENESIS_TIER_BENEFITS = {
-    null:      { commissionPct: 5, commissionReduction: 0, events: false, monthlyBoosts: 0 },
-    bronze:    { commissionPct: 5, commissionReduction: 0, events: false, monthlyBoosts: 0 },
-    argent:    { commissionPct: 5, commissionReduction: 0, events: false, monthlyBoosts: 2 },
-    or:        { commissionPct: 5, commissionReduction: 0, events: true,  monthlyBoosts: 4 },
-    elite:     { commissionPct: 5, commissionReduction: 0, events: true,  monthlyBoosts: 8 }
+    null:      { commissionReduction: 0, events: false, monthlyBoosts: 0 },
+    bronze:    { commissionReduction: 0, events: false, monthlyBoosts: 0 },
+    argent:    { commissionReduction: 0, events: false, monthlyBoosts: 2 },
+    or:        { commissionReduction: 0, events: true,  monthlyBoosts: 4 },
+    elite:     { commissionReduction: 0, events: true,  monthlyBoosts: 8 }
 };
+
+// ── Commission selon le type de client qui paie (étudiant vérifié 5 %, particulier 10 %, entreprise 15 %) ──
+function commissionClientTypeOfEmail(email) {
+    var e = String(email || '').trim().toLowerCase();
+    var user = e ? loadUsers().find(function(u) { return String(u.email || '').toLowerCase() === e; }) : null;
+    return Commission.clientTypeFor(user, ClientCo.isStudentVerified);
+}
+function commissionPctForClientEmail(email) { return Commission.pctFor(commissionClientTypeOfEmail(email)); }
+// Part du prestataire (%) quand un ancien dispatch n'a pas de partner_pct : barème par défaut.
+function defaultPartnerPct() { return 100 - Commission.pctFor(); }
+// Taux d'une commande : celui figé sur son dispatch au paiement, sinon recalculé d'après le client.
+function commissionPctForOrder(order) {
+    if (!order) return Commission.pctFor();
+    var d = loadDispatches().find(function(x) { return x.order_id === order.id && x.partner_pct != null; });
+    if (d) return 100 - d.partner_pct;
+    var ci = order.client_info || {};
+    return commissionPctForClientEmail(ci.email || order.client_email || order.user_email);
+}
 
 function getBenefitsForBadge(badge) {
     return GENESIS_TIER_BENEFITS[badge] || GENESIS_TIER_BENEFITS[null];
@@ -21304,8 +21327,8 @@ function buildBecomePartnerGuide() {
         '"Je propose mes services", puis "Pas encore prestataire ? Creer un compte". Inscription en 4 etapes : 1) profil ' +
         '(Independant / freelance ou Entreprise / societe), 2) pays, 3) informations (prenom, nom, e-mail, telephone, ville, ' +
         'metier, mot de passe ; en France le numero SIRET), 4) justificatifs (piece d\'identite, courte video du visage, preuve ' +
-        'd\'immatriculation), puis signature du contrat de partenariat. Inscription gratuite, sans abonnement : GENESIS preleve ' +
-        GENESIS_TIER_BENEFITS[null].commissionPct + ' % sur chaque paiement. Le profil devient visible des clients une fois le dossier ' +
+        'd\'immatriculation), puis signature du contrat de partenariat. Inscription gratuite, sans abonnement : GENESIS preleve une commission de ' +
+        Commission.rateListText() + ' selon le type de client qui paie (etudiant verifie, particulier, entreprise), sur chaque paiement. Le profil devient visible des clients une fois le dossier ' +
         'valide par l\'equipe FA GENESIS. GENESIS accepte uniquement des PRESTATIONS DE SERVICE (photo, video, web, conseil, ' +
         'evenementiel...) : la vente de produits (import-export, revente, pieces, articles) n\'est pas acceptee.');
     g.push('PAS ENCORE DE SIRET (France) : sous le champ SIRET de l\'etape 3, "Je n\'ai pas encore de numero SIRET" explique ' +
@@ -21407,8 +21430,8 @@ function buildJeremieSystemPrompt(person, personType, language) {
         '7 jours apres sa declaration de fin sans contestation), acompte + solde (l\'acompte est verse des qu\'il accepte la ' +
         'mission, le reste apres validation), ou plusieurs fois par mensualites (chaque echeance est versee des qu\'elle est ' +
         'payee). Si le client annule avant validation alors que le prestataire a deja retire l\'argent, la somme est retenue sur ses prochains gains ; ' +
-        'apres 30 jours GENESIS peut la reclamer et suspendre les nouvelles missions. Commission GENESIS : ' + GENESIS_TIER_BENEFITS[null].commissionPct + '% fixe sur chaque paiement, ' +
-        'identique pour tous les prestataires quel que soit leur badge. Sur l\'accueil prestataire, "Revenus generes" = ' +
+        'apres 30 jours GENESIS peut la reclamer et suspendre les nouvelles missions. Commission GENESIS : ' + Commission.rateListText() + ' selon le type de client qui paie (etudiant verifie, particulier, entreprise), sur chaque paiement, ' +
+        'quel que soit le badge du prestataire. Le prestataire voit le taux, sa commission et son net avant d\'accepter une mission. Sur l\'accueil prestataire, "Revenus generes" = ' +
         'ce qu\'il a reellement touche, "Commissions versees" = la part revenue a GENESIS ; les deux sont suivis ' +
         'separement, la seconde n\'est jamais deduite de la premiere. Wallet GENESIS : retrait a partir de 20 EUR, vers ' +
         'l\'IBAN, le PayPal ou le numero Mobile Money enregistre dans Profil > Coordonnees de versement. Les moyens proposes ' +
@@ -24552,6 +24575,7 @@ app.get('/api/partner/requests', authenticatePartner, function(req, res) {
         var allLivrablesForPtnr = loadLivrables();
         var allReviewsForPtnr = loadPartnerReviews();
         var allRequestsForPtnr = loadPartnerRequests();
+        var _usersForRate = loadUsers();
         var requests = allRequestsForPtnr
             .filter(function(r) {
                 // 'completed' inclus : une mission validée/payée ne doit pas disparaître de la
@@ -24576,6 +24600,8 @@ app.get('/api/partner/requests', authenticatePartner, function(req, res) {
                 // FAILLE CORRIGÉE (2026-10-30) : l'e-mail du client partait avec CHAQUE demande, même
                 // en attente et non payée — un prestataire pouvait le lire et contacter le client hors
                 // GENESIS. L'app prestataire ne s'en sert pas : retiré.
+                var _reqEmail = String(r.client_email || '').toLowerCase();
+                out.commission_pct = Commission.pctFor(Commission.clientTypeFor(_usersForRate.find(function(u) { return String(u.email || '').toLowerCase() === _reqEmail; }), ClientCo.isStudentVerified));
                 delete out.client_email;
                 out.audience = requestAudience(r, allRequestsForPtnr);
                 out.dispatch_id = dispatchForReq ? dispatchForReq.id : null;
@@ -25865,8 +25891,6 @@ app.get('/api/invoices/:id/pdf', function(req, res) {
 });
 
 // Version du contrat de partenariat : contractService.partnershipVersionFor(partner).
-// Taux standard lu dynamiquement depuis GENESIS_TIER_BENEFITS (bronze = taux de base)
-var PARTNER_COMMISSION_RATE = (GENESIS_TIER_BENEFITS['bronze'] || GENESIS_TIER_BENEFITS['null'] || { commissionPct: 25 }).commissionPct;
 
 // POST /api/partner/contract/sign — signature électronique du contrat de partenariat (version enrichie)
 app.post('/api/partner/contract/sign', authenticatePartner, function(req, res) {
@@ -25888,8 +25912,7 @@ app.post('/api/partner/contract/sign', authenticatePartner, function(req, res) {
         var badgeTableSnapshot = Object.keys(GENESIS_TIER_BENEFITS)
             .filter(function(k) { return k !== 'null'; })
             .map(function(k) {
-                var b = GENESIS_TIER_BENEFITS[k];
-                return { badge: k.charAt(0).toUpperCase() + k.slice(1), commissionPct: b.commissionPct };
+                return { badge: k.charAt(0).toUpperCase() + k.slice(1) };
             });
 
         var signVersion = contractService.partnershipVersionFor(partner);
@@ -25913,7 +25936,7 @@ app.post('/api/partner/contract/sign', authenticatePartner, function(req, res) {
             signature_name: signatureName,
             signature_data: signatureData,
             badge_table: badgeTableSnapshot,
-            commission_rate: PARTNER_COMMISSION_RATE,
+            commission_rates: Commission.rates(),
             contract_version: signVersion,
             events: [{ type: 'signed', at: now, ip: signIp, detail: 'Signature partenaire' }],
             created_at: now,
@@ -25931,7 +25954,7 @@ app.post('/api/partner/contract/sign', authenticatePartner, function(req, res) {
         partners[idx].contract_signed_at = now;
         partners[idx].contract_signature_name = signatureName;
         partners[idx].contract_version = signVersion;
-        partners[idx].contract_commission_rate = PARTNER_COMMISSION_RATE;
+        partners[idx].contract_commission_rates = Commission.rates();
         partners[idx].contract_signature_ip = signIp;
         partners[idx].contract_id = contractId;
         partners[idx].updatedAt = now;
@@ -26361,7 +26384,7 @@ app.post('/api/partner/projects/:orderId/complete', authenticatePartner, async f
         // Ne pas payer le partenaire ici — l'argent reste en escrow sur Stripe GENESIS.
         if (false && order.payment_tier !== 'partner_installments') {
             var partnerRecord = loadPartners().find(function(p) { return p.id === partnerId; });
-            var partnerPct = (dispatch && dispatch.partner_pct) ? dispatch.partner_pct : 75;
+            var partnerPct = (dispatch && dispatch.partner_pct) ? dispatch.partner_pct : defaultPartnerPct();
             var totalPaid = parseFloat((order.deposit_paid || order.deposit_authorized) ? (order.deposit_amount || order.total_amount || 0) : 0)
                           + parseFloat((order.balance_paid || order.balance_authorized) ? (order.balance_amount || 0) : 0);
             if (totalPaid <= 0) totalPaid = parseFloat(order.total_price || order.total_amount || 0);
@@ -27310,7 +27333,7 @@ app.get('/api/admin/partners/:partnerId', (req, res) => {
         // le montant net versé au prestataire (amount) ET la commission GENESIS exacte au taux
         // réellement appliqué à ce moment-là (fa_amount = stageTotal - paidAmount, voir
         // processDispatchPayout), donc aucun recalcul/hypothèse de taux n'est nécessaire ici —
-        // fiable même pour les versements antérieurs au passage à la commission plate à 5%.
+        // fiable même pour les versements antérieurs au passage à la commission plate à 5 % (depuis : taux selon le client).
         // 'on_hold' exclu : litige en cours, l'argent n'a pas encore été réellement crédité au
         // wallet du prestataire (voir processDispatchPayout, return false avant creditPartnerWallet).
         const partnerPayouts = loadPayouts().filter(p => p.partner_id === partner.id && p.status !== 'on_hold');
@@ -27641,8 +27664,7 @@ function _contractBadgeTable() {
     return Object.keys(GENESIS_TIER_BENEFITS)
         .filter(function(k) { return k !== 'null'; })
         .map(function(k) {
-            var b = GENESIS_TIER_BENEFITS[k];
-            return { badge: k.charAt(0).toUpperCase() + k.slice(1), commissionPct: b.commissionPct };
+            return { badge: k.charAt(0).toUpperCase() + k.slice(1) };
         });
 }
 
@@ -29117,7 +29139,7 @@ app.get('/api/payments/stripe/config', function(req, res) {
     var cfg = mps.getConfig();
     res.json({
         publishableKey:    process.env.STRIPE_PUBLISHABLE_KEY || null,
-        globalCommission:  platformCommissionPct() / 100,
+        commissionRates:   Commission.rates(),
         currency:          cfg.currency || 'eur',
         paymentsEnabled:   cfg.paymentsEnabled !== false,
         stripeEnabled:     !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PUBLISHABLE_KEY)
@@ -29297,11 +29319,8 @@ app.post('/api/payments/stripe/create-intent', async function(req, res) {
 });
 
 // ── Admin : statistiques marketplace ─────────────────────────────────────────
-// Taux de commission réel (source unique : GENESIS_TIER_BENEFITS, identique pour tous les badges
-// et toutes les catégories depuis le passage à la commission plate).
-function platformCommissionPct() {
-    return (getBenefitsForBadge(null) || {}).commissionPct || 5;
-}
+// Barème de commission (source unique : server/commission-rates.json, selon le type de client qui paie).
+function platformCommissionRates() { return Commission.rates(); }
 // Moyens de versement configurés par un prestataire (Stripe Connect, IBAN/Wise, PayPal, Mobile Money).
 function partnerPayoutMethods(p) {
     var m = [];
@@ -29383,7 +29402,7 @@ app.get('/api/admin/marketplace/stats', function(req, res) {
             includeTests:     includeTests,
             realStart:        new Date(FINANCE_REAL_START).toISOString(),
             excluded:         excluded,
-            commissionPct:    platformCommissionPct(),
+            commissionRates:  Commission.rates(),
             totalCollected:   r2(collected),
             totalCommission:  r2(commission),
             totalToPartners:  r2(toPartners),
@@ -29402,7 +29421,7 @@ app.get('/api/admin/marketplace/stats', function(req, res) {
 // ── Admin : configuration des commissions ─────────────────────────────────────
 app.get('/api/admin/marketplace/config', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
-    res.json({ ok: true, config: Object.assign({}, mps.getConfig(), { globalCommissionRate: platformCommissionPct() / 100, categoryCommissions: {} }), commissionPct: platformCommissionPct() });
+    res.json({ ok: true, config: Object.assign({}, mps.getConfig(), { categoryCommissions: {} }), commissionRates: Commission.rates() });
 });
 
 app.put('/api/admin/marketplace/config', function(req, res) {
@@ -29410,10 +29429,10 @@ app.put('/api/admin/marketplace/config', function(req, res) {
     try {
         var b = req.body || {};
         var patch = {};
-        // La commission (5 %, identique pour tous) est fixée dans le code et dans les contrats :
-        // elle ne se modifie plus depuis l'admin.
+        // La commission (selon le type de client) est fixée dans server/commission-rates.json et dans les contrats :
+        // elle ne se modifie pas depuis l'admin.
         if (b.globalCommissionRate !== undefined || b.categoryCommissions !== undefined) {
-            return res.status(400).json({ error: 'La commission GENESIS est fixe (' + platformCommissionPct() + ' %, identique pour toutes les catégories) et ne se modifie pas ici.' });
+            return res.status(400).json({ error: 'La commission GENESIS dépend du type de client (' + Commission.rateListText() + ') et ne se modifie pas ici.' });
         }
         if (typeof b.paymentsEnabled === 'boolean') patch.paymentsEnabled = b.paymentsEnabled;
         if (['daily','weekly','monthly'].indexOf(b.payoutSchedule) !== -1) patch.payoutSchedule = b.payoutSchedule;
@@ -31457,12 +31476,9 @@ app.get('/api/admin/withdrawals', function(req, res) {
         var enriched = wdrs.map(function(w) {
             var p = partners.find(function(x) { return x.id === w.partner_id; });
             var badge = p ? getPartnerBadge(p) : null;
-            var benefits = getBenefitsForBadge(badge);
             return Object.assign({}, w, {
                 partner_name: p ? ((p.prenom || '') + ' ' + (p.nom || '')).trim() || p.email : null,
-                partner_badge: badge,
-                partner_commission_pct: benefits.commissionPct,
-                partner_share_pct: 100 - benefits.commissionPct
+                partner_badge: badge
             });
         });
 

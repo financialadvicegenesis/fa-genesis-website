@@ -2859,7 +2859,7 @@ body.jt-on .jeremie-think-layer{opacity:1;}
 <script src="app-i18n.js?v=20261018c"></script>
 <script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient chargés à chaque
    ouverture de l'app (web et applis natives). Changer de langue recharge la page (AppI18n.setAppLanguage). */
-(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261221a"><\/script>');})();</script>
+(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261221b"><\/script>');})();</script>
 <!-- Détecteur de liens externes / coordonnées : MÊME fichier que le serveur (server/link-guard.js),
      pour que l'app refuse exactement ce que le serveur refuse. Facultatif côté app : s'il ne
      charge pas, le serveur bloque quand même (voir les gardes `window.LinkGuard`). -->
@@ -22785,6 +22785,14 @@ function _ptnrRenderMissionsList(){
       html += '<div class="dispatch-title">'+_tr(orderInfo.client_name||'Client')+' — '+(orderInfo.product_name||'Prestation')+'</div>';
       var _depositLabel = orderInfo.payment_tier === 'small' ? 'Acompte sécurisé (carte réservée)' : 'Acompte perçu';
       html += '<div class="dispatch-meta">'+_depositLabel+' : '+(orderInfo.deposit_amount||'?')+' €</div>';
+      if(d.breakdown){
+        var _bk = d.breakdown, _bkRow = 'display:flex;justify-content:space-between;gap:12px;font-size:13px;margin:3px 0;';
+        html += '<div style="background:rgba(255,255,255,.04);border-radius:10px;padding:10px 12px;margin:8px 0;">'
+          + '<div style="'+_bkRow+'"><span>Montant payé par le client</span><b data-i18n-skip>'+_bk.total.toFixed(2)+' €</b></div>'
+          + '<div style="'+_bkRow+'"><span>Commission GENESIS</span><b data-i18n-skip>− '+_bk.commission.toFixed(2)+' € ('+_bk.pct+' %)</b></div>'
+          + '<div style="'+_bkRow+'color:var(--yellow);border-top:1px solid rgba(255,255,255,.1);padding-top:6px;margin-top:6px;"><span style="font-weight:800;">Votre net</span><b data-i18n-skip>'+_bk.net.toFixed(2)+' €</b></div>'
+          + '</div>';
+      }
       html += '<div style="font-size:12px;color:#aaa;margin:6px 0 12px;">Vous avez 24h pour accepter ou refuser. En cas de refus, le client est automatiquement remboursé.</div>';
       html += '<div style="display:flex;gap:10px;">';
       html += '<button class="dispatch-claim-btn" style="flex:1;" onclick="_ptnrAcceptDispatch(\''+d.id+'\',this)"><i class="fa-solid fa-check"></i> ACCEPTER</button>';
@@ -22989,6 +22997,9 @@ function _ptnrRenderProposalForm(r){
   if(r.last_proposal_declined_at){
     html += '<div style="margin-top:10px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);border-radius:10px;padding:10px 12px;font-size:12px;color:#fca5a5;line-height:1.5;"><i class="fa-solid fa-circle-xmark" style="margin-right:6px;"></i><span>Le client a refusé votre proposition précédente. Vous pouvez lui en envoyer une nouvelle.</span>'
       + (r.last_proposal_decline_reason ? '<div style="margin-top:4px;color:#ddd;" data-i18n-skip>« '+_escHtml(r.last_proposal_decline_reason)+' »</div>' : '') + '</div>';
+  }
+  if(r.commission_pct != null){
+    html += '<div style="background:rgba(255,255,255,.04);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:12px;line-height:1.5;color:#bbb;"><div style="display:flex;justify-content:space-between;gap:12px;font-size:13px;color:#eee;"><span>Commission GENESIS pour ce client</span><b data-i18n-skip>'+r.commission_pct+' %</b></div><div>Déduite de chaque paiement reçu ; le reste est votre net.</div></div>';
   }
   html += '<div class="dispatch-avail" style="margin-top:10px;">';
   html += '<div id="prop-lines-'+r.id+'">';

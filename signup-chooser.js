@@ -66,7 +66,7 @@
         '</a>' +
         '<a class="sg-opt sg-p" href="partner-register.html">' +
           '<span class="sg-ic" aria-hidden="true"><i class="fa-solid fa-briefcase"></i></span>' +
-          '<span><span class="sg-t" style="display:block;">Je propose mes services</span><span class="sg-d">Développez votre activité : 5 % de commission, sans abonnement.</span></span>' +
+          '<span><span class="sg-t" style="display:block;">Je propose mes services</span><span class="sg-d">Développez votre activité : commission de 5 à 15 % selon le client, sans abonnement.</span></span>' +
           '<span class="sg-go" aria-hidden="true">&rarr;</span>' +
         '</a>' +
         '<p class="sg-foot">Déjà inscrit ?<a href="index.html?login=1" data-sg-login>Se connecter</a></p>' +

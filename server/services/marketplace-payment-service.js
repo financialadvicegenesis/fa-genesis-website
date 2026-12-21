@@ -15,6 +15,7 @@ var crypto = require('crypto');
 var stripeProvider = require('./stripe-connect-provider');
 
 var PAYMENT_CONFIG_FILE  = path.join(__dirname, '..', 'data', 'payment-config.json');
+var Commission = require('../commission');
 var STRIPE_PAYMENTS_FILE = path.join(__dirname, '..', 'data', 'stripe-payments.json');
 
 // ── Config ────────────────────────────────────────────────────────────────────
@@ -23,7 +24,6 @@ function loadConfig() {
     try { return JSON.parse(fs.readFileSync(PAYMENT_CONFIG_FILE, 'utf8')); }
     catch(e) {
         return {
-            globalCommissionRate: 0.05,
             categoryCommissions:  {},
             payoutSchedule:       'daily',
             paymentsEnabled:      true,
@@ -48,16 +48,16 @@ function saveStripePayments(data) {
 
 // ── Commission ────────────────────────────────────────────────────────────────
 
-// Commission GENESIS : 5 %, identique pour toutes les catégories (voir GENESIS_TIER_BENEFITS dans
-// server.js). Les anciens taux par catégorie de payment-config.json ne sont plus lus.
-var PLATFORM_COMMISSION_RATE = 0.05;
-function getCommissionRate(partnerType) {
-    return PLATFORM_COMMISSION_RATE;
+// Commission GENESIS : selon le type de client qui paie (server/commission-rates.json). Les anciens taux par
+// catégorie de payment-config.json ne sont plus lus.
+// Taux (en fraction) : celui du type de client qui paie, sinon le barème par défaut.
+function getCommissionRate(commissionPct) {
+    return (commissionPct != null ? Number(commissionPct) : Commission.pctFor()) / 100;
 }
 
 // amountCents : total en centimes — retourne la répartition exacte (arrondie)
-function calculateSplit(amountCents, partnerType) {
-    var rate = getCommissionRate(partnerType);
+function calculateSplit(amountCents, commissionPct) {
+    var rate = getCommissionRate(commissionPct);
     var commissionCents = Math.round(amountCents * rate);
     var partnerCents    = amountCents - commissionCents;
     return {
@@ -120,7 +120,7 @@ async function createClientPaymentIntent(data) {
     var amountCents = Math.round((parseFloat(data.amountEuros) || 0) * 100);
     if (amountCents < 50) throw new Error('Montant minimum : 0,50 €');
 
-    var split = calculateSplit(amountCents, data.partnerType || 'other');
+    var split = calculateSplit(amountCents, data.commissionPct);
 
     var intent = await stripeProvider.createPaymentIntent({
         amount:               amountCents,

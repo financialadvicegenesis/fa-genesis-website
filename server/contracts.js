@@ -1,5 +1,6 @@
 'use strict';
 
+var Commission = require('./commission');
 var fs = require('fs');
 var path = require('path');
 var PDFDocument = require('pdfkit');
@@ -205,7 +206,7 @@ var PARTNERSHIP_CLAUSES = [
 // Le moment du versement dépend du mode de paiement (v4 promettait à tort « protégé jusqu’à la
 // validation » dans tous les cas). v5 = NOUVEAUX prestataires seulement : un prestataire qui a déjà
 // signé garde sa version (PARTNERSHIP_CLAUSES ci-dessus, à ne plus modifier).
-var PARTNERSHIP_VERSION = 'v7-2026';
+var PARTNERSHIP_VERSION = 'v8-2026';
 var PARTNERSHIP_V5_BODIES = {
     fonctionnement: "FA GENESIS est une plateforme de mise en relation entre des professionnels indépendants (prestataires) et des clients (particuliers, étudiants, entreprises). GENESIS agit en qualité d'intermédiaire de confiance et de gestionnaire des paiements. Le système GENESIS SAFE™ sécurise les paiements effectués sur la plateforme, selon le mode de paiement de chaque prestation, dans les conditions de l’Article 7. Le Prestataire reste juridiquement un professionnel indépendant ; aucun lien de subordination n'existe entre lui et GENESIS.",
     genesis_safe: "Les paiements des clients sont sécurisés par GENESIS SAFE™. Le moment du versement au Prestataire dépend du mode de paiement de la prestation : (1) paiement en une fois : la somme est conservée par GENESIS SAFE™ jusqu’à la validation de la livraison par le client, ou jusqu’à l’expiration d’un délai de 7 jours sans contestation après la déclaration de fin de prestation ; (2) acompte et solde : l’acompte est versé au Prestataire dès qu’il accepte la mission ; le solde est conservé jusqu’à la validation de la livraison, dans les mêmes conditions ; (3) paiement en plusieurs fois : chaque échéance est versée au Prestataire dès son règlement par le client. Pour une réservation de coworking, la validation du code d’arrivée déclenche le versement. Tant que le client n’a pas validé la prestation, il peut annuler sa commande et être remboursé. Les sommes déjà versées au Prestataire pour cette commande, acompte et échéances compris, sont alors reprises sur son Wallet GENESIS. En cas de litige non résolu par la médiation interne, GENESIS peut décider d’un remboursement partiel ou total au client. Le Prestataire accepte ce mécanisme comme condition d’utilisation de la plateforme.",
@@ -224,11 +225,27 @@ var PARTNERSHIP_CLAUSES_V7 = PARTNERSHIP_CLAUSES_V6.map(function(c) {
     return c.id === 'genesis_safe' ? { id: c.id, title: c.title, body: c.body.replace("Les sommes déjà versées au Prestataire pour cette commande, acompte et échéances compris, sont alors reprises sur son Wallet GENESIS.",
         "Les sommes déjà versées au Prestataire qui sont remboursées au client sont alors reprises sur son Wallet GENESIS.") } : c;
 });
+// v8 (2026-12-21, À FAIRE VALIDER PAR UN JURISTE) = v7, mais la commission dépend du type de client qui paie.
+// Les taux sont écrits dans le texte du contrat (un changement de barème = une nouvelle version).
+var PARTNERSHIP_V8_ART3 = "En contrepartie de l'accès à la plateforme, de la gestion sécurisée des paiements, de la mise en relation avec les clients et des outils professionnels mis à disposition, GENESIS prélève une commission sur chaque paiement reçu. Le taux dépend du type de client qui paie la mission : 5 % pour un étudiant dont le statut est vérifié, 10 % pour un particulier et 15 % pour une entreprise. Le taux applicable à une mission, ainsi que la commission et le net perçu par le Prestataire, lui sont indiqués avant qu'il n'accepte la mission. Les badges sont attribués automatiquement selon le nombre de missions réalisées et la note moyenne obtenue ; ils donnent accès à des avantages de visibilité (mises en avant mensuelles dans l'annuaire) et, pour les niveaux les plus élevés, à des événements réservés aux partenaires, mais n'ont aucun effet sur le taux de commission ni sur les délais de versement. La commission est déduite automatiquement avant tout versement.";
+var PARTNERSHIP_CLAUSES_V8 = PARTNERSHIP_CLAUSES_V7.map(function(c) {
+    return c.id === 'commission' ? { id: c.id, title: c.title, body: PARTNERSHIP_V8_ART3 } : c;
+});
+// Encadré « Commission » du contrat : v4 à v7 = taux fixe de 5 % (figé), v8 = selon le type de client.
+var LEGACY_FLAT_COMMISSION_PCT = 5;
+function commissionBlockText(version) {
+    if (version === 'v8-2026') {
+        var r = Commission.rates();
+        return 'Commission de ' + r.etudiant + ' % / ' + r.particulier + ' % / ' + r.entreprise + ' % selon le type de client qui paie la mission (étudiant vérifié, particulier, entreprise), prélevée sur chaque paiement reçu. Le Prestataire perçoit le solde.';
+    }
+    return null;
+}
 // Version applicable à un prestataire : la sienne s'il a déjà signé, sinon la dernière.
 function partnershipVersionFor(partner) {
     return partner && partner.contract_signed ? (partner.contract_version || 'v4-2026') : PARTNERSHIP_VERSION;
 }
 function partnershipClauses(version) {
+    if (version === 'v8-2026') return PARTNERSHIP_CLAUSES_V8;
     if (version === 'v7-2026') return PARTNERSHIP_CLAUSES_V7;
     if (version === 'v6-2026') return PARTNERSHIP_CLAUSES_V6;
     return version === 'v5-2026' ? PARTNERSHIP_CLAUSES_V5 : PARTNERSHIP_CLAUSES;
@@ -291,7 +308,9 @@ function generatePartnershipContractHtml(partner, badgeTable, lang) {
     var partnerType = _localizePartnerType(partner.partner_type || 'prestataire', lang);
     var partnerCompany = partner.company ? (' — ' + partner.company) : '';
     var partnerCountry = partner.country || 'France';
-    var standardRate = badgeTable[0] ? badgeTable[0].commissionPct : 5;
+    var _ctrVersion = partnershipVersionFor(partner);
+    var _blockV8 = commissionBlockText(_ctrVersion);
+    var standardRate = LEGACY_FLAT_COMMISSION_PCT;
 
     var clausesHtml = partnershipClauses(partnershipVersionFor(partner)).map(function(c) {
         return '<div class="clause">' +
@@ -308,7 +327,7 @@ function generatePartnershipContractHtml(partner, badgeTable, lang) {
         '</div>',
         '<div class="commission-block">',
             '<h3 class="section-title"><i class="fas fa-percentage" style="color:#e74c3c;margin-right:8px;"></i>' + translateServerText('Commission GENESIS', lang) + '</h3>',
-            '<p style="color:#000;font-size:13px;margin:0;font-weight:600;">' + translateServerText('Taux fixe de ', lang) + '<strong>' + standardRate + ' %</strong> ' + translateServerText('prélevé sur chaque paiement reçu, identique pour tous les Prestataires quel que soit leur badge. Le Prestataire perçoit le solde, soit ', lang) + '<strong>' + (100 - standardRate) + ' %</strong> ' + translateServerText('du montant de la prestation.', lang) + '</p>',
+            '<p style="color:#000;font-size:13px;margin:0;font-weight:600;">' + (_blockV8 ? translateServerText(_blockV8, lang) : translateServerText('Taux fixe de ', lang) + '<strong>' + standardRate + ' %</strong> ' + translateServerText('prélevé sur chaque paiement reçu, identique pour tous les Prestataires quel que soit leur badge. Le Prestataire perçoit le solde, soit ', lang) + '<strong>' + (100 - standardRate) + ' %</strong> ' + translateServerText('du montant de la prestation.', lang)) + '</p>',
         '</div>',
         clausesHtml
     ].join('\n'), lang);
@@ -570,11 +589,12 @@ function generatePdfBuffer(contract, lang, callback) {
 
         // Commission ou détails prestation
         if (isPartnership && contract.badge_table) {
-            var _pdfRate = contract.badge_table[0] ? contract.badge_table[0].commissionPct : 5;
+            var _pdfRate = LEGACY_FLAT_COMMISSION_PCT;
+            var _pdfV8 = commissionBlockText(contract.contract_version);
             doc.fontSize(11).font('Helvetica-Bold').text(T('COMMISSION GENESIS'));
             doc.strokeColor('#eee').lineWidth(1).moveTo(50, doc.y + 2).lineTo(545, doc.y + 2).stroke();
             doc.moveDown(0.5);
-            doc.fontSize(10).font('Helvetica').text(T('Taux fixe de ') + _pdfRate + T(' % prélevé sur chaque paiement reçu, identique pour tous les Prestataires quel que soit leur badge. Le Prestataire perçoit le solde, soit ') + (100 - _pdfRate) + T(' % du montant de la prestation.'), { align: 'justify' });
+            doc.fontSize(10).font('Helvetica').text(_pdfV8 ? T(_pdfV8) : (T('Taux fixe de ') + _pdfRate + T(' % prélevé sur chaque paiement reçu, identique pour tous les Prestataires quel que soit leur badge. Le Prestataire perçoit le solde, soit ') + (100 - _pdfRate) + T(' % du montant de la prestation.')), { align: 'justify' });
             doc.moveDown(0.8);
         } else if (!isPartnership) {
             doc.fontSize(11).font('Helvetica-Bold').text(T('DÉTAILS DE LA PRESTATION'));
