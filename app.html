@@ -2859,7 +2859,7 @@ body.jt-on .jeremie-think-layer{opacity:1;}
 <script src="app-i18n.js?v=20261018c"></script>
 <script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient chargés à chaque
    ouverture de l'app (web et applis natives). Changer de langue recharge la page (AppI18n.setAppLanguage). */
-(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261221d"><\/script>');})();</script>
+(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261221e"><\/script>');})();</script>
 <!-- Détecteur de liens externes / coordonnées : MÊME fichier que le serveur (server/link-guard.js),
      pour que l'app refuse exactement ce que le serveur refuse. Facultatif côté app : s'il ne
      charge pas, le serveur bloque quand même (voir les gardes `window.LinkGuard`). -->
@@ -18155,10 +18155,24 @@ function _ptnrRenderCommissionBar(){
     + '<div style="font-size:12px;color:#bbb;line-height:1.5;margin-bottom:6px;">Pour continuer à recevoir de nouvelles missions à partir de cette date, acceptez le nouveau contrat. Sans acceptation, votre profil n’est plus proposé aux clients.</div>'
     + '<div style="font-size:12px;color:#bbb;line-height:1.5;margin-bottom:10px;">Vous pouvez aussi mettre fin à votre contrat sans pénalité avant cette date : contactez-nous depuis l’aide de l’application.</div>'
     + '<div id="ptnr-comm-article" style="display:none;font-size:12px;color:#ccc;line-height:1.55;background:rgba(0,0,0,.25);border-radius:10px;padding:10px 12px;margin-bottom:10px;" data-i18n-skip><b>'+_escHtml(t.article_title||'')+'</b><br>'+_escHtml(t.article||'')+'</div>'
+    + '<div id="ptnr-comm-full" style="display:none;margin-bottom:10px;"></div>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap;">'
     + '<button type="button" class="ptnr-notif-btn" style="background:transparent;border:1px solid rgba(255,215,0,.5);color:var(--yellow);" onclick="var a=document.getElementById(\'ptnr-comm-article\');a.style.display=a.style.display===\'none\'?\'block\':\'none\'">Lire l’article 3 du contrat</button>'
+    + '<button type="button" class="ptnr-notif-btn" style="background:transparent;border:1px solid rgba(255,215,0,.5);color:var(--yellow);" onclick="_ptnrReadFullContract(this)">Lire le contrat complet</button>'
     + '<button type="button" id="ptnr-comm-accept" class="ptnr-notif-btn" onclick="_ptnrAcceptCommissionTerms(this)">J’accepte la nouvelle commission</button></div>';
   bar.style.display = 'block';
+}
+// Contrat complet du nouveau barème (v8), affiché pour lecture seulement : l'acceptation se fait par le bouton.
+function _ptnrReadFullContract(btn){
+  var box = document.getElementById('ptnr-comm-full'); if(!box) return;
+  if(box.style.display === 'block'){ box.style.display = 'none'; return; }
+  btn.disabled = true;
+  _ptnrFetch('/api/partner/contract/partnership?version=v8-2026').then(function(d){
+    btn.disabled = false;
+    if(!d || !d.html){ showToast('Contrat indisponible', 'Réessayez.', 'error'); return; }
+    var f = document.createElement('iframe'); f.setAttribute('title', 'Contrat de partenariat'); f.style.cssText = 'width:100%;height:60vh;border:0;border-radius:10px;background:#fff;';
+    f.srcdoc = d.html; box.innerHTML = ''; box.appendChild(f); box.style.display = 'block';
+  }).catch(function(){ btn.disabled = false; showToast('Contrat indisponible', 'Vérifiez votre connexion et réessayez.', 'error'); });
 }
 function _ptnrAcceptCommissionTerms(btn){
   if(btn){ btn.disabled = true; }

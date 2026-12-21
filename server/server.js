@@ -27683,7 +27683,9 @@ app.get('/api/partner/contract/partnership', authenticatePartner, function(req, 
     try {
         var partner = req.partner;
         var lang = getUserLanguage(req.partner.email, 'partner');
-        var html = contractService.generatePartnershipContractHtml(partner, _contractBadgeTable(), lang);
+        // ?version=v8-2026 : le contrat complet du nouveau barème, à lire avant de l'accepter (jamais signé par cet appel)
+        var _readPartner = (req.query && req.query.version === 'v8-2026') ? Object.assign({}, partner, { contract_signed: false }) : partner;
+        var html = contractService.generatePartnershipContractHtml(_readPartner, _contractBadgeTable(), lang);
         res.json({ html: html, already_signed: partner.contract_signed === true, contract_version: contractService.partnershipVersionFor(partner) });
     } catch(e) {
         console.error('[CONTRACT] Erreur génération contrat partenariat:', e);
@@ -27728,11 +27730,40 @@ app.get('/api/admin/commission-terms', function(req, res) {
         var signed = live.filter(function(p) { return p.contract_signed; });
         res.json({ success: true, rates: Commission.rates(), legacy_pct: Commission.legacyPct(), effective_from: Commission.effectiveFrom(),
             signed: signed.length, accepted: signed.filter(Commission.acceptedNewTerms).length,
+            notice_send_at: Commission.noticeSendMs() ? new Date(Commission.noticeSendMs()).toISOString() : null, notice_sent: signed.filter(function(p) { return p.commission_notice_sent_at; }).length,
             not_accepted: signed.filter(function(p) { return !Commission.acceptedNewTerms(p); }).map(function(p) {
                 return { id: p.id, name: ((p.prenom || '') + ' ' + (p.nom || '')).trim() || p.email, contract_version: p.contract_version || 'v4-2026', services_online: (p.services || []).filter(function(s) { return s && s.active !== false; }).length };
             }) });
     } catch (e) { res.status(500).json({ error: 'Erreur serveur' }); }
 });
+
+// Envoi automatique du préavis de commission (2026-12-21) : à l'heure notice_send_at de commission-rates.json
+// (vide = aucun envoi), une seule fois par prestataire (commission_notice_sent_at), à tous les prestataires
+// actifs ayant signé le contrat. L'envoi n'est marqué qu'après le succès de l'e-mail ; un échec est retenté.
+var _noticeRunning = false;
+async function processCommissionNotice(now) {
+    now = now || Date.now();
+    var at = Commission.noticeSendMs(), eff = Commission.effectiveFrom();
+    if (!at || !eff || now < at || _noticeRunning) return 0;
+    _noticeRunning = true;
+    var sent = 0;
+    try {
+        var todo = loadPartners().filter(function(p) { return p && p.email && p.contract_signed && p.accountStatus !== 'deactivated' && !p.is_test && !p.deleted && !p.commission_notice_sent_at; });
+        var dateText = new Date(eff).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' });
+        for (var i = 0; i < todo.length; i++) {
+            var pt = todo[i], tp = _commissionTermsPayload(pt), r;
+            try { r = await emailService.sendPartnerCommissionNoticeEmail(pt, { dateText: dateText, rates: tp.rates, articleTitle: tp.article_title, article: tp.article }); } catch (e) { r = { success: false }; }
+            if (!r || r.success === false) { console.log('[COMMISSION] Préavis non envoyé à ' + pt.id + ' (retenté plus tard)'); continue; }
+            var all = loadPartners(), px = all.find(function(x) { return x.id === pt.id; });
+            if (px) { px.commission_notice_sent_at = new Date().toISOString(); savePartners(all); }
+            notifyUser(pt.email, 'partner', 'commission_notice', 'Nouvelle commission à partir du ' + dateText, 'Lisez le nouveau contrat et acceptez-le avant cette date pour que votre profil reste proposé aux clients.', '#partner:home');
+            sent++;
+        }
+    } finally { _noticeRunning = false; }
+    if (sent) console.log('[COMMISSION] Préavis envoyé à ' + sent + ' prestataire(s)');
+    return sent;
+}
+setInterval(function() { processCommissionNotice().catch(function(e) { console.error('[COMMISSION] Préavis:', e.message); }); }, 600000);
 
 // GET /api/partner/contracts — liste des contrats du partenaire connecté
 app.get('/api/partner/contracts', authenticatePartner, function(req, res) {

@@ -5871,6 +5871,7 @@
                 el.innerHTML = 'Barème ' + rt.etudiant + ' / ' + rt.particulier + ' / ' + rt.entreprise + ' % (étudiant vérifié / particulier / entreprise) : '
                     + (d.effective_from ? 'entre en vigueur le <b style="color:#FFD700;">' + new Date(d.effective_from).toLocaleDateString('fr-FR') + '</b>' : '<b style="color:#f59e0b;">aucune date fixée : tous les prestataires restent à ' + d.legacy_pct + ' %</b>')
                     + ' · acceptations : <b>' + d.accepted + '</b> sur ' + d.signed + ' contrats signés'
+                    + ' · préavis : ' + (d.notice_send_at ? '<b>' + d.notice_sent + '</b> envoyé(s)' + (d.notice_sent < d.signed ? ' (envoi automatique le ' + new Date(d.notice_send_at).toLocaleString('fr-FR') + ')' : '') : '<b style="color:#f59e0b;">aucun envoi programmé</b>')
                     + (d.not_accepted && d.not_accepted.length ? ' · ' + (d.effective_from && new Date(d.effective_from) <= new Date() ? 'masqués aux clients' : 'seront masqués aux clients à la date') + ' : ' + d.not_accepted.map(function(p) { return _escHtml(p.name) + (p.services_online ? '' : ' (sans prestation)'); }).join(', ') : '');
             } catch (e) {}
         }

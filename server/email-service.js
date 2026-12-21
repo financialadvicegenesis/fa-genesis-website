@@ -1913,6 +1913,30 @@ function _reminderFooter() {
         + '<p style="margin: 26px 0 0 0; font-size: 16px; color: #333333;"><strong style="color: #000000;">L’équipe FA GENESIS</strong></p>'
         + '<p style="margin: 22px 0 0 0; font-size: 12px; color: #888888; line-height: 1.5;">' + _REMINDER_WHY + '</p>';
 }
+// Préavis de changement de commission (2026-12-21) : le texte de la clause est DANS l'e-mail (support durable).
+// o = { dateText, rates: {etudiant, particulier, entreprise}, articleTitle, article }.
+async function sendPartnerCommissionNoticeEmail(partner, o) {
+    o = o || {};
+    const frontUrl = process.env.FRONT_URL || 'https://fagenesis.com';
+    const p = 'margin: 0 0 18px 0; font-size: 16px; color: #333333; line-height: 1.6;';
+    var r = o.rates || {}, d = escapeHtml(o.dateText || '');
+    var li = function(t) { return '<li style="margin: 0 0 6px 0;">' + t + '</li>'; };
+    const content = '<p style="' + p + '">Bonjour ' + escapeHtml(partner.prenom || '') + ',</p>'
+        + '<p style="' + p + '">GENESIS s’ouvre aux étudiants, aux particuliers et aux entreprises, et la commission s’adapte à chaque clientèle. À partir du ' + d + ', elle sera de :</p>'
+        + '<ul style="' + p + ' padding-left: 22px;">' + li(r.etudiant + ' % pour un étudiant dont le statut est vérifié') + li(r.particulier + ' % pour un particulier') + li(r.entreprise + ' % pour une entreprise') + '</ul>'
+        + '<p style="' + p + '">Avant d’accepter une mission, vous voyez toujours le montant payé par le client, la commission GENESIS et votre net.</p>'
+        + '<p style="' + p + '"><strong>Vos prix :</strong> vous les avez fixés avant cette évolution. Selon le client, vous percevrez ' + (100 - r.etudiant) + ' %, ' + (100 - r.particulier) + ' % ou ' + (100 - r.entreprise) + ' % du montant payé. Vous pouvez ajuster vos prix dès maintenant depuis l’application.</p>'
+        + '<div style="background-color: #FFF9E6; border-left: 4px solid #FFD700; padding: 18px 20px; margin: 22px 0; border-radius: 8px;">'
+        + '<p style="margin: 0 0 10px 0; font-weight: 700; color: #000; font-size: 16px;">À faire avant le ' + d + '</p>'
+        + '<p style="margin: 0; font-size: 16px; color: #333333; line-height: 1.6;">Ouvrez l’application, lisez le nouveau contrat et acceptez-le. À partir du ' + d + ', votre profil n’est proposé aux clients que si vous avez accepté ; il réapparaît dès votre acceptation. Les missions déjà créées gardent leur commission.</p></div>'
+        + _reminderButton(frontUrl + '/app.html#partner:home', 'Lire et accepter')
+        + '<p style="' + p + '">Vous pouvez aussi mettre fin à votre contrat sans pénalité avant le ' + d + ' : écrivez-nous en répondant à cet e-mail ou depuis l’aide de l’application.</p>'
+        + '<div style="background-color: #F7F7F7; padding: 16px 18px; margin: 22px 0; border-radius: 8px;">'
+        + '<p style="margin: 0 0 8px 0; font-weight: 700; color: #000; font-size: 15px;">' + escapeHtml(o.articleTitle || 'Article 3') + ' (nouveau contrat)</p>'
+        + '<p style="margin: 0; font-size: 14px; color: #333333; line-height: 1.6;">' + escapeHtml(o.article || '') + '</p></div>'
+        + _reminderFooter();
+    return _sendPartnerMail(partner, 'Évolution de la commission GENESIS à partir du ' + (o.dateText || ''), 'Évolution de la commission', content, 'Email préavis commission');
+}
 async function sendPartnerVerificationReminderEmail(partner, o) {
     o = o || {};
     const frontUrl = process.env.FRONT_URL || 'https://fagenesis.com';
@@ -3030,6 +3054,7 @@ module.exports = {
     sendPartnerFinishSignupEmail,
     sendPartnerAddServicesEmail,
     sendPartnerVerificationReminderEmail,
+    sendPartnerCommissionNoticeEmail,
     sendPartnerProfileReminderEmail,
     sendPartnerImageRejectedEmail,
     htmlToText,

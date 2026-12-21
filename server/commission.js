@@ -19,11 +19,15 @@ function _pct(v, label) {
 function config() {
     if (_cache) return _cache;
     var raw = JSON.parse(fs.readFileSync(RATES_FILE, 'utf8'));
-    var out = { default: TYPES.indexOf(raw.default) !== -1 ? raw.default : 'particulier', legacy: _pct(raw.legacy_pct == null ? 5 : raw.legacy_pct, 'legacy_pct'), effectiveMs: null };
+    var out = { default: TYPES.indexOf(raw.default) !== -1 ? raw.default : 'particulier', legacy: _pct(raw.legacy_pct == null ? 5 : raw.legacy_pct, 'legacy_pct'), effectiveMs: null, noticeMs: null };
     TYPES.forEach(function(t) { out[t] = _pct(raw[t], t); });
     if (raw.effective_from) {
         out.effectiveMs = Date.parse(raw.effective_from);
         if (isNaN(out.effectiveMs)) throw new Error('commission-rates.json : effective_from invalide');
+    }
+    if (raw.notice_send_at) {
+        out.noticeMs = Date.parse(raw.notice_send_at);
+        if (isNaN(out.noticeMs)) throw new Error('commission-rates.json : notice_send_at invalide');
     }
     _cache = out;
     return out;
@@ -53,6 +57,9 @@ function inForce(partner, nowMs) {
     var c = config();
     return !!c.effectiveMs && (nowMs == null ? Date.now() : nowMs) >= c.effectiveMs && acceptedNewTerms(partner);
 }
+
+// Heure d'envoi automatique du préavis (null = aucun envoi).
+function noticeSendMs() { return config().noticeMs; }
 
 // Date d'entrée en vigueur passée et barème non accepté : le prestataire n'est plus proposé aux clients
 // (aucune nouvelle mission) jusqu'à son acceptation. Les missions déjà créées continuent.
@@ -104,11 +111,12 @@ function _override(cfg) {
     var base = config();
     var next = Object.assign({}, base);
     if (cfg && 'effective_from' in cfg) next.effectiveMs = cfg.effective_from ? Date.parse(cfg.effective_from) : null;
+    if (cfg && 'notice_send_at' in cfg) next.noticeMs = cfg.notice_send_at ? Date.parse(cfg.notice_send_at) : null;
     if (cfg && cfg.legacy_pct != null) next.legacy = cfg.legacy_pct;
     _cache = next;
 }
 function _reset() { _cache = null; }
 
 module.exports = { TYPES: TYPES, rates: rates, legacyPct: legacyPct, effectiveFrom: effectiveFrom, clientTypeFor: clientTypeFor,
-    acceptedNewTerms: acceptedNewTerms, pausedForTerms: pausedForTerms, inForce: inForce, tablePct: tablePct, pctFor: pctFor, split: split, rateListText: rateListText,
+    acceptedNewTerms: acceptedNewTerms, pausedForTerms: pausedForTerms, noticeSendMs: noticeSendMs, inForce: inForce, tablePct: tablePct, pctFor: pctFor, split: split, rateListText: rateListText,
     termsFor: termsFor, _override: _override, _reset: _reset };

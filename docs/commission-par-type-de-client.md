@@ -42,3 +42,9 @@ Les prestataires qui ont signé v4 à v7 ont accepté « 5 % fixe » ; l'article
 - **Acceptation** : en signant le contrat v8 (nouveaux inscrits) ou par la bannière « J'accepte la nouvelle commission » de l'espace prestataire (`POST /api/partner/commission-terms/accept`, refusé si le contrat n'est pas signé). La bannière n'apparaît que si une date est fixée.
 - **Suivi admin** : Prestataires → puces « Barème accepté / non accepté », étiquette sur la fiche, ligne de synthèse (date, acceptations, qui reste à 5 %) via `GET /api/admin/commission-terms`.
 - **Mise en service** : fixer `effective_from` (≥ 30 jours après l'envoi du préavis), envoyer le préavis (`docs/preavis-commission-email.md`, brouillon non envoyé), puis fusionner. Ne rien déployer sans accord.
+
+### Envoi automatique du préavis (2026-12-21)
+- `notice_send_at` dans `server/commission-rates.json` (vide = aucun envoi). À partir de cette heure, une tâche (toutes les 10 min) envoie l'e-mail à chaque prestataire actif ayant signé, une seule fois (`commission_notice_sent_at`, posé seulement après succès ; un échec est retenté), avec une notification dans l'application. Le texte de l'article 3 est dans l'e-mail (support durable).
+- La bannière offre « Lire l'article 3 » et « Lire le contrat complet » (v8, lecture seule : `GET /api/partner/contract/partnership?version=v8-2026`).
+- L'admin voit « préavis : N envoyé(s) » ou « aucun envoi programmé ».
+- La trace d'acceptation est `commission_terms_accepted_at` + `commission_terms_version` (pas de contrat v8 signé à part).
