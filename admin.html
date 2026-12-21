@@ -1779,6 +1779,10 @@
                 <div class="mb-4" id="partnerVerifWrap" style="display:none;">
                     <div class="trade-chips" id="partnerVerifChips" role="group" aria-label="Filtrer par vérification"></div>
                 </div>
+                <!-- Prestataires par contrat de partenariat (2026-12-21) : signé / non signé -->
+                <div class="mb-4" id="partnerContractWrap" style="display:none;">
+                    <div class="trade-chips" id="partnerContractChips" role="group" aria-label="Filtrer par contrat de partenariat"></div>
+                </div>
                 <!-- Prestataires par prestations (2026-12-20) : sans prestation = invisibles des clients -->
                 <div class="mb-4" id="partnerSvcWrap" style="display:none;">
                     <div class="trade-chips" id="partnerSvcChips" role="group" aria-label="Filtrer par prestations"></div>
@@ -5830,6 +5834,31 @@
             _partnerVerifFilter = k || 'all';
             loadPartnersList(((document.getElementById('partnerSearchInput') || {}).value) || undefined);
         }
+        // ── Prestataires par contrat de partenariat (2026-12-21, demande FA GENESIS) ──
+        // « Non signé » : compte non désactivé dont le contrat de partenariat n'a pas été signé.
+        var _partnerContractFilter = 'all';
+        function partnerContractUnsigned(p) { return !!p && p.accountStatus !== 'deactivated' && !p.contract_signed; }
+        function renderPartnerContractChips(list) {
+            var wrap = document.getElementById('partnerContractWrap'), box = document.getElementById('partnerContractChips');
+            if (!wrap || !box) return;
+            var live = (list || []).filter(function(p) { return p.accountStatus !== 'deactivated'; });
+            var no = live.filter(partnerContractUnsigned).length, yes = live.length - no;
+            if (_partnerContractFilter !== 'all' && !live.length) _partnerContractFilter = 'all';
+            if (!live.length) { wrap.style.display = 'none'; return; }
+            wrap.style.display = '';
+            function chip(k, label, count, title, color) {
+                var on = _partnerContractFilter === k;
+                return '<button type="button" class="trade-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" title="' + _escHtml(title) + '" onclick="setPartnerContract(\'' + k + '\')">'
+                    + (color ? '<span class="chip-dot" style="background:' + color + ';"></span>' : '') + _escHtml(label) + ' <b>' + count + '</b></button>';
+            }
+            box.innerHTML = chip('all', 'Tous les contrats', live.length, 'Tous les prestataires non désactivés', '')
+                + chip('signed', 'Contrat signé', yes, 'Contrat de partenariat signé', '#22c55e')
+                + chip('unsigned', 'Contrat non signé', no, 'Contrat de partenariat pas encore signé : le compte ne peut pas être activé', '#ef4444');
+        }
+        function setPartnerContract(k) {
+            _partnerContractFilter = k || 'all';
+            loadPartnersList(((document.getElementById('partnerSearchInput') || {}).value) || undefined);
+        }
         // ── Prestataires par prestations (2026-12-20, demande FA GENESIS) ──
         // « Sans prestation » = invisibles de tous les clients connectés ; « Photos manquantes » = en ligne
         // mais sans photo de prestation, de profil ou de portfolio. Relance : notification + e-mail adaptés.
@@ -6018,6 +6047,9 @@
                 if (_partnerVerifFilter !== 'all') {
                     partners = partners.filter(function(p) { return partnerVerifGroupOf(p) === _partnerVerifFilter; });
                 }
+                renderPartnerContractChips(partners);
+                if (_partnerContractFilter === 'unsigned') partners = partners.filter(partnerContractUnsigned);
+                else if (_partnerContractFilter === 'signed') partners = partners.filter(function(p) { return p.accountStatus !== 'deactivated' && !!p.contract_signed; });
                 renderPartnerSvcChips(partners);
                 if (_partnerSvcFilter !== 'all') {
                     partners = partners.filter(function(p) { return partnerSvcGroupOf(p) === _partnerSvcFilter; });
@@ -6075,6 +6107,7 @@
                                 partnerSecondaryBadgesHtml(partner) +
                                 (partnerSvcGroupOf(partner) === 'none' ? '<span class="tag tag-red">Aucune prestation</span>' : '<span class="tag tag-line">' + partner.services_online + ' prestation' + (partner.services_online > 1 ? 's' : '') + '</span>') +
                                 partnerStatusTag(partner) +
+                                (partnerContractUnsigned(partner) ? '<span class="tag tag-red" style="margin-left:6px;">Contrat non signé</span>' : '') +
                             '</div>' +
                             '<div onclick="event.stopPropagation();" style="display:flex;gap:8px;flex-wrap:wrap;">' +
                                 (partner.verification && partner.verification.status === 'submitted'
