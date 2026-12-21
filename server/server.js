@@ -1935,12 +1935,62 @@ var Vigie = require('./vigie');
 Vigie.init({
     file: path.join(DATA_DIR, 'vigie_incidents.json'),
     persist: function(rows) { return persistentStore.persistToCloud('vigie_incidents', rows); },
+    boxFile: path.join(DATA_DIR, 'vigie_blackbox.json'),
+    persistBox: function(rows) { return persistentStore.persistToCloud('vigie_blackbox', rows); },
     isReady: function() { return _dataReady; },
     notifyAdmin: function(title, body, link) { notifyUser(null, 'admin', 'vigie', title, body, link, { jeremie: false }); },
     sendEmail: function(subject, html) { return emailService.sendVigieAlertEmail(subject, html); },
     hookConsole: process.env.VIGIE_CONSOLE !== 'off',
     timers: process.env.NODE_ENV !== 'test' || process.env.VIGIE_TIMERS === 'on'
 });
+// BOÎTE NOIRE (2026-12-21) : 4 redémarrages « Ran out of memory » le 21/12 sans cause dans la Vigie.
+// Dernières requêtes (route, taille envoyée, en cours ou non) + relevé mémoire toutes les 10 s,
+// déposé dans la boîte noire (voir vigie.js) dès que le serveur dépasse 60 % de sa limite, sinon
+// toutes les 5 min ; SIGTERM = « arrêt demandé par Render ».
+var _recentReq = [];
+app.use(function(req, res, next) {
+    try {
+        var u = String(req.originalUrl || req.url || '');
+        if (u.indexOf('/api/') === 0 || u.indexOf('/o/') === 0) {
+            var rec = { t: Date.now(), m: req.method, r: Vigie.normalizeRoute(req.path || u), len: parseInt(req.headers['content-length'], 10) || 0, open: true };
+            _recentReq.push(rec);
+            if (_recentReq.length > 60) _recentReq.shift();
+            var done = function() { rec.open = false; };
+            res.on('finish', done); res.on('close', done);
+        }
+    } catch (e) {}
+    next();
+});
+function _blackBoxRequests() {
+    var sel = _recentReq.filter(function(q) { return q.open || q.len > 1048576; }).concat(_recentReq.slice(-5));
+    var seen = [], out = [];
+    sel.forEach(function(q) { if (seen.indexOf(q) === -1) { seen.push(q); out.push(q); } });
+    return out.slice(-8).map(function(q) {
+        return q.m + ' ' + q.r + (q.len > 1048576 ? ' ' + Math.round(q.len / 1048576) + ' Mo' : '') + (q.open ? ' (en cours)' : '');
+    }).join(' ; ');
+}
+var _bbLastWrite = 0;
+if (process.env.NODE_ENV !== 'test') {
+    setInterval(function() {
+        try {
+            var lim = _serverMemoryLimit(), used = _serverMemoryUsed(), now = Date.now();
+            if (used < lim * 0.6 && now - _bbLastWrite < 5 * 60 * 1000) return;
+            _bbLastWrite = now;
+            var mu = process.memoryUsage();
+            Vigie.blackBox({
+                used: used, limit: lim, rss: mu.rss, heap: mu.heapUsed, ext: (mu.external || 0) + (mu.arrayBuffers || 0),
+                jobs: 'compressions vidéo en attente ' + (typeof _videoQueue !== 'undefined' ? _videoQueue.length : 0) + (typeof _videoQueueBusy !== 'undefined' && _videoQueueBusy ? ', 1 en cours' : ''),
+                recent: _blackBoxRequests()
+            });
+        } catch (e) {}
+    }, 10000).unref();
+    process.on('SIGTERM', function() {
+        var ended = false;
+        function end() { if (ended) return; ended = true; process.exit(0); }
+        try { Promise.resolve(Vigie.markStopping()).then(end, end); } catch (e) { end(); }
+        setTimeout(end, 2500);
+    });
+}
 var _VIGIE_LOGIN_PATHS = { '/api/auth/login': 'client', '/api/partner/auth/login': 'partner' };
 var _VIGIE_401_SKIP = /^\/api\/(admin|auth\/(login|register|forgot-password|reset)|partner\/auth\/(login|register|forgot-password)|client-error|health)/;
 function _vigieIp(req) { return String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || ''; }

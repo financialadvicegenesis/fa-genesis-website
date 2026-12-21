@@ -20,6 +20,7 @@ var uriPresent = false;
 
 // Collections à persister
 var COLLECTIONS = [
+    'vigie_blackbox',
     'users',
     'orders',
     'partners',

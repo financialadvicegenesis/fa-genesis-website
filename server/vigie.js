@@ -123,9 +123,11 @@ function recordStart(version) {
     try {
         if (!_deps) return Promise.resolve();
         version = String(version || '').slice(0, 7);
+        var _cause = '';
+        try { _cause = _startCause(); } catch (e) {}
         var parts = _split(_load()), meta = parts.meta, previous = meta.last_version, firstRun = previous === undefined;
         var inc = parts.incidents.filter(function(i) { return i.kind === 'server_restart'; })[0];
-        var seen = inc ? (inc.samples || []).map(function(s) { return String(s.message || '').replace(_START_RE, ''); }) : [];
+        var seen = inc ? (inc.samples || []).map(function(s) { return String(s.message || '').replace(_START_RE, '').split(/\s/)[0]; }) : [];
         if (previous === undefined && seen.length) previous = seen[seen.length - 1];
         meta.last_version = version;
         // Ancienne alerte qui ne comptait que des mises en ligne (toutes les versions différentes) : classée.
@@ -134,9 +136,78 @@ function recordStart(version) {
         }
         _save([meta].concat(parts.incidents));
         if (previous !== version) return Promise.resolve();
-        record({ kind: 'server_restart', key: 'restart', title: 'Redémarrage du serveur', area: 'Serveur', message: 'Démarrage version ' + version });
+        record({ kind: 'server_restart', key: 'restart', title: 'Redémarrage du serveur', area: 'Serveur', message: 'Démarrage version ' + version + (_cause ? ' — ' + _cause : '') });
         return flush();
     } catch (e) { return Promise.resolve(); }
+}
+
+// ── BOÎTE NOIRE (2026-12-21) ────────────────────────────────────────────────────────────────
+// Render tue un serveur qui dépasse 512 Mo sans lui laisser le temps d'écrire quoi que ce soit
+// (« Ran out of memory », 4 fois le 21/12) : l'alerte « Redémarrage du serveur » ne disait pas
+// pourquoi. Le serveur dépose donc régulièrement un relevé (mémoire, tâches, dernières requêtes),
+// plus fréquemment quand il approche de sa limite, et un drapeau « arrêt demandé » quand Render
+// l'arrête proprement (SIGTERM). Au démarrage suivant, _startCause() lit ce relevé et ajoute la
+// cause à l'alerte. Collection persistée : 'vigie_blackbox' (un seul document, remplacé).
+var BOX_STOP_WINDOW_MS = 10 * 60000;   // un drapeau d'arrêt plus vieux n'explique plus ce démarrage
+var BOX_FRESH_MS = 5 * 60000;          // un relevé plus vieux ne décrit pas l'instant de l'arrêt
+function _loadBox() {
+    try {
+        if (_deps && _deps.boxFile && fs.existsSync(_deps.boxFile)) {
+            var rows = JSON.parse(fs.readFileSync(_deps.boxFile, 'utf8'));
+            if (Array.isArray(rows) && rows[0] && typeof rows[0] === 'object') return rows[0];
+        }
+    } catch (e) {}
+    return null;
+}
+function _saveBox(box) {
+    try { if (_deps && _deps.boxFile) fs.writeFileSync(_deps.boxFile, JSON.stringify([box]), 'utf8'); } catch (e) {}
+    try {
+        if (_deps && _deps.persistBox) { var p = _deps.persistBox([box]); if (p && p.then) return p.catch(function() {}); }
+    } catch (e) {}
+    return Promise.resolve();
+}
+function _mo(b) { return Math.round((+b || 0) / 1048576) + ' Mo'; }
+// snap = { used, limit, rss, heap, ext, jobs, recent } (octets) — écrit par le relevé du serveur.
+function blackBox(snap) {
+    try {
+        if (!_deps || !_deps.boxFile || !snap) return Promise.resolve();
+        if (_deps.isReady && !_deps.isReady()) return Promise.resolve();
+        var box = {
+            id: 'BOX', at: _now(), used: +snap.used || 0, limit: +snap.limit || 0, rss: +snap.rss || 0, heap: +snap.heap || 0,
+            ext: +snap.ext || 0, jobs: _short(snap.jobs, 160), recent: _short(snap.recent, 320)
+        };
+        return _saveBox(box);
+    } catch (e) { return Promise.resolve(); }
+}
+// Arrêt demandé par Render (SIGTERM : mise en ligne, redémarrage manuel, maintenance).
+function markStopping() {
+    try {
+        if (!_deps || !_deps.boxFile) return Promise.resolve();
+        if (_deps.isReady && !_deps.isReady()) return Promise.resolve();
+        var box = _loadBox() || { id: 'BOX' };
+        box.stopping_at = _now();
+        return _saveBox(box);
+    } catch (e) { return Promise.resolve(); }
+}
+function _startCause() {
+    var box = _loadBox(), now = _now();
+    if (!box) return '';
+    var stopping = box.stopping_at && now - box.stopping_at >= 0 && now - box.stopping_at < BOX_STOP_WINDOW_MS;
+    var cause = '';
+    if (stopping) {
+        cause = 'arrêt demandé par Render (mise en ligne, redémarrage manuel ou maintenance), pas un plantage';
+    } else if (box.at && now - box.at < BOX_FRESH_MS) {
+        var ageS = Math.max(0, Math.round((now - box.at) / 1000));
+        var det = ' (' + _mo(box.used) + ' sur ' + _mo(box.limit) + ' au dernier relevé, ' + ageS + ' s avant l’arrêt ; Node : ' + _mo(box.rss) + ', tas ' + _mo(box.heap) + ', tampons ' + _mo(box.ext) + ')';
+        var tail = (box.jobs ? ' Tâches : ' + box.jobs + '.' : '') + (box.recent ? ' Requêtes : ' + box.recent + '.' : '');
+        if (box.limit && box.used / box.limit >= 0.85) cause = 'mémoire saturée' + det + '.' + tail;
+        else cause = 'arrêt sans signal préalable et sans saturation visible' + det + '.' + tail;
+    } else {
+        cause = 'cause inconnue (aucun relevé récent avant l’arrêt)';
+    }
+    // Le drapeau d'arrêt est consommé : il n'expliquera pas le démarrage suivant.
+    if (box.stopping_at) { delete box.stopping_at; _saveBox(box); }
+    return cause;
 }
 
 function _accountKey(e) { return e.who ? e.who.role + ':' + e.who.email : (e.ip ? 'ip:' + e.ip : null); }
@@ -441,7 +512,7 @@ function cleanAnalysis(r) {
 }
 
 module.exports = {
-    init: init, record: record, recordStart: recordStart, flush: flush, digestTick: digestTick,
+    init: init, record: record, recordStart: recordStart, blackBox: blackBox, markStopping: markStopping, flush: flush, digestTick: digestTick,
     list: list, get: get, resolve: resolve, reopen: reopen, setAnalysis: setAnalysis, openCounts: openCounts,
     anonymizedForAnalysis: anonymizedForAnalysis, alertText: alertText, normalizeRoute: normalizeRoute,
     ANALYSIS_SCHEMA: ANALYSIS_SCHEMA, analysisSystemPrompt: analysisSystemPrompt, cleanAnalysis: cleanAnalysis,
