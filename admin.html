@@ -2311,6 +2311,11 @@
                 </div>
 
                 <div id="tqRepairPanel" class="mx-panel" style="display:none;">
+                <div style="margin-bottom:22px;">
+                    <h3 style="font-size:16px;font-weight:900;color:#60a5fa;margin:0 0 10px;"><i class="fas fa-database mr-2"></i>Contenu de MongoDB</h3>
+                    <button type="button" class="todo-refresh" onclick="_loadMongoReport(this)"><i class="fas fa-rotate-right mr-1"></i>Afficher le rapport</button>
+                    <div id="mongoReportOut" style="margin-top:12px;font-size:12px;color:#e0e0e0;"></div>
+                </div>
                 <div>
                     <h3 style="font-size:16px;font-weight:900;color:#a78bfa;margin:0 0 10px;"><i class="fas fa-wrench mr-2"></i>RÉPARATION — missions "signées" jamais liées à leur commande</h3>
                     <div style="font-size:12px;color:#888;margin-bottom:14px;line-height:1.6;">Bug corrigé (re-signature d'un contrat en moins de 5 min) : certaines missions restaient affichées "Commande acceptée" côté prestataire au lieu de proposer Accepter/Refuser, car leur demande n'était jamais reliée à la commande payée. Ce bouton retrouve et répare les demandes encore cassées — sans effet sur celles déjà correctement liées. Peut être relancé sans risque.</div>
@@ -3225,6 +3230,25 @@
             _showTabPanel('confianceSection', { images: 'tsImagesPanel', reports: 'tsReportsPanel', contournement: 'tsContournementPanel', links: 'tsLinksPanel' }, tab);
         }
 
+        async function _loadMongoReport(btn) {
+            var out = document.getElementById('mongoReportOut');
+            if (!out) return;
+            out.textContent = 'Chargement…';
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/mongo-report');
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                if (!d.connected) { out.textContent = 'MongoDB n’est pas connecté.'; return; }
+                var h = '<p style="margin:0 0 8px;"><b>Total :</b> ' + d.total_storage_mb + ' Mo utilisés (sur 512 Mo). <b>Fichiers du serveur :</b> ' + d.files.partners + ' prestataires, ' + d.files.users + ' clients, ' + d.files.orders + ' commandes.</p>';
+                var f = Object.keys((d.restore && d.restore.failed) || {});
+                if (f.length) h += '<p style="color:#f87171;margin:0 0 8px;"><b>Lecture impossible au démarrage :</b> ' + _escHtml(f.join(', ')) + '</p>';
+                h += '<table style="width:100%;border-collapse:collapse;"><tr style="text-align:left;color:#aaa;"><th>Collection</th><th>Documents</th><th>Éléments lus</th><th>Taille (Mo)</th></tr>';
+                (d.collections || []).forEach(function(c) {
+                    h += '<tr style="border-top:1px solid #333;"><td>' + _escHtml(c.name) + '</td><td>' + (c.documents == null ? '—' : c.documents) + '</td><td>' + (c.items == null ? '—' : c.items) + '</td><td>' + (c.storage_mb == null ? '—' : c.storage_mb) + '</td></tr>';
+                });
+                out.innerHTML = h + '</table>';
+            } catch (e) { out.textContent = 'Rapport impossible : ' + e.message; }
+        }
         // Technique : Erreurs de l'app, Destinataires Wise, Réparations
         var _tqCurrent;
         function setTechniqueTab(tab) {

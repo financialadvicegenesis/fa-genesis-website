@@ -11576,6 +11576,14 @@ app.get('/api/admin/todo', function(req, res) {
     }
 });
 
+app.get('/api/admin/mongo-report', async function(req, res) {
+    try {
+        var rep = await persistentStore.getReport();
+        rep.files = { partners: loadPartners().length, users: loadUsers().length, orders: loadOrders().length };
+        res.json(rep);
+    } catch (e) { console.error('[ADMIN] mongo-report:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+
 app.get('/api/admin/stats', function(req, res) {
     try {
         var users = loadUsers();

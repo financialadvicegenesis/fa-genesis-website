@@ -338,6 +338,33 @@ async function _doPersist(collectionName, data) {
     }
 }
 
+
+// Rapport de contenu (admin › Technique › Réparations) : où est la place, que contient MongoDB.
+async function getReport() {
+    if (!connected || !db) return { connected: false };
+    var out = { connected: true, collections: [], total_storage_mb: null, restore: getRestoreReport() };
+    try {
+        var st = await db.command({ dbStats: 1 });
+        out.total_storage_mb = Math.round(((st.storageSize || 0) + (st.indexSize || 0)) / 104857.6) / 10;
+        out.data_size_mb = Math.round((st.dataSize || 0) / 104857.6) / 10;
+    } catch (e) { out.stats_error = e.message; }
+    var names = [];
+    try { names = (await db.listCollections().toArray()).map(function(c) { return c.name; }); } catch (e) { out.list_error = e.message; }
+    for (var i = 0; i < names.length; i++) {
+        var n = names[i], row = { name: n };
+        try {
+            var cs = await db.command({ collStats: n });
+            row.documents = cs.count; row.size_mb = Math.round((cs.size || 0) / 104857.6) / 10; row.storage_mb = Math.round((cs.storageSize || 0) / 104857.6) / 10;
+        } catch (e) { row.error = e.message; }
+        if (COLLECTIONS.indexOf(n) !== -1 || n.indexOf('backup_') === 0) {
+            try { var r = await _readCollection(n); row.items = r.docs.length; } catch (e) { row.items_error = e.message; }
+        }
+        out.collections.push(row);
+    }
+    out.collections.sort(function(a, b) { return (b.storage_mb || 0) - (a.storage_mb || 0); });
+    return out;
+}
+
 // Rapport de restauration (diagnostic admin / Vigie).
 function getRestoreReport() { return { failed: Object.assign({}, _restoreFailed), info: Object.assign({}, _restoreInfo) }; }
 
@@ -368,5 +395,6 @@ module.exports = {
     isConnected: isConnected,
     getStatus: getStatus,
     getRestoreReport: getRestoreReport,
+    getReport: getReport,
     _internals: { _pickCommitted: _pickCommitted, _resetSpace: function() { _space = { at: 0, used: null }; }, _resetBackupThrottle: function() { _lastBackupAt = {}; }, _setDb: function(d) { db = d; connected = !!d; } }
 };
