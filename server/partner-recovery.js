@@ -125,4 +125,28 @@ function _build(a, email, now) {
     return acc;
 }
 
-module.exports = { plan: plan };
+// Prestations retrouvées d'après les commandes (2026-12-22) : nom, public et prix réellement payés par les clients.
+// Créées INACTIVES (`restored_draft`) : le prestataire les vérifie et les active. Le prix est celui de la dernière commande
+// (remise du prestataire remise en place) : il peut différer du tarif affiché avant la perte.
+function serviceDrafts(partner, orders, newId) {
+    var AUD = { etudiant: 1, particulier: 1, entreprise: 1 };
+    var byKey = {};
+    (orders || []).forEach(function(o) {
+        if (!o || o.product_type !== 'partner_service' || o.partner_id !== partner.id) return;
+        if (/cancel|refund/i.test(String(o.status || '')) || o.refunded || o.cancelled) return;
+        var label = String(o.product_name || '').trim();
+        var price = (Number(o.total_amount) || 0) + (Number(o.promo_discount_amount) || 0);
+        if (!label || !(price > 0) || /^coworking$/i.test(label)) return;
+        var aud = o.client_info && AUD[o.client_info.client_type] ? o.client_info.client_type : 'particulier';
+        var key = (o.partner_service_id || label.toLowerCase()) + '|' + aud;
+        var at = Date.parse(o.created_at || '') || 0;
+        if (!byKey[key] || at >= byKey[key].at) byKey[key] = { at: at, id: o.partner_service_id || null, label: label, price: Math.round(price * 100) / 100, audience: aud };
+    });
+    return Object.keys(byKey).map(function(k) {
+        var d = byKey[k];
+        return { id: d.id || newId(), category: partner.partner_type || 'other', label: d.label.slice(0, 120), description: '', price: d.price, pricing_type: 'fixed', active: false,
+            audience: d.audience, discount_pct: null, discount_ends_at: null, discount_since: null, image: '', features: [], payment_mode: null, deposit_pct: null, installment_count: null, restored_draft: true };
+    });
+}
+
+module.exports = { plan: plan, serviceDrafts: serviceDrafts };

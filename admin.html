@@ -2326,6 +2326,7 @@
                     <h3 style="font-size:16px;font-weight:900;color:#f472b6;margin:0 0 10px;"><i class="fas fa-user-check mr-2"></i>Comptes reconstruits : déjà vérifiés avant la perte</h3>
                     <div style="font-size:12px;color:#888;margin-bottom:12px;line-height:1.6;">Les comptes reconstruits qui avaient travaillé ou signé un contrat sont déjà actifs. Pour les autres (en attente), cochez ceux qui étaient actifs avant l’incident : ils redeviennent actifs sans justificatif ; sans contrat retrouvé, ils le signeront à leur prochaine connexion.</div>
                     <button type="button" class="todo-refresh" onclick="_loadRestoredList(this)"><i class="fas fa-list mr-1"></i>Afficher les comptes en attente</button>
+                    <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_draftsPreview(this)"><i class="fas fa-tags mr-1"></i>Retrouver les prestations d’après les commandes</button>
                     <div id="restoredOut" style="margin-top:12px;font-size:12px;color:#e0e0e0;"></div>
                 </div>
                 <div style="margin-bottom:22px;">
@@ -3302,6 +3303,31 @@
                 out.innerHTML = '<p style="color:#34d399;"><b>' + d.count + ' compte(s) restauré(s).</b> Ouvrez Prestataires pour les voir.</p>';
             } catch (e) { if (btn) btn.disabled = false; out.textContent = 'Restauration impossible : ' + e.message; }
         }
+        async function _draftsPreview(btn) {
+            var out = document.getElementById('restoredOut'); if (!out) return;
+            out.textContent = 'Analyse des commandes…';
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/restored/services-from-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                if (!d.services) { out.innerHTML = '<p>Aucune prestation retrouvable dans les commandes (ou les comptes en ont déjà).</p>'; return; }
+                var h = '<p style="margin:0 0 8px;"><b>' + d.services + ' prestation(s) retrouvée(s) pour ' + d.partners + ' prestataire(s).</b> Elles seront créées <b>inactives</b> : chaque prestataire vérifie le prix (dernier prix réellement payé par un client) puis les active.</p>';
+                d.accounts.forEach(function(a) { h += '<div style="border-top:1px solid #333;padding:4px 0;"><b>' + _escHtml(a.name) + '</b> : ' + a.services.map(function(s) { return _escHtml(s.label) + ' (' + s.price + ' €, ' + _escHtml(s.audience) + ')'; }).join(' · ') + '</div>'; });
+                h += '<button type="button" class="neo-btn-yellow" style="margin-top:10px;padding:10px 18px;" onclick="_draftsApply(this)">Créer ces prestations (inactives)</button>';
+                out.innerHTML = h;
+            } catch (e) { out.textContent = 'Analyse impossible : ' + e.message; }
+        }
+        async function _draftsApply(btn) {
+            if (!confirm('Créer ces prestations inactives chez les prestataires concernés ? Aucun e-mail ne sera envoyé.')) return;
+            if (btn) btn.disabled = true;
+            var out = document.getElementById('restoredOut');
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/restored/services-from-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apply: true, confirm: 'OUI' }) });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                out.innerHTML = '<p style="color:#34d399;"><b>' + d.services + ' prestation(s) créée(s)</b> pour ' + d.partners + ' prestataire(s), inactives jusqu’à vérification par le prestataire.</p>';
+            } catch (e) { if (btn) btn.disabled = false; out.textContent = 'Création impossible : ' + e.message; }
+        }
         async function _loadRestoredList(btn) {
             var out = document.getElementById('restoredOut'); if (!out) return;
             out.textContent = 'Chargement…';
@@ -3309,8 +3335,9 @@
                 var r = await fetch(API_BASE_URL + '/api/admin/partners/restored');
                 var d = await r.json().catch(function() { return {}; });
                 if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
-                if (!d.count) { out.innerHTML = '<p style="color:#34d399;">Aucun compte reconstruit à classer.</p>'; return; }
-                var h = '<p style="margin:0 0 8px;"><b>' + d.count + ' compte(s) reconstruit(s) en attente.</b></p><label style="display:block;margin-bottom:6px;"><input type="checkbox" onchange="document.querySelectorAll(\'.rst-chk\').forEach(function(c){c.checked=this.checked}.bind(this))"> Tout cocher</label>';
+                var stat = '<p style="margin:0 0 8px;color:#aaa;">' + d.restored_total + ' compte(s) reconstruit(s) · ' + d.rescued_from_device + ' récupéré(s) depuis un téléphone · ' + d.with_services + ' avec des prestations · ' + d.awaiting_device + ' en attente de leur téléphone.</p>';
+                if (!d.count) { out.innerHTML = stat + '<p style="color:#34d399;">Aucun compte en attente.</p>'; return; }
+                var h = stat + '<p style="margin:0 0 8px;"><b>' + d.count + ' compte(s) reconstruit(s) en attente.</b></p><label style="display:block;margin-bottom:6px;"><input type="checkbox" onchange="document.querySelectorAll(\'.rst-chk\').forEach(function(c){c.checked=this.checked}.bind(this))"> Tout cocher</label>';
                 d.accounts.forEach(function(a) {
                     h += '<label style="display:block;padding:4px 0;border-top:1px solid #333;"><input type="checkbox" class="rst-chk" value="' + _escHtml(a.id) + '"> ' + _escHtml(a.name || '—') + ' · ' + _escHtml(a.email || '') + ' · ' + (a.status === 'active' ? 'Actif' : 'En attente') + (a.contract_signed ? ' · contrat signé' : ' · contrat non retrouvé') + '</label>';
                 });

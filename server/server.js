@@ -11669,7 +11669,8 @@ app.get('/api/admin/partners/restored', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
     var list = loadPartners().filter(function(p) { return p && p.restored_at && p.accountStatus === 'pending'; })
         .map(function(p) { return { id: p.id, name: ((p.prenom || '') + ' ' + (p.nom || '')).trim() || p.company || '', email: p.email, status: p.accountStatus, contract_signed: !!p.contract_signed }; });
-    res.json({ ok: true, count: list.length, accounts: list });
+    var all = loadPartners().filter(function(p) { return p && p.restored_at; });
+    res.json({ ok: true, count: list.length, accounts: list, restored_total: all.length, rescued_from_device: all.filter(function(p) { return p.rescued_from_device_at; }).length, with_services: all.filter(function(p) { return Array.isArray(p.services) && p.services.length; }).length, awaiting_device: all.filter(function(p) { return p.needs_profile_rebuild; }).length });
 });
 app.post('/api/admin/partners/restored/mark-verified', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
@@ -11691,6 +11692,26 @@ app.post('/api/admin/partners/restored/mark-verified', function(req, res) {
         console.log('[RESTORE] ' + marked + ' compte(s) reconstruit(s) marqué(s) déjà vérifiés (' + activated + ' activé(s))');
         res.json({ ok: true, marked: marked, activated: activated });
     } catch (e) { console.error('[ADMIN] mark-verified:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+
+// Rétablit, en BROUILLONS inactifs, les prestations d'après les commandes payées (aperçu par défaut ; écriture avec apply + confirm).
+app.post('/api/admin/partners/restored/services-from-orders', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var PartnerRecovery = require('./partner-recovery'), b = req.body || {}, orders = loadOrders();
+        var partners = loadPartners(), view = [], total = 0;
+        partners.forEach(function(p) {
+            if (!p || !p.restored_at || p.accountStatus === 'deactivated' || (Array.isArray(p.services) && p.services.length)) return;
+            var drafts = PartnerRecovery.serviceDrafts(p, orders, function() { return 'SVC-' + uuidv4().split('-')[0]; });
+            if (!drafts.length) return;
+            view.push({ id: p.id, name: ((p.prenom || '') + ' ' + (p.nom || '')).trim() || p.email, services: drafts.map(function(d) { return { label: d.label, price: d.price, audience: d.audience }; }) });
+            total += drafts.length;
+            if (b.apply === true && b.confirm === 'OUI') { p.services = drafts; p.updatedAt = new Date().toISOString(); }
+        });
+        var applied = b.apply === true && b.confirm === 'OUI';
+        if (applied && total) savePartners(partners);
+        res.json({ ok: true, applied: applied, partners: view.length, services: total, accounts: view });
+    } catch (e) { console.error('[ADMIN] services-from-orders:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
 });
 
 // Sauvegarde téléchargeable (2026-12-22) : tant qu'il n'existe pas de sauvegarde automatique chez l'hébergeur de base,
