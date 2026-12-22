@@ -15831,7 +15831,7 @@ app.post('/api/admin/showcase-partners', async function(req, res) {
 });
 // Trois modes de l'expert marketing (2026-12-01) : weekly = 3 actions de la semaine ; content = plan
 // de contenu réseaux sociaux (5 contenus scénarisés) ; question = conseil sur une question libre.
-var GROWTH_KINDS = ['weekly', 'content', 'question'];
+var GROWTH_KINDS = ['weekly', 'content', 'question', 'brief'];   // 'brief' = bilan de direction (weekly-brief.js), lancé par /api/admin/weekly-brief/analysis
 function _growthKind(x) { return GROWTH_KINDS.indexOf(x && x.kind) !== -1 ? x.kind : 'weekly'; }
 function _latestDone(kind, exceptId) {
     return loadGrowthAnalyses().filter(function(x) { return x.status === 'done' && x.id !== exceptId && _growthKind(x) === kind; })
@@ -15880,7 +15880,7 @@ function runGrowthAnalysis(id, days, kind, opts) {
 app.post('/api/admin/growth/analysis', function(req, res) {
     try {
         var b = req.body || {};
-        var kind = GROWTH_KINDS.indexOf(b.kind) !== -1 ? b.kind : 'weekly';
+        var kind = (GROWTH_KINDS.indexOf(b.kind) !== -1 && b.kind !== 'brief') ? b.kind : 'weekly';
         var d = parseInt(b.days, 10);
         // Plan de contenu : 90 jours par défaut (plus de besoins observés qu'en 30 jours).
         var days = GROWTH_DAYS_ALLOWED.indexOf(d) !== -1 && d !== 0 ? d : (kind === 'content' ? 90 : 30);
@@ -15926,6 +15926,70 @@ app.get('/api/admin/growth/analysis', function(req, res) {
         res.status(500).json({ ok: false, error: 'Erreur serveur' });
     }
 });
+
+// ── Bilan de la semaine pour la direction (admin › À traiter, 2026-12-23) ──
+var WeeklyBrief = require('./weekly-brief');
+async function _briefMetrics() {
+    var src = _growthSource();
+    var vg = Vigie.list({ all: true }).incidents || [];
+    var h = PlatformHealth.build(await _healthMeasures());
+    src.disputes = loadDisputes(); src.withdrawals = loadWithdrawals(); src.reviews = loadPartnerReviews(); src.incidents = vg;
+    src.health = h.overall;
+    src.health_problems = h.checks.filter(function(c) { return c.level === 'critical' || c.level === 'warn'; }).map(function(c) { return c.label + ' : ' + c.detail; }).slice(0, 5);
+    return WeeklyBrief.metrics(src, Date.now());
+}
+function _briefAnalysisView(a) {
+    var v = _growthAnalysisView(a);
+    return v ? { id: v.id, status: v.status, created_at: v.created_at, finished_at: v.finished_at || null, error: v.error || null, result: v.result || null } : null;
+}
+app.get('/api/admin/weekly-brief', async function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var m = await _briefMetrics();
+        var all = loadGrowthAnalyses().filter(function(x) { return _growthKind(x) === 'brief'; }).sort(function(a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
+        res.set('Cache-Control', 'no-store');
+        res.json({ ok: true, metrics: m, highlights: WeeklyBrief.highlights(m), analysis: all[0] ? _briefAnalysisView(all[0]) : null, api_key: !!process.env.ANTHROPIC_API_KEY });
+    } catch (e) { console.error('[ADMIN] weekly-brief:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+app.post('/api/admin/weekly-brief/analysis', async function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var list = loadGrowthAnalyses();
+        var running = list.map(_growthAnalysisView).find(function(x) { return x.status === 'running'; });
+        if (running) return res.status(409).json({ ok: false, error: 'Une analyse est déjà en cours, attendez sa réponse.' });
+        if (!aiService.analyzeGrowth || !process.env.ANTHROPIC_API_KEY) {
+            return res.status(503).json({ ok: false, code: 'no_api_key', error: 'L’analyse IA utilise l’API Claude : ajoutez la variable ANTHROPIC_API_KEY sur Render (clé créée sur console.anthropic.com, avec du crédit). Les chiffres ci-dessus restent disponibles.' });
+        }
+        var m = await _briefMetrics();
+        var a = { id: 'GA-' + crypto.randomBytes(5).toString('hex').toUpperCase(), kind: 'brief', status: 'running', days: 7, created_at: new Date().toISOString(), by: (req.admin && req.admin.email) || null };
+        list.push(a); saveGrowthAnalyses(list);
+        aiService.analyzeGrowth(WeeklyBrief.systemPrompt(), WeeklyBrief.userContent(m), WeeklyBrief.BRIEF_SCHEMA, 'medium').then(function(out) {
+            var now = new Date().toISOString(), clean = out && out.success ? WeeklyBrief.cleanBrief(out.result) : null;
+            if (!clean) return _updateGrowthAnalysis(a.id, { status: 'error', error: (out && out.error) || 'Réponse inutilisable, relancez.', finished_at: now });
+            var u = out.usage || {};
+            _updateGrowthAnalysis(a.id, { status: 'done', result: clean, model: out.model || null, finished_at: now, usage: { input_tokens: u.input_tokens || 0, output_tokens: u.output_tokens || 0 } });
+        }).catch(function(e) { _updateGrowthAnalysis(a.id, { status: 'error', error: 'Erreur : ' + ((e && e.message) || e), finished_at: new Date().toISOString() }); });
+        res.status(202).json({ ok: true, analysis: _briefAnalysisView(a) });
+    } catch (e) { console.error('[ADMIN] weekly-brief analysis:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+// Dimanche à partir de 17 h (heure de Paris) : une notification à l'admin SEUL, une fois par semaine.
+(function() {
+    function tick() {
+        try {
+            if (!_dataReady) return;
+            var f = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false }), o = {};
+            f.formatToParts(new Date()).forEach(function(p) { o[p.type] = p.value; });
+            if (o.weekday !== 'Sun' || parseInt(o.hour, 10) < 17) return;
+            var day = o.year + '-' + o.month + '-' + o.day, st = _loadHealthState();
+            if (st.brief_notified_on === day) return;
+            st.brief_notified_on = day; _saveHealthState(st);
+            notifyUser(null, 'admin', 'vigie', 'Votre bilan de la semaine est prêt', 'Ouvrez « À traiter » : chiffres de la semaine et analyse.', '/admin.html', { jeremie: false });
+            console.log('[BILAN] Rappel du dimanche envoyé à l’admin');
+        } catch (e) { console.error('[BILAN] Rappel:', e.message); }
+    }
+    var iv = setInterval(tick, 30 * 60 * 1000); if (iv && iv.unref) iv.unref();
+    var t = setTimeout(tick, 8 * 60 * 1000); if (t && t.unref) t.unref();
+})();
 
 /**
  * GET /api/my-partners — Client recupere les partenaires assignes a sa commande

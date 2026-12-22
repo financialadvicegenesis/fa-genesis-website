@@ -452,6 +452,20 @@
            RESPONSIVE MOBILE
         ══════════════════════════════════ */
         .tq-group { font-size: 13px; font-weight: 900; letter-spacing: 1.2px; text-transform: uppercase; color: #8a8a8a; margin: 26px 0 14px; padding-top: 18px; border-top: 1px solid #2a2a2a; }
+        .wb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0 14px; }
+        .wb-kpi { background: #151515; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .wb-kpi span { font-size: 11px; color: #999; }
+        .wb-kpi b { font-size: 22px; font-weight: 900; color: #fff; line-height: 1.1; }
+        .wb-kpi em { font-style: normal; font-size: 11px; color: #888; }
+        .wb-kpi em.up { color: #34d399; } .wb-kpi em.down { color: #f87171; }
+        .wb-note { font-size: 12px; color: #fbbf24; margin: 0 0 10px; line-height: 1.5; }
+        .wb-hl { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+        .wb-hl div { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: #d8d8d8; line-height: 1.45; }
+        .wb-ai { margin-top: 12px; padding-top: 12px; border-top: 1px solid #2a2a2a; font-size: 13px; line-height: 1.55; color: #e4e4e4; }
+        .wb-ai h4 { font-size: 11px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; color: #8a8a8a; margin: 14px 0 6px; }
+        .wb-ai ul { margin: 0; padding-left: 18px; } .wb-ai li { margin-bottom: 4px; }
+        .wb-dec { background: #151515; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+        .wb-dec b { color: #fff; } .wb-dec small { display: block; color: #aaa; margin-top: 3px; }
         .ph-card { background: #0f0f0f; border: 1px solid #2a2a2a; border-radius: 18px; padding: 16px 18px; margin-bottom: 28px; }
         .ph-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
         .ph-head b { font-size: 15px; font-weight: 900; }
@@ -1480,6 +1494,8 @@
             <div id="dashboardSection" class="container mx-auto max-w-7xl">
                 <!-- Santé de la plateforme : GET /api/admin/health-overview (2026-12-23) -->
                 <div id="platformHealth" class="ph-card" aria-live="polite"><div class="ph-head"><b>Santé de la plateforme</b><span class="ph-sub">Chargement…</span></div></div>
+                <!-- Bilan de la semaine : GET /api/admin/weekly-brief (2026-12-23) -->
+                <div id="weeklyBrief" class="ph-card wb-card"><div class="ph-head"><b>Bilan de la semaine</b><span class="ph-sub">Chargement…</span></div></div>
                 <h2 class="text-5xl font-black italic uppercase mb-12 text-[var(--genesis-yellow)]">
                     <i class="fas fa-list-check mr-4"></i>À TRAITER
                 </h2>
@@ -3737,6 +3753,50 @@
             clearTimeout(window._todoSoonTimer);
             window._todoSoonTimer = setTimeout(function() { if (typeof loadAdminTodo === 'function') loadAdminTodo(); }, 800);
         }
+        var _wbPoll = null;
+        async function _loadWeeklyBrief() {
+            var box = document.getElementById('weeklyBrief');
+            if (!box) return;
+            try {
+                var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+                var r = await fetch(API_BASE_URL + '/api/admin/weekly-brief', { headers: { 'Authorization': 'Bearer ' + tok } });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                var d = await r.json(), m = d.metrics, c = m.current, dl = m.delta, n = m.now;
+                function fmtD(v, bad, unit) { if (v == null || v === 0) return '<em>= semaine précédente</em>'; var cls = bad == null ? '' : ((v > 0) === bad ? 'down' : 'up'); return '<em class="' + cls + '">' + (v > 0 ? '+' : '−') + Math.abs(v).toLocaleString('fr-FR') + (unit || '') + ' vs semaine précédente</em>'; }
+                function kpi(label, val, delta, bad, unit) { return '<div class="wb-kpi"><span>' + label + '</span><b>' + val + '</b>' + (delta === undefined ? '' : fmtD(delta, bad, unit)) + '</div>'; }
+                var eur = function(v) { return (v || 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' €'; };
+                var from = new Date(m.period.from).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }), to = new Date(m.period.to).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+                var h = '<div class="ph-head"><b>Bilan de la semaine</b><span class="ph-sub">du ' + from + ' au ' + to + '</span></div>';
+                if (m.small_sample) h += '<p class="wb-note"><i class="fas fa-circle-info mr-1"></i>Peu de commandes : une variation de quelques unités est du bruit, pas une tendance.</p>';
+                h += '<div class="wb-grid">' + kpi('Nouveaux clients', c.new_clients, dl.new_clients, false) + kpi('Nouveaux prestataires', c.new_partners, dl.new_partners, false) + kpi('Commandes payées', c.orders_paid, dl.orders_paid, false) + kpi('Chiffre d’affaires', eur(c.revenue_eur), dl.revenue_eur, false, ' €') + kpi('Demandes de devis', c.quotes_requested, dl.quotes_requested, false) + kpi('Remboursements', c.refunds, dl.refunds, true) + kpi('Litiges ouverts', n.disputes_open) + kpi('Retraits en attente', n.withdrawals_pending + (n.withdrawals_pending ? ' · ' + eur(n.withdrawals_pending_eur) : '')) + kpi('Incidents critiques', c.incidents_critical, dl.incidents_critical, true) + '</div>';
+                var hl = d.highlights || [];
+                if (hl.length) h += '<div class="wb-hl">' + hl.map(function(x) { return '<div><span class="ph-dot ph-' + (x.level === 'critical' ? 'critical' : x.level === 'warn' ? 'warn' : 'ok') + '"></span><span>' + _escHtml(x.text) + '</span></div>'; }).join('') + '</div>';
+                var a = d.analysis, running = a && a.status === 'running';
+                h += '<button type="button" class="neo-btn-yellow" id="wbBtn" style="padding:10px 18px;" onclick="_runBriefAnalysis(this)"' + (running ? ' disabled' : '') + '><i class="fas fa-wand-magic-sparkles mr-2"></i>' + (running ? 'Analyse en cours…' : (a && a.status === 'done' ? 'Refaire l’analyse IA' : 'Analyser avec l’IA')) + '</button>';
+                if (!d.api_key) h += '<p class="wb-note" style="margin-top:8px;">L’analyse IA demande la clé Claude (ANTHROPIC_API_KEY) sur Render. Les chiffres ci-dessus fonctionnent sans.</p>';
+                if (a && a.status === 'error') h += '<p class="wb-note" style="margin-top:8px;color:#f87171;">' + _escHtml(a.error || 'Analyse impossible.') + '</p>';
+                if (a && a.status === 'done' && a.result) {
+                    var x = a.result, li = function(arr) { return '<ul>' + arr.map(function(t) { return '<li>' + _escHtml(t) + '</li>'; }).join('') + '</ul>'; };
+                    h += '<div class="wb-ai"><div style="font-size:11px;color:#888;">Analyse du ' + new Date(a.finished_at || a.created_at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + '</div><p style="margin:6px 0 0;">' + _escHtml(x.summary) + '</p>' +
+                        (x.going_well.length ? '<h4>Ce qui va bien</h4>' + li(x.going_well) : '') + (x.concerns.length ? '<h4>Ce qui inquiète</h4>' + li(x.concerns) : '') +
+                        (x.decisions.length ? '<h4>Décisions à prendre</h4>' + x.decisions.map(function(dd, i) { return '<div class="wb-dec"><b>' + (i + 1) + '. ' + _escHtml(dd.title) + '</b><small>' + _escHtml(dd.why) + '</small><small><i class="fas fa-arrow-right mr-1"></i>' + _escHtml(dd.next_step) + '</small></div>'; }).join('') : '') +
+                        (x.data_limits ? '<p style="font-size:11px;color:#888;margin-top:10px;">Limites : ' + _escHtml(x.data_limits) + '</p>' : '') + '</div>';
+                }
+                box.innerHTML = h;
+                clearTimeout(_wbPoll);
+                if (running) _wbPoll = setTimeout(_loadWeeklyBrief, 4000);
+            } catch (e) { box.innerHTML = '<div class="ph-head"><b>Bilan de la semaine</b><span class="ph-sub">Indisponible (' + _escHtml(e.message) + ')</span></div>'; }
+        }
+        async function _runBriefAnalysis(btn) {
+            btn.disabled = true;
+            try {
+                var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+                var r = await fetch(API_BASE_URL + '/api/admin/weekly-brief/analysis', { method: 'POST', headers: { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: '{}' });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                _loadWeeklyBrief();
+            } catch (e) { btn.disabled = false; alert(e.message); }
+        }
         async function _loadPlatformHealth() {
             var box = document.getElementById('platformHealth'), full = document.getElementById('platformHealthFull'), dot = document.getElementById('healthDot'), tdot = document.getElementById('santeDot');
             if (!box && !full) return;
@@ -3766,6 +3826,7 @@
         }
         async function loadAdminTodo() {
             _loadPlatformHealth();
+            _loadWeeklyBrief();
             if (!window._todoTimer) window._todoTimer = setInterval(function() { if (document.visibilityState !== 'hidden') loadAdminTodo(); }, 60000);
             var list = document.getElementById('todoList'), sum = document.getElementById('todoSum');
             try {
