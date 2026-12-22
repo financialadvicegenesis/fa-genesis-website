@@ -107,7 +107,7 @@ function _build(a, email, now) {
         partner_type: a.type || 'other', country: a.country || 'France',
         // Actif seulement si le compte a réellement travaillé (commande, mission, versement, avis) ;
         // sinon en attente : il passe par la validation habituelle.
-        accountStatus: a.activity ? 'active' : 'pending',
+        accountStatus: (a.activity || a.contract) ? 'active' : 'pending',
         services: [], portfolio: [],
         createdAt: created, updatedAt: now,
         restored_at: now, restored_from: Object.keys(a.sources), needs_profile_rebuild: true
@@ -120,7 +120,8 @@ function _build(a, email, now) {
     if (!a.company) delete acc.company;
     // Un compte qui a réellement travaillé (commande, mission, versement, avis) avait été validé avant la perte :
     // on ne lui redemande pas de justificatifs (même régime que les prestataires historiques).
-    if (a.activity) { acc.verification_grandfathered = true; acc.verification_grandfathered_at = now; acc.verification_restored = true; }
+    // Contrat de partenariat signé (décision FA GENESIS 2026-12-22 : ces comptes étaient vérifiés) = opérationnel.
+    if (a.activity || a.contract) { acc.verification_grandfathered = true; acc.verification_grandfathered_at = now; acc.verification_restored = true; }
     return acc;
 }
 

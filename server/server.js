@@ -19683,8 +19683,10 @@ var VERIF_LAUNCH_ISO = '2026-11-10T00:00:00.000Z';
 function grandfatherRestoredPartners() {
     var partners = loadPartners(), n = 0, now = new Date().toISOString();
     partners.forEach(function(p) {
-        if (!p || !p.restored_at || p.verification_grandfathered || p.accountStatus !== 'active') return;
+        if (!p || !p.restored_at || p.verification_grandfathered || p.accountStatus === 'deactivated') return;
+        if (p.accountStatus !== 'active' && !p.contract_signed) return;
         p.verification_grandfathered = true; p.verification_grandfathered_at = now; p.verification_restored = true;
+        if (p.accountStatus === 'pending') p.accountStatus = 'active'; // contrat signé = compte validé avant la perte (décision FA GENESIS)
         if (p.verification_deadline) { p.verification_deadline_cancelled = p.verification_deadline; delete p.verification_deadline; }
         n++;
     });
