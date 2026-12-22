@@ -153,6 +153,65 @@ async function connect() {
  * Restaurer toutes les données depuis MongoDB → fichiers JSON locaux
  * Appelé au démarrage du serveur
  */
+// ── Écriture / lecture SÛRES (2026-12-22, perte de tous les comptes prestataires) ──────────────
+// Avant : deleteMany() puis insertMany(). Un arrêt du serveur entre les deux (Render coupe l'instance
+// quand elle dépasse 512 Mo) laissait la collection VIDE, et le démarrage suivant restaurait du vide.
+// Maintenant : les nouveaux documents sont d'abord écrits avec un numéro de lot (__fa_b), puis un
+// document « validation » (__fa_commit) est ajouté EN DERNIER, puis seulement les anciens lots sont
+// supprimés. À la lecture on prend le lot validé le plus récent et complet : une coupure à
+// n'importe quel moment laisse toujours un lot entier.
+var PROTECTED_MIN = 3; // une collection protégée de ≥ 3 éléments n'est jamais remplacée par du vide
+var PROTECTED = ['partners', 'users', 'orders', 'wallets', 'contracts', 'payouts', 'withdrawals', 'partner_requests',
+    'dispatches', 'partner_reviews', 'disputes', 'partner-subprofiles', 'messages', 'chat'];
+var BACKED_UP = ['partners', 'users', 'wallets', 'contracts', 'orders', 'payouts'];
+var BACKUP_EVERY_MS = 10 * 60 * 1000;
+var _lastCount = {};      // nom → nombre d'éléments connus (restauré ou écrit)
+var _restoreFailed = {};  // nom → message : lecture impossible au démarrage, on n'écrase RIEN
+var _restoreInfo = {};    // nom → { count, from: 'main' | 'backup' | 'file' }
+var _lastBackupAt = {};
+
+function _newBatchId() {
+    return String(Date.now()).padStart(14, '0') + '-' + Math.random().toString(36).slice(2, 8);
+}
+
+// Documents lus → { docs (sans champs techniques), known } ; known=false si rien de lisible.
+function _pickCommitted(rawDocs) {
+    var commits = rawDocs.filter(function(d) { return d && d.__fa_commit; })
+        .sort(function(x, y) { return String(y.__fa_b) < String(x.__fa_b) ? -1 : (String(y.__fa_b) > String(x.__fa_b) ? 1 : 0); });
+    for (var i = 0; i < commits.length; i++) {
+        var c = commits[i];
+        var part = rawDocs.filter(function(d) { return d && !d.__fa_commit && d.__fa_b === c.__fa_b; });
+        if (part.length === c.n) return { docs: part, known: true };
+    }
+    // Ancien format (avant ce changement) : documents sans numéro de lot.
+    var legacy = rawDocs.filter(function(d) { return d && !d.__fa_commit && d.__fa_b === undefined; });
+    if (legacy.length) return { docs: legacy, known: true };
+    return { docs: [], known: false };
+}
+function _cleanDoc(doc) {
+    var clean = Object.assign({}, doc);
+    delete clean._id; delete clean.__fa_b; delete clean.__fa_commit;
+    return clean;
+}
+async function _readCollection(collName) {
+    var raw = await db.collection(collName).find({}).toArray();
+    var picked = _pickCommitted(raw);
+    return { docs: picked.docs.map(_cleanDoc), known: picked.known, rawCount: raw.length };
+}
+async function _writeBatch(collName, data) {
+    var collection = db.collection(collName);
+    var batch = _newBatchId();
+    var docs = (data || []).map(function(item) { return Object.assign({}, item, { __fa_b: batch }); });
+    if (docs.length > 0) await collection.insertMany(docs);
+    await collection.insertOne({ __fa_commit: true, __fa_b: batch, n: docs.length });
+    await collection.deleteMany({ __fa_b: { $ne: batch } });
+    _lastCount[collName] = docs.length;
+}
+
+/**
+ * Restaurer toutes les données depuis MongoDB → fichiers JSON locaux
+ * Appelé au démarrage du serveur
+ */
 async function restoreAllFromCloud(dataDir) {
     if (!connected || !db) return false;
 
@@ -162,28 +221,40 @@ async function restoreAllFromCloud(dataDir) {
 
     for (var i = 0; i < COLLECTIONS.length; i++) {
         var collName = COLLECTIONS[i];
-        try {
-            var collection = db.collection(collName);
-            var docs = await collection.find({}).toArray();
-
-            if (docs.length > 0) {
-                // Retirer les _id MongoDB pour compatibilité JSON
-                var cleanDocs = docs.map(function(doc) {
-                    var clean = Object.assign({}, doc);
-                    delete clean._id;
-                    return clean;
-                });
-
-                var filePath = path.join(dataDir, collName + '.json');
-                fs.writeFileSync(filePath, JSON.stringify(cleanDocs, null, 2), 'utf8');
-                console.log('[PERSISTENT-STORE] Restauré ' + collName + ': ' + cleanDocs.length + ' documents');
-                restored++;
+        var filePath = path.join(dataDir, collName + '.json');
+        var done = false, lastErr = null;
+        for (var attempt = 0; attempt < 3 && !done; attempt++) {
+            try {
+                var r = await _readCollection(collName);
+                var from = 'main';
+                if (r.docs.length === 0 && BACKED_UP.indexOf(collName) !== -1) {
+                    // Collection vide : une copie de sauvegarde récente existe-t-elle ?
+                    var bk = await _readCollection('backup_' + collName);
+                    if (bk.docs.length > 0) {
+                        r = bk; from = 'backup';
+                        console.error('[PERSISTENT-STORE] ' + collName + ' VIDE dans MongoDB : restauration depuis la sauvegarde (' + bk.docs.length + ' éléments)');
+                        await _writeBatch(collName, bk.docs);
+                    }
+                }
+                if (r.docs.length > 0 || r.known) {
+                    if (r.docs.length > 0 || r.rawCount > 0) fs.writeFileSync(filePath, JSON.stringify(r.docs, null, 2), 'utf8');
+                    if (r.docs.length > 0) { console.log('[PERSISTENT-STORE] Restauré ' + collName + ': ' + r.docs.length + ' documents' + (from === 'backup' ? ' (sauvegarde)' : '')); restored++; }
+                }
+                _lastCount[collName] = r.docs.length;
+                _restoreInfo[collName] = { count: r.docs.length, from: from };
+                delete _restoreFailed[collName];
+                done = true;
+            } catch (err) {
+                lastErr = err;
+                console.error('[PERSISTENT-STORE] Erreur restauration ' + collName + ' (essai ' + (attempt + 1) + '/3):', err.message);
+                await new Promise(function(res) { setTimeout(res, 1500); });
             }
-        } catch (err) {
-            console.error('[PERSISTENT-STORE] Erreur restauration ' + collName + ':', err.message);
         }
+        if (!done) _restoreFailed[collName] = (lastErr && lastErr.message) || 'lecture impossible';
     }
 
+    var failed = Object.keys(_restoreFailed);
+    if (failed.length) console.error('[PERSISTENT-STORE] RESTAURATION INCOMPLÈTE : ' + failed.join(', ') + ' — ces collections ne seront PAS écrasées dans MongoDB tant que le serveur n\'est pas redémarré.');
     console.log('[PERSISTENT-STORE] Restauration terminée: ' + restored + '/' + COLLECTIONS.length + ' collections');
     return true;
 }
@@ -221,26 +292,31 @@ async function persistToCloud(collectionName, data) {
 
 async function _doPersist(collectionName, data) {
     try {
-        var collection = db.collection(collectionName);
-
-        // Stratégie : remplacer toute la collection
-        // On utilise un bulk operation : supprimer tout, puis insérer tout
-        await collection.deleteMany({});
-
-        if (data && data.length > 0) {
-            // Cloner les données pour ne pas modifier les originaux
-            var docs = data.map(function(item) {
-                return Object.assign({}, item);
-            });
-            await collection.insertMany(docs);
+        if (_restoreFailed[collectionName]) {
+            console.error('[PERSISTENT-STORE] Écriture de ' + collectionName + ' REFUSÉE : sa restauration a échoué au démarrage (' + _restoreFailed[collectionName] + '), MongoDB n\'est pas écrasé.');
+            return false;
         }
-
+        var n = (data && data.length) || 0;
+        if (n === 0 && PROTECTED.indexOf(collectionName) !== -1 && (_lastCount[collectionName] || 0) >= PROTECTED_MIN) {
+            console.error('[PERSISTENT-STORE] Écriture de ' + collectionName + ' REFUSÉE : liste vide alors que MongoDB en contient ' + _lastCount[collectionName] + ' (protection contre l\'effacement).');
+            return false;
+        }
+        await _writeBatch(collectionName, data);
+        // Copie de sauvegarde (au plus une toutes les 10 min), écrite APRÈS la collection principale :
+        // à tout instant l'une des deux est complète.
+        if (n > 0 && BACKED_UP.indexOf(collectionName) !== -1 && Date.now() - (_lastBackupAt[collectionName] || 0) > BACKUP_EVERY_MS) {
+            _lastBackupAt[collectionName] = Date.now();
+            try { await _writeBatch('backup_' + collectionName, data); } catch (be) { console.error('[PERSISTENT-STORE] Sauvegarde ' + collectionName + ':', be.message); }
+        }
         return true;
     } catch (err) {
         console.error('[PERSISTENT-STORE] Erreur persistance ' + collectionName + ':', err.message);
         return false;
     }
 }
+
+// Rapport de restauration (diagnostic admin / Vigie).
+function getRestoreReport() { return { failed: Object.assign({}, _restoreFailed), info: Object.assign({}, _restoreInfo) }; }
 
 /**
  * Vérifier si MongoDB est connecté
@@ -267,5 +343,7 @@ module.exports = {
     restoreAllFromCloud: restoreAllFromCloud,
     persistToCloud: persistToCloud,
     isConnected: isConnected,
-    getStatus: getStatus
+    getStatus: getStatus,
+    getRestoreReport: getRestoreReport,
+    _internals: { _pickCommitted: _pickCommitted, _resetBackupThrottle: function() { _lastBackupAt = {}; }, _setDb: function(d) { db = d; connected = !!d; } }
 };
