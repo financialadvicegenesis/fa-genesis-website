@@ -118,6 +118,9 @@ function _build(a, email, now) {
         acc.contract_version = c.contract_version || undefined; acc.contract_id = c.id; acc.contract_signature_ip = c.signed_ip || undefined;
     }
     if (!a.company) delete acc.company;
+    // Un compte qui a réellement travaillé (commande, mission, versement, avis) avait été validé avant la perte :
+    // on ne lui redemande pas de justificatifs (même régime que les prestataires historiques).
+    if (a.activity) { acc.verification_grandfathered = true; acc.verification_grandfathered_at = now; acc.verification_restored = true; }
     return acc;
 }
 

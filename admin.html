@@ -2323,6 +2323,12 @@
                     <div id="restoreOut" style="margin-top:12px;font-size:12px;color:#e0e0e0;"></div>
                 </div>
                 <div style="margin-bottom:22px;">
+                    <h3 style="font-size:16px;font-weight:900;color:#f472b6;margin:0 0 10px;"><i class="fas fa-user-check mr-2"></i>Comptes reconstruits : déjà vérifiés avant la perte</h3>
+                    <div style="font-size:12px;color:#888;margin-bottom:12px;line-height:1.6;">Les comptes reconstruits qui avaient travaillé sont déjà dispensés de revérification. Pour les autres, cochez ceux qui avaient été vérifiés avant l’incident : ils ne se verront plus demander de justificatifs, et ceux qui ont un contrat signé redeviennent actifs.</div>
+                    <button type="button" class="todo-refresh" onclick="_loadRestoredList(this)"><i class="fas fa-list mr-1"></i>Afficher les comptes à classer</button>
+                    <div id="restoredOut" style="margin-top:12px;font-size:12px;color:#e0e0e0;"></div>
+                </div>
+                <div style="margin-bottom:22px;">
                     <h3 style="font-size:16px;font-weight:900;color:#fbbf24;margin:0 0 10px;"><i class="fas fa-download mr-2"></i>Sauvegarde sur votre ordinateur</h3>
                     <div style="font-size:12px;color:#888;margin-bottom:12px;line-height:1.6;">Télécharge une copie des prestataires, clients, commandes, portefeuilles, versements, missions, avis, devis et contrats. Le fichier contient des données personnelles et des mots de passe chiffrés : gardez-le en lieu sûr, ne le partagez jamais. À refaire régulièrement tant qu’aucune sauvegarde automatique n’est active.</div>
                     <button type="button" class="todo-refresh" onclick="_downloadBackup(this)"><i class="fas fa-download mr-1"></i>Télécharger une sauvegarde</button>
@@ -3295,6 +3301,35 @@
                 if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
                 out.innerHTML = '<p style="color:#34d399;"><b>' + d.count + ' compte(s) restauré(s).</b> Ouvrez Prestataires pour les voir.</p>';
             } catch (e) { if (btn) btn.disabled = false; out.textContent = 'Restauration impossible : ' + e.message; }
+        }
+        async function _loadRestoredList(btn) {
+            var out = document.getElementById('restoredOut'); if (!out) return;
+            out.textContent = 'Chargement…';
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/restored');
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                if (!d.count) { out.innerHTML = '<p style="color:#34d399;">Aucun compte reconstruit à classer.</p>'; return; }
+                var h = '<p style="margin:0 0 8px;"><b>' + d.count + ' compte(s) reconstruit(s) encore à vérifier.</b></p><label style="display:block;margin-bottom:6px;"><input type="checkbox" onchange="document.querySelectorAll(\'.rst-chk\').forEach(function(c){c.checked=this.checked}.bind(this))"> Tout cocher</label>';
+                d.accounts.forEach(function(a) {
+                    h += '<label style="display:block;padding:4px 0;border-top:1px solid #333;"><input type="checkbox" class="rst-chk" value="' + _escHtml(a.id) + '"> ' + _escHtml(a.name || '—') + ' · ' + _escHtml(a.email || '') + ' · ' + (a.status === 'active' ? 'Actif' : 'En attente') + (a.contract_signed ? ' · contrat signé' : ' · contrat non retrouvé') + '</label>';
+                });
+                h += '<button type="button" class="neo-btn-yellow" style="margin-top:10px;padding:10px 18px;" onclick="_markRestoredVerified(this)">Marquer les comptes cochés comme déjà vérifiés</button>';
+                out.innerHTML = h;
+            } catch (e) { out.textContent = 'Chargement impossible : ' + e.message; }
+        }
+        async function _markRestoredVerified(btn) {
+            var ids = Array.prototype.map.call(document.querySelectorAll('.rst-chk:checked'), function(c) { return c.value; });
+            if (!ids.length) { alert('Cochez au moins un compte.'); return; }
+            if (!confirm('Marquer ' + ids.length + ' compte(s) comme déjà vérifiés avant l’incident ? Aucun justificatif ne leur sera demandé.')) return;
+            if (btn) btn.disabled = true;
+            var out = document.getElementById('restoredOut');
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/restored/mark-verified', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids, confirm: 'OUI' }) });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                out.innerHTML = '<p style="color:#34d399;"><b>' + d.marked + ' compte(s) marqué(s) déjà vérifiés</b>, dont ' + d.activated + ' réactivé(s).</p>';
+            } catch (e) { if (btn) btn.disabled = false; out.textContent = 'Action impossible : ' + e.message; }
         }
         async function _loadMongoReport(btn) {
             var out = document.getElementById('mongoReportOut');

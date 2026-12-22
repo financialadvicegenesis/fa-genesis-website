@@ -11658,9 +11658,38 @@ app.post('/api/admin/partners/restore-from-history', async function(req, res) {
             partners.push(a);
         });
         savePartners(partners);
+        try { grandfatherRestoredPartners(); } catch (e) {}
         console.log('[RESTORE] ' + p.accounts.length + ' compte(s) prestataire(s) reconstruit(s) depuis l’historique (' + kept + ' avec leur ancien mot de passe)');
         res.json({ ok: true, applied: true, count: p.accounts.length, password_kept: kept, accounts: view, missing_email: p.missing_email });
     } catch (e) { console.error('[ADMIN] restore-from-history:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+
+// Comptes reconstruits encore « à vérifier » : l'admin indique ceux qui l'étaient déjà avant la perte (2026-12-22).
+app.get('/api/admin/partners/restored', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var list = loadPartners().filter(function(p) { return p && p.restored_at && !p.verification_grandfathered && !(p.verification && p.verification.status === 'verified') && p.accountStatus !== 'deactivated'; })
+        .map(function(p) { return { id: p.id, name: ((p.prenom || '') + ' ' + (p.nom || '')).trim() || p.company || '', email: p.email, status: p.accountStatus, contract_signed: !!p.contract_signed }; });
+    res.json({ ok: true, count: list.length, accounts: list });
+});
+app.post('/api/admin/partners/restored/mark-verified', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var b = req.body || {};
+        if (b.confirm !== 'OUI' || !Array.isArray(b.ids) || !b.ids.length) return res.status(400).json({ error: 'Choisissez des comptes et confirmez.' });
+        var ids = {}; b.ids.slice(0, 500).forEach(function(i) { ids[String(i)] = true; });
+        var partners = loadPartners(), now = new Date().toISOString(), marked = 0, activated = 0;
+        partners.forEach(function(p) {
+            if (!p || !ids[p.id] || !p.restored_at || p.verification_grandfathered) return;
+            p.verification_grandfathered = true; p.verification_grandfathered_at = now; p.verification_restored = true;
+            if (p.verification_deadline) { p.verification_deadline_cancelled = p.verification_deadline; delete p.verification_deadline; }
+            // Contrat signé + déjà vérifié avant la perte : le compte redevient actif (il reste invisible tant qu'il n'a pas de prestation).
+            if (p.accountStatus === 'pending' && p.contract_signed) { p.accountStatus = 'active'; activated++; }
+            p.updatedAt = now; marked++;
+        });
+        if (marked) savePartners(partners);
+        console.log('[RESTORE] ' + marked + ' compte(s) reconstruit(s) marqué(s) déjà vérifiés (' + activated + ' activé(s))');
+        res.json({ ok: true, marked: marked, activated: activated });
+    } catch (e) { console.error('[ADMIN] mark-verified:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
 });
 
 // Sauvegarde téléchargeable (2026-12-22) : tant qu'il n'existe pas de sauvegarde automatique chez l'hébergeur de base,
@@ -19649,6 +19678,19 @@ app.post('/api/admin/partners/:partnerId/verification/ineligible', function(req,
 // Marqués une fois au démarrage (idempotent) ; la date limite envoyée par erreur le 2026-11-11 est
 // annulée (gardée dans verification_deadline_cancelled pour le message d'annulation).
 var VERIF_LAUNCH_ISO = '2026-11-10T00:00:00.000Z';
+// Comptes reconstruits (2026-12-22) : ceux qui avaient travaillé étaient validés avant la perte → plus de justificatifs à refaire.
+// Idempotent : appelée au démarrage et après chaque reconstruction ; rattrape aussi les comptes déjà reconstruits avant ce correctif.
+function grandfatherRestoredPartners() {
+    var partners = loadPartners(), n = 0, now = new Date().toISOString();
+    partners.forEach(function(p) {
+        if (!p || !p.restored_at || p.verification_grandfathered || p.accountStatus !== 'active') return;
+        p.verification_grandfathered = true; p.verification_grandfathered_at = now; p.verification_restored = true;
+        if (p.verification_deadline) { p.verification_deadline_cancelled = p.verification_deadline; delete p.verification_deadline; }
+        n++;
+    });
+    if (n) { savePartners(partners); console.log('[VERIF] Comptes reconstruits dispensés de revérification : ' + n); }
+    return n;
+}
 function grandfatherHistoricalPartners() {
     var partners = loadPartners(), marked = 0, cleared = 0;
     var launch = Date.parse(VERIF_LAUNCH_ISO);
@@ -31039,6 +31081,7 @@ var httpServer = app.listen(PORT, async () => {
     try { sanitizeStoredUserText(); } catch (e) { console.error('[SANITIZE] Migration impossible:', e.message); }
     try { classifyStoredContactMessages(); } catch (e) { console.error('[ANTI-ABUS] Tri des messages impossible:', e.message); }
     try { grandfatherHistoricalPartners(); } catch (e) { console.error('[VERIF] Prestataires historiques :', e.message); }
+    try { grandfatherRestoredPartners(); } catch (e) { console.error('[VERIF] Comptes reconstruits :', e.message); }
     try { runStudentRenewalSweep(); } catch (e) { console.error('[STUDENTS] Passage année scolaire:', e.message); }
     try { anonymizeOrphanReviews(); } catch (e) { console.error('[PURGE] Avis orphelins:', e.message); }
     try { backfillReferralRewards(); } catch (e) { console.error('[REFERRAL] Rattrapage:', e.message); }
