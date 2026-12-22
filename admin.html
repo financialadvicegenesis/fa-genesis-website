@@ -3280,6 +3280,7 @@
                     d.missing_email.forEach(function(m) { h += '<li>' + _escHtml(m.id) + (m.name ? ' — ' + _escHtml(m.name) : '') + '</li>'; });
                     h += '</ul>';
                 }
+                if (d.duplicates && d.duplicates.length) h += '<p style="color:#fbbf24;margin:10px 0 4px;"><b>Même adresse sous deux identifiants (un seul compte créé) :</b> ' + d.duplicates.map(function(x) { return _escHtml(x.email) + ' (' + _escHtml(x.id) + ' ignoré, ' + _escHtml(x.kept) + ' gardé)'; }).join(', ') + '</p>';
                 if (_restoreCount > 0) h += '<button type="button" class="neo-btn-yellow" style="margin-top:10px;padding:10px 18px;" onclick="_restoreApply(this)">Restaurer ces ' + _restoreCount + ' comptes</button>';
                 out.innerHTML = h;
             } catch (e) { out.textContent = 'Aperçu impossible : ' + e.message; }

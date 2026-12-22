@@ -11588,9 +11588,9 @@ app.post('/api/admin/partners/restore-from-history', async function(req, res) {
             users: loadUsers(), existingPartners: loadPartners()
         }, { newId: function() { return 'PTR-' + uuidv4().split('-')[0].toUpperCase(); } });
         var body = req.body || {};
-        var view = p.accounts.map(function(a) { return { id: a.id, email: a.email, name: ((a.prenom || '') + ' ' + (a.nom || '')).trim(), company: a.company || null, type: a.partner_type, status: a.accountStatus, contract: !!a.contract_signed, from: a.restored_from }; });
+        var view = p.accounts.map(function(a) { return { id: a.id, email: a.email, name: ((a.prenom || '') + ' ' + (a.nom || '')).trim(), company: a.company || null, type: a.partner_type, status: a.accountStatus, contract: !!a.contract_signed, test: !!a.is_test, from: a.restored_from }; });
         if (!(body.apply === true && body.confirm === 'RESTAURER')) {
-            return res.json({ ok: true, applied: false, count: view.length, accounts: view, missing_email: p.missing_email, skipped_existing: p.skipped_existing.length });
+            return res.json({ ok: true, applied: false, count: view.length, accounts: view, missing_email: p.missing_email, duplicates: p.duplicates, skipped_existing: p.skipped_existing.length });
         }
         if (!p.accounts.length) return res.json({ ok: true, applied: true, count: 0, accounts: [], missing_email: p.missing_email });
         var hash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10); // personne ne connaît ce mot de passe

@@ -82,8 +82,21 @@ function plan(src, opts) {
             sources: { notifications: orphanEmails[e].n }, firstAt: orphanEmails[e].first, contract: null, activity: false, orphan: true };
         accounts.push(_build(a, e, now));
     });
+    // Une adresse = UN compte (la connexion se fait par e-mail) : si deux identifiants portent la même adresse,
+    // on garde celui qui a un contrat signé, sinon le plus actif, sinon le plus renseigné ; l'autre est signalé.
+    var byEmail = {}, duplicates = [];
+    function score(a) { return (a.contract_signed ? 1000 : 0) + (a.accountStatus === 'active' ? 100 : 0) + (a.restored_from || []).length; }
+    accounts.forEach(function(a) {
+        var k = _lc(a.email), cur = byEmail[k];
+        if (!cur) { byEmail[k] = a; return; }
+        var keep = score(a) > score(cur) ? a : cur, drop = keep === a ? cur : a;
+        byEmail[k] = keep; duplicates.push({ id: drop.id, email: k, kept: keep.id });
+    });
+    accounts = Object.keys(byEmail).map(function(k) { return byEmail[k]; });
+    // Adresses de test : jamais comptées comme de vrais prestataires.
+    accounts.forEach(function(a) { if (/^test[-_.]/.test(a.email) || /@fagenesis\.com$/.test(a.email)) a.is_test = true; });
     accounts.sort(function(x, y) { return String(x.email).localeCompare(String(y.email)); });
-    return { accounts: accounts, missing_email: missingEmail, skipped_existing: skipped };
+    return { accounts: accounts, missing_email: missingEmail, skipped_existing: skipped, duplicates: duplicates };
 }
 
 function _build(a, email, now) {
