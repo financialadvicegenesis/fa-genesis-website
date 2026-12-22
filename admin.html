@@ -5980,9 +5980,7 @@
             }
             box.innerHTML = chip('all', 'Tous les contrats', live.length, 'Tous les prestataires non désactivés', '')
                 + chip('signed', 'Contrat signé', yes, 'Contrat de partenariat signé', '#22c55e')
-                + chip('unsigned', 'Contrat non signé', no, 'Contrat de partenariat pas encore signé : le compte ne peut pas être activé', '#ef4444')
-                + chip('terms_ok', 'Barème accepté', live.filter(partnerTermsAccepted).length, 'A signé le contrat v8 ou accepté l’avenant : le barème par client s’applique à lui à la date d’entrée en vigueur', '#FFD700')
-                + chip('terms_no', 'Barème non accepté', live.filter(function(p) { return p.contract_signed && !p.commission_terms_accepted_at; }).length, 'Contrat signé mais barème non accepté : masqué aux clients après la date d’entrée en vigueur', '#f59e0b');
+                + chip('unsigned', 'Contrat non signé', no, 'Contrat de partenariat pas encore signé : le compte ne peut pas être activé', '#ef4444');
             _loadPartnerCommissionLine();
         }
         function partnerTermsAccepted(p) { return !!(p && p.accountStatus !== 'deactivated' && p.commission_terms_accepted_at); }
@@ -6261,7 +6259,7 @@
                                 partnerSecondaryBadgesHtml(partner) +
                                 (partnerSvcGroupOf(partner) === 'none' ? '<span class="tag tag-red">Aucune prestation</span>' : '<span class="tag tag-line">' + partner.services_online + ' prestation' + (partner.services_online > 1 ? 's' : '') + '</span>') +
                                 partnerStatusTag(partner) +
-                                (partnerContractUnsigned(partner) ? '<span class="tag tag-red" style="margin-left:6px;">Contrat non signé</span>' : (partner.contract_signed && !partner.commission_terms_accepted_at && partner.accountStatus !== 'deactivated' ? '<span class="tag tag-amber" style="margin-left:6px;">Barème non accepté</span>' : '')) +
+                                (partnerContractUnsigned(partner) ? '<span class="tag tag-red" style="margin-left:6px;">Contrat non signé</span>' : '') +
                             '</div>' +
                             '<div onclick="event.stopPropagation();" style="display:flex;gap:8px;flex-wrap:wrap;">' +
                                 (partner.verification && partner.verification.status === 'submitted'
