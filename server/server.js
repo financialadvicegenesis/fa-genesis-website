@@ -13218,14 +13218,36 @@ async function startPasswordResetCode(preferredKind, email) {
         var code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
         var id = acc.id || acc.email;
         _resetCodes.set(key, { kind: kind, id: id, hash: _resetCodeHash(id, code), expires: Date.now() + RESET_CODE_TTL_MS, tries: 0 });
-        try {
-            await emailService.sendPasswordResetCodeEmail(acc.email, acc.prenom || (kind === 'partner' ? 'Partenaire' : 'Client'), code);
-        } catch (e) { console.error('[FORGOT PWD] Erreur email:', e.message); }
+        // Envoi VÉRIFIÉ (2026-12-22) : avant, un échec d'e-mail était avalé, le journal disait « Code
+        // envoyé » et l'app affichait « ok » — le prestataire attendait un code qui ne viendrait jamais.
+        var sendErr = '';
+        for (var attempt = 0; attempt < 2; attempt++) {
+            try {
+                var out = await emailService.sendPasswordResetCodeEmail(acc.email, acc.prenom || (kind === 'partner' ? 'Partenaire' : 'Client'), code);
+                if (out && out.success) { sendErr = ''; break; }
+                sendErr = (out && out.error) || 'envoi non confirmé';
+            } catch (e) { sendErr = e.message || 'erreur inconnue'; }
+            if (attempt === 0) await new Promise(function(r) { setTimeout(r, 1500); });
+        }
+        if (sendErr) {
+            console.error('[FORGOT PWD] E-mail NON envoyé (' + kind + '): ' + sendErr);
+            try { Vigie.record({ kind: 'email_fail', key: 'reset_code', title: 'Code de réinitialisation non envoyé', area: 'E-mail', message: String(sendErr).slice(0, 200), who: null }); } catch (_) {}
+            _resetCodes.delete(key);
+            return 'failed';
+        }
         console.log('[FORGOT PWD] Code envoyé (' + kind + '): ' + key);
         return true;
     }
     console.log('[FORGOT PWD] Email inconnu (réponse neutre): ' + key);
     return false;
+}
+var _RESET_MAIL_DOWN = { error: 'Nous n’avons pas pu envoyer l’e-mail pour le moment. Réessayez dans quelques minutes ; si cela persiste, écrivez-nous depuis le formulaire de contact du site.', code: 'email_unavailable' };
+// Limites : par ADRESSE (5 / h, renvois compris) et par IP (60 / h : plusieurs prestataires d'un même
+// opérateur mobile partagent une IP, l'ancienne limite de 5 / h par IP les bloquait entre eux).
+function _resetRequestAllowed(req, email, action) {
+    var ip = req.ip || (req.connection && req.connection.remoteAddress) || 'unknown';
+    if (!checkRateLimit(ip, action, 60, 3600000)) return false;
+    return checkRateLimit(String(email || '').trim().toLowerCase(), action + '_mail', 5, 3600000);
 }
 // consume=true : le code est effacé (mot de passe changé). Renvoie { ok, kind, id } ou { status, code, error }.
 function checkPasswordResetCode(email, code, consume) {
@@ -13273,11 +13295,11 @@ app.post('/api/auth/forgot-password', async (req, res) => {
     try {
         const { email } = req.body || {};
         if (!email) return res.status(400).json({ error: 'Email requis' });
-        const fpIp = req.ip || (req.connection && req.connection.remoteAddress) || 'unknown';
-        if (!checkRateLimit(fpIp, 'forgot_password', 5, 3600000)) {
-            return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans 1 heure.' });
+        if (!_resetRequestAllowed(req, email, 'forgot_password')) {
+            return res.status(429).json({ error: 'Trop de demandes de code pour cette adresse. Réessayez dans 1 heure.' });
         }
-        await startPasswordResetCode('client', email);
+        var fpRes = await startPasswordResetCode('client', email);
+        if (fpRes === 'failed') return res.status(503).json(_RESET_MAIL_DOWN);
         res.json({ ok: true });
     } catch (error) {
         console.error('[FORGOT PWD]', error);
@@ -13346,11 +13368,11 @@ app.post('/api/partner/auth/forgot-password', async (req, res) => {
     try {
         const { email } = req.body || {};
         if (!email) return res.status(400).json({ error: 'Email requis' });
-        const fpIp = req.ip || (req.connection && req.connection.remoteAddress) || 'unknown';
-        if (!checkRateLimit(fpIp, 'partner_forgot_password', 5, 3600000)) {
-            return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans 1 heure.' });
+        if (!_resetRequestAllowed(req, email, 'partner_forgot_password')) {
+            return res.status(429).json({ error: 'Trop de demandes de code pour cette adresse. Réessayez dans 1 heure.' });
         }
-        await startPasswordResetCode('partner', email);
+        var fpRes = await startPasswordResetCode('partner', email);
+        if (fpRes === 'failed') return res.status(503).json(_RESET_MAIL_DOWN);
         res.json({ ok: true });
     } catch (error) {
         console.error('[PARTNER FORGOT PWD]', error);

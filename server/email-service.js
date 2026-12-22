@@ -182,11 +182,12 @@ async function sendViaBrevo(mailOptions) {
         body: JSON.stringify(body)
     });
 
-    const data = await response.json();
+    // Réponse non JSON (page d'erreur, coupure) : ne pas planter sur le décodage, garder le statut.
+    const data = await response.json().catch(function() { return {}; });
 
     if (!response.ok) {
         console.error('[EMAIL] Brevo erreur ' + response.status + ':', JSON.stringify(data));
-        throw new Error(data.message || 'Erreur Brevo API: ' + response.status);
+        throw new Error('Brevo ' + response.status + ' : ' + (data.message || data.code || 'erreur sans détail'));
     }
 
     console.log(`[EMAIL] Brevo OK - messageId: ${data.messageId || 'N/A'}`);
@@ -2647,7 +2648,7 @@ async function sendPasswordResetCodeEmail(email, prenom, code) {
     var transport = initializeTransporter();
     if (!transport) {
         console.warn('[EMAIL] Transport non configuré - code de réinitialisation non envoyé');
-        return;
+        return { success: false, error: 'Service d’envoi d’e-mails non configuré' };
     }
     var safeName = String(prenom || 'Client').replace(/[<>&"]/g, '');
     var content = '<h2 style="color:#000;font-size:22px;font-weight:900;margin:0 0 16px;">Réinitialisation de votre mot de passe</h2>'
@@ -2660,13 +2661,15 @@ async function sendPasswordResetCodeEmail(email, prenom, code) {
         + 'Ce code est valable <strong>30 minutes</strong>. Si vous n’avez pas fait cette demande, ignorez cet e-mail : votre mot de passe ne change pas.'
         + '</p>';
 
-    var html = getEmailTemplate(content, 'Réinitialisation mot de passe — FA GENESIS');
-    var subject = 'Votre code de réinitialisation FA GENESIS : ' + code;
-    var _lang = getUserLanguageAnyRole(email);
-    subject = translateServerText(subject, _lang);
-    html = translateServerText(html, _lang);
-
     try {
+        var html = getEmailTemplate(content, 'Réinitialisation mot de passe — FA GENESIS');
+        var subject = 'Votre code de réinitialisation FA GENESIS : ' + code;
+        // Une panne de traduction ne doit jamais empêcher l'envoi du code : repli en français.
+        try {
+            var _lang = getUserLanguageAnyRole(email);
+            subject = translateServerText(subject, _lang);
+            html = translateServerText(html, _lang);
+        } catch (te) { console.error('[EMAIL] Traduction du code ignorée:', te.message); }
         await transport.sendMail({
             from: '"FA GENESIS" <noreply@fagenesis.com>',
             to: email,

@@ -34,6 +34,7 @@ var KINDS = {
     session_401: { severity: 'high', label: 'Session refusée (jeton)', window: 1800000, alert: { sameAccount: 5, accounts: 5 } },
     login_fail: { severity: 'high', label: 'Échecs de connexion répétés', window: 1800000, alert: { events: 6 } },
     login_burst: { severity: 'high', label: 'Vague d’échecs de connexion', window: 900000, alert: { events: 25 } },
+    email_fail: { severity: 'high', label: 'E-mail non envoyé', window: 1800000, alert: { events: 2 } },
     app_crash: { severity: 'high', label: 'Plantage dans l’app', window: 3600000, alert: { events: 4, accounts: 2 } },
     admin_crash: { severity: 'warning', label: 'Erreur dans l’admin', window: 3600000, alert: null },
     server_log_critical: { severity: 'high', label: 'Erreur paiement / données', window: 3600000, alert: { events: 3 } },
