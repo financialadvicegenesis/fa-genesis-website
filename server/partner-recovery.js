@@ -1,0 +1,111 @@
+'use strict';
+// Reconstruction des comptes prestataires à partir de ce qui reste dans les autres collections
+// (2026-12-22, la collection `partners` a été perdue). Logique PURE : lit des tableaux, renvoie un plan.
+// Ne retrouve que l'IDENTITÉ (id, e-mail, nom, métier, société, pays, contrat signé) : profil, prestations,
+// photos, portfolio et mot de passe ne sont stockés nulle part ailleurs.
+
+function _lc(s) { return String(s || '').trim().toLowerCase(); }
+function _validEmail(s) { return /^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(String(s || '').trim()); }
+function _t(s) { var t = Date.parse(s); return isNaN(t) ? null : t; }
+function _splitName(full) {
+    var parts = String(full || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return { prenom: '', nom: '' };
+    return { prenom: parts[0], nom: parts.slice(1).join(' ') };
+}
+
+function plan(src, opts) {
+    opts = opts || {};
+    var now = opts.now || new Date().toISOString();
+    var byId = {};
+    function get(id) {
+        if (!byId[id]) byId[id] = { id: id, emails: [], name: '', type: null, company: null, country: null, sources: {}, firstAt: null, contract: null, activity: false };
+        return byId[id];
+    }
+    function addEmail(a, e) { if (_validEmail(e) && a.emails.indexOf(_lc(e)) === -1) a.emails.push(_lc(e)); }
+    function seen(a, kind, at) { a.sources[kind] = (a.sources[kind] || 0) + 1; var t = _t(at); if (t != null && (a.firstAt == null || t < a.firstAt)) a.firstAt = t; }
+
+    (src.contracts || []).forEach(function(c) {
+        if (!c || c.type !== 'partnership' || !c.partner_id) return;
+        var a = get(c.partner_id);
+        addEmail(a, c.partner_email);
+        if (c.partner_name) a.name = a.name || c.partner_name;
+        a.type = a.type || c.partner_type || null; a.company = a.company || c.partner_company || null; a.country = a.country || c.partner_country || null;
+        seen(a, 'contrat', c.signed_at || c.created_at);
+        if (c.status === 'signed' && (!a.contract || (_t(c.signed_at) || 0) > (_t(a.contract.signed_at) || 0))) a.contract = c;
+    });
+    (src.orders || []).forEach(function(o) {
+        if (!o || !o.partner_id) return;
+        var a = get(o.partner_id);
+        addEmail(a, o.partner_email);
+        if (o.partner_name && !a.name) a.name = o.partner_name;
+        a.activity = true; seen(a, 'commandes', o.created_at || o.createdAt);
+    });
+    (src.dispatches || []).forEach(function(d) {
+        var id = d && (d.claimed_by_partner_id || d.partner_id); if (!id) return;
+        var a = get(id); addEmail(a, d.partner_email); if (d.partner_type && !a.type) a.type = d.partner_type;
+        a.activity = true; seen(a, 'missions', d.created_at);
+    });
+    (src.payouts || []).forEach(function(p) {
+        if (!p || !p.partner_id) return;
+        var a = get(p.partner_id); addEmail(a, p.partner_email); a.activity = true; seen(a, 'versements', p.created_at);
+    });
+    (src.wallets || []).forEach(function(w) { if (w && w.partner_id) { var a = get(w.partner_id); a.activity = true; seen(a, 'portefeuille', null); } });
+    (src.reviews || []).forEach(function(r) { var id = r && (r.partner_id || r.partnerId); if (id) { var a = get(id); a.activity = true; seen(a, 'avis', r.created_at || r.createdAt); } });
+    (src.requests || []).forEach(function(r) { if (r && r.partner_id) { var a = get(r.partner_id); addEmail(a, r.partner_email); seen(a, 'devis', r.created_at); } });
+
+    // E-mails de prestataires vus seulement dans les notifications (sans identifiant) : compte à créer.
+    var knownEmails = {};
+    Object.keys(byId).forEach(function(id) { byId[id].emails.forEach(function(e) { knownEmails[e] = id; }); });
+    var clientEmails = {}; (src.users || []).forEach(function(u) { if (u && u.email) clientEmails[_lc(u.email)] = true; });
+    var orphanEmails = {};
+    (src.notifications || []).forEach(function(n) {
+        if (!n || n.role !== 'partner' || !_validEmail(n.email)) return;
+        var e = _lc(n.email);
+        if (knownEmails[e]) { seen(byId[knownEmails[e]], 'notifications', n.created_at || n.createdAt); return; }
+        if (!orphanEmails[e]) orphanEmails[e] = { n: 0, first: null };
+        orphanEmails[e].n++; var t = _t(n.created_at || n.createdAt); if (t != null && (orphanEmails[e].first == null || t < orphanEmails[e].first)) orphanEmails[e].first = t;
+    });
+
+    var existingIds = {}, existingEmails = {};
+    (src.existingPartners || []).forEach(function(p) { if (p) { if (p.id) existingIds[p.id] = 1; if (p.email) existingEmails[_lc(p.email)] = 1; } });
+
+    var accounts = [], missingEmail = [], skipped = [];
+    Object.keys(byId).forEach(function(id) {
+        var a = byId[id];
+        if (existingIds[id] || a.emails.some(function(e) { return existingEmails[e]; })) { skipped.push(id); return; }
+        if (!a.emails.length) { missingEmail.push({ id: id, name: a.name || null, sources: Object.keys(a.sources) }); return; }
+        accounts.push(_build(a, a.emails[0], now));
+    });
+    Object.keys(orphanEmails).forEach(function(e) {
+        if (existingEmails[e]) return;
+        var a = { id: opts.newId ? opts.newId() : ('PTR-' + Math.random().toString(36).slice(2, 10).toUpperCase()), emails: [e], name: '', type: null, company: null, country: null,
+            sources: { notifications: orphanEmails[e].n }, firstAt: orphanEmails[e].first, contract: null, activity: false, orphan: true };
+        accounts.push(_build(a, e, now));
+    });
+    accounts.sort(function(x, y) { return String(x.email).localeCompare(String(y.email)); });
+    return { accounts: accounts, missing_email: missingEmail, skipped_existing: skipped };
+}
+
+function _build(a, email, now) {
+    var nm = _splitName(a.name);
+    var created = a.firstAt != null ? new Date(a.firstAt).toISOString() : now;
+    var acc = {
+        id: a.id, email: email, prenom: nm.prenom, nom: nm.nom, company: a.company || undefined,
+        partner_type: a.type || 'other', country: a.country || 'France',
+        // Actif seulement si le compte a réellement travaillé (commande, mission, versement, avis) ;
+        // sinon en attente : il passe par la validation habituelle.
+        accountStatus: a.activity ? 'active' : 'pending',
+        services: [], portfolio: [],
+        createdAt: created, updatedAt: now,
+        restored_at: now, restored_from: Object.keys(a.sources), needs_profile_rebuild: true
+    };
+    if (a.contract) {
+        var c = a.contract;
+        acc.contract_signed = true; acc.contract_signed_at = c.signed_at; acc.contract_signature_name = c.signature_name || undefined;
+        acc.contract_version = c.contract_version || undefined; acc.contract_id = c.id; acc.contract_signature_ip = c.signed_ip || undefined;
+    }
+    if (!a.company) delete acc.company;
+    return acc;
+}
+
+module.exports = { plan: plan };

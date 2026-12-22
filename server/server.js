@@ -11576,6 +11576,32 @@ app.get('/api/admin/todo', function(req, res) {
     }
 });
 
+// Reconstruction des comptes prestataires perdus (2026-12-22) : aperçu par défaut (apply absent), écriture
+// seulement avec { apply: true, confirm: 'RESTAURER' }. N'ajoute que des comptes ABSENTS (jamais d'écrasement),
+// sans mot de passe connu (chacun passe par « Mot de passe oublié »), aucun e-mail envoyé.
+app.post('/api/admin/partners/restore-from-history', async function(req, res) {
+    try {
+        var PartnerRecovery = require('./partner-recovery');
+        var p = PartnerRecovery.plan({
+            contracts: contractService.loadContracts(), orders: loadOrders(), dispatches: loadDispatches(), payouts: loadPayouts(),
+            wallets: loadWallets(), reviews: loadPartnerReviews(), requests: loadPartnerRequests(), notifications: loadNotifications(),
+            users: loadUsers(), existingPartners: loadPartners()
+        }, { newId: function() { return 'PTR-' + uuidv4().split('-')[0].toUpperCase(); } });
+        var body = req.body || {};
+        var view = p.accounts.map(function(a) { return { id: a.id, email: a.email, name: ((a.prenom || '') + ' ' + (a.nom || '')).trim(), company: a.company || null, type: a.partner_type, status: a.accountStatus, contract: !!a.contract_signed, from: a.restored_from }; });
+        if (!(body.apply === true && body.confirm === 'RESTAURER')) {
+            return res.json({ ok: true, applied: false, count: view.length, accounts: view, missing_email: p.missing_email, skipped_existing: p.skipped_existing.length });
+        }
+        if (!p.accounts.length) return res.json({ ok: true, applied: true, count: 0, accounts: [], missing_email: p.missing_email });
+        var hash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10); // personne ne connaît ce mot de passe
+        var partners = loadPartners();
+        p.accounts.forEach(function(a) { a.password = hash; partners.push(a); });
+        savePartners(partners);
+        console.log('[RESTORE] ' + p.accounts.length + ' compte(s) prestataire(s) reconstruit(s) depuis l’historique');
+        res.json({ ok: true, applied: true, count: p.accounts.length, accounts: view, missing_email: p.missing_email });
+    } catch (e) { console.error('[ADMIN] restore-from-history:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+
 app.get('/api/admin/mongo-report', async function(req, res) {
     try {
         var rep = await persistentStore.getReport();

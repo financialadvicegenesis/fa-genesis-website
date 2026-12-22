@@ -2316,6 +2316,12 @@
                     <button type="button" class="todo-refresh" onclick="_loadMongoReport(this)"><i class="fas fa-rotate-right mr-1"></i>Afficher le rapport</button>
                     <div id="mongoReportOut" style="margin-top:12px;font-size:12px;color:#e0e0e0;"></div>
                 </div>
+                <div style="margin-bottom:22px;">
+                    <h3 style="font-size:16px;font-weight:900;color:#34d399;margin:0 0 10px;"><i class="fas fa-life-ring mr-2"></i>Reconstruire les comptes prestataires perdus</h3>
+                    <div style="font-size:12px;color:#888;margin-bottom:12px;line-height:1.6;">Retrouve l’identité de chaque prestataire (e-mail, nom, métier, contrat signé) à partir des contrats, commandes, versements et notifications. Profil, prestations, photos, portfolio et mot de passe ne peuvent pas être retrouvés : chacun utilise « Mot de passe oublié ». Aucun e-mail n’est envoyé. L’aperçu n’écrit rien.</div>
+                    <button type="button" class="todo-refresh" onclick="_restorePreview(this)"><i class="fas fa-eye mr-1"></i>Voir ce qui peut être reconstruit</button>
+                    <div id="restoreOut" style="margin-top:12px;font-size:12px;color:#e0e0e0;"></div>
+                </div>
                 <div>
                     <h3 style="font-size:16px;font-weight:900;color:#a78bfa;margin:0 0 10px;"><i class="fas fa-wrench mr-2"></i>RÉPARATION — missions "signées" jamais liées à leur commande</h3>
                     <div style="font-size:12px;color:#888;margin-bottom:14px;line-height:1.6;">Bug corrigé (re-signature d'un contrat en moins de 5 min) : certaines missions restaient affichées "Commande acceptée" côté prestataire au lieu de proposer Accepter/Refuser, car leur demande n'était jamais reliée à la commande payée. Ce bouton retrouve et répare les demandes encore cassées — sans effet sur celles déjà correctement liées. Peut être relancé sans risque.</div>
@@ -3230,6 +3236,44 @@
             _showTabPanel('confianceSection', { images: 'tsImagesPanel', reports: 'tsReportsPanel', contournement: 'tsContournementPanel', links: 'tsLinksPanel' }, tab);
         }
 
+        var _restoreCount = 0;
+        async function _restorePreview(btn) {
+            var out = document.getElementById('restoreOut');
+            if (!out) return;
+            out.textContent = 'Analyse…';
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/restore-from-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                _restoreCount = d.count || 0;
+                var h = '<p style="margin:0 0 8px;"><b>' + d.count + ' compte(s) reconstructible(s).</b> ' + (d.skipped_existing ? d.skipped_existing + ' déjà présent(s), ignoré(s). ' : '') + '</p>';
+                if (d.accounts && d.accounts.length) {
+                    h += '<table style="width:100%;border-collapse:collapse;"><tr style="text-align:left;color:#aaa;"><th>Nom</th><th>E-mail</th><th>Métier</th><th>Statut</th><th>Contrat</th><th>Trouvé dans</th></tr>';
+                    d.accounts.forEach(function(a) {
+                        h += '<tr style="border-top:1px solid #333;"><td>' + _escHtml(a.name || a.company || '—') + '</td><td>' + _escHtml(a.email) + '</td><td>' + _escHtml(a.type || '') + '</td><td>' + (a.status === 'active' ? 'Actif' : 'En attente') + '</td><td>' + (a.contract ? 'Signé' : '—') + '</td><td>' + _escHtml((a.from || []).join(', ')) + '</td></tr>';
+                    });
+                    h += '</table>';
+                }
+                if (d.missing_email && d.missing_email.length) {
+                    h += '<p style="color:#fbbf24;margin:10px 0 4px;"><b>Impossibles à reconstruire (aucun e-mail retrouvé) :</b></p><ul style="margin:0 0 8px 18px;">';
+                    d.missing_email.forEach(function(m) { h += '<li>' + _escHtml(m.id) + (m.name ? ' — ' + _escHtml(m.name) : '') + '</li>'; });
+                    h += '</ul>';
+                }
+                if (_restoreCount > 0) h += '<button type="button" class="neo-btn-yellow" style="margin-top:10px;padding:10px 18px;" onclick="_restoreApply(this)">Restaurer ces ' + _restoreCount + ' comptes</button>';
+                out.innerHTML = h;
+            } catch (e) { out.textContent = 'Aperçu impossible : ' + e.message; }
+        }
+        async function _restoreApply(btn) {
+            if (!confirm('Restaurer ' + _restoreCount + ' compte(s) prestataire(s) ? Aucun e-mail ne sera envoyé ; ils devront utiliser « Mot de passe oublié ».')) return;
+            var out = document.getElementById('restoreOut');
+            if (btn) btn.disabled = true;
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/restore-from-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apply: true, confirm: 'RESTAURER' }) });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                out.innerHTML = '<p style="color:#34d399;"><b>' + d.count + ' compte(s) restauré(s).</b> Ouvrez Prestataires pour les voir.</p>';
+            } catch (e) { if (btn) btn.disabled = false; out.textContent = 'Restauration impossible : ' + e.message; }
+        }
         async function _loadMongoReport(btn) {
             var out = document.getElementById('mongoReportOut');
             if (!out) return;
