@@ -1,0 +1,5 @@
+# Le site public est fagenesis.com (GitHub Pages). Cette copie Netlify ne se reconstruit pas
+# à chaque publication : « exit 0 » dit à Netlify d'ignorer le build (aucun crédit consommé).
+# Pour réactiver les déploiements Netlify, supprimer ce fichier.
+[build]
+  ignore = "exit 0"
