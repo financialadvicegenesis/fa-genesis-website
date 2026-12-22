@@ -107,6 +107,8 @@ if (DATA_DIR !== SEED_DATA_DIR) {
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 const USERS_FILE = path.join(DATA_DIR,'users.json');
 const PARTNERS_FILE = path.join(DATA_DIR,'partners.json');
+const PARTNER_CRED_FILE = path.join(DATA_DIR,'partner_credentials.json');
+const USER_CRED_FILE = path.join(DATA_DIR,'user_credentials.json');
 const PARTNER_ASSIGNMENTS_FILE = path.join(DATA_DIR,'partner-assignments.json');
 const PARTNER_UPLOADS_FILE = path.join(DATA_DIR,'partner-uploads.json');
 const PARTNER_COMMENTS_FILE = path.join(DATA_DIR,'partner-comments.json');
@@ -298,6 +300,56 @@ function isSpamName(name) {
 // HELPERS - STOCKAGE DES UTILISATEURS
 // ============================================================
 
+// ============================================================
+// MOTS DE PASSE : COPIE SÉPARÉE ET GARDE-FOU (2026-12-22)
+// Quand tous les comptes prestataires ont disparu de MongoDB, leurs mots de passe ont disparu avec eux. Chaque
+// enregistrement de comptes écrit donc aussi une petite collection {id, email, password (hash bcrypt)} :
+// quelques dizaines d'octets par compte, dans une collection à part (partner_credentials / user_credentials),
+// protégée contre le vide. Garde-fou : un compte déjà connu ne peut JAMAIS perdre son mot de passe par un
+// enregistrement (champ absent ou vide) : l'ancien hash est remis avant l'écriture.
+// ============================================================
+var _credKnown = { partner: null, user: null };   // id -> hash connu
+var _credLastJson = { partner: null, user: null }; // dernière copie écrite
+function _credFile(kind) { return kind === 'partner' ? PARTNER_CRED_FILE : USER_CRED_FILE; }
+function loadCredentials(kind) {
+    try { var f = _credFile(kind); if (fs.existsSync(f)) { var a = JSON.parse(fs.readFileSync(f, 'utf8')); return Array.isArray(a) ? a : []; } }
+    catch (e) { console.error('[CRED] lecture ' + kind + ':', e.message); }
+    return [];
+}
+function _credMap(kind) {
+    if (!_credKnown[kind]) {
+        var m = {};
+        loadCredentials(kind).forEach(function(c) { if (c && c.id && typeof c.password === 'string' && c.password) m[c.id] = c.password; });
+        _credKnown[kind] = m;
+    }
+    return _credKnown[kind];
+}
+function _hasHash(v) { return typeof v === 'string' && v.length >= 20; }
+function _syncCredentials(kind, list) {
+    try {
+        if (!Array.isArray(list)) return;
+        var known = _credMap(kind);
+        var out = [];
+        list.forEach(function(a) {
+            if (!a || typeof a !== 'object') return;
+            var id = a.id || a.email; if (!id) return;
+            if (!_hasHash(a.password)) {
+                if (known[id]) { a.password = known[id]; console.error('[CRED] mot de passe de ' + (a.email || id) + ' remis en place (enregistrement sans mot de passe évité)'); }
+                else return;
+            }
+            known[id] = a.password;
+            out.push({ id: id, email: String(a.email || '').trim().toLowerCase(), password: a.password, updatedAt: a.updatedAt || a.createdAt || null });
+        });
+        // Liste vide alors que des mots de passe sont connus : jamais écrasés (le garde-fou de MongoDB fait de même).
+        if (!out.length && Object.keys(known).length) return;
+        var json = JSON.stringify(out);
+        if (json === _credLastJson[kind]) return;
+        _credLastJson[kind] = json;
+        fs.writeFileSync(_credFile(kind), JSON.stringify(out, null, 2), 'utf8');
+        persistentStore.persistToCloud(kind + '_credentials', out).catch(function() {});
+    } catch (e) { console.error('[CRED] ' + kind + ':', e.message); }
+}
+
 function loadUsers() {
     try {
         if (fs.existsSync(USERS_FILE)) {
@@ -312,6 +364,7 @@ function loadUsers() {
 
 function saveUsers(users) {
     try {
+        _syncCredentials('user', users);
         fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf8');
         persistentStore.persistToCloud('users', users).catch(function(e) {});
     } catch (error) {
@@ -421,6 +474,7 @@ function loadPartners() {
 
 function savePartners(partners) {
     try {
+        _syncCredentials('partner', partners);
         fs.writeFileSync(PARTNERS_FILE, JSON.stringify(partners, null, 2), 'utf8');
         persistentStore.persistToCloud('partners', partners).catch(function(e) {});
     } catch (error) {
@@ -11595,10 +11649,17 @@ app.post('/api/admin/partners/restore-from-history', async function(req, res) {
         if (!p.accounts.length) return res.json({ ok: true, applied: true, count: 0, accounts: [], missing_email: p.missing_email });
         var hash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10); // personne ne connaît ce mot de passe
         var partners = loadPartners();
-        p.accounts.forEach(function(a) { a.password = hash; partners.push(a); });
+        var credById = {}, credByMail = {};
+        loadCredentials('partner').forEach(function(c) { if (c && _hasHash(c.password)) { if (c.id) credById[c.id] = c.password; if (c.email) credByMail[c.email] = c.password; } });
+        var kept = 0;
+        p.accounts.forEach(function(a) {
+            var old = credById[a.id] || credByMail[String(a.email || '').toLowerCase()];
+            if (old) { a.password = old; kept++; } else a.password = hash;
+            partners.push(a);
+        });
         savePartners(partners);
-        console.log('[RESTORE] ' + p.accounts.length + ' compte(s) prestataire(s) reconstruit(s) depuis l’historique');
-        res.json({ ok: true, applied: true, count: p.accounts.length, accounts: view, missing_email: p.missing_email });
+        console.log('[RESTORE] ' + p.accounts.length + ' compte(s) prestataire(s) reconstruit(s) depuis l’historique (' + kept + ' avec leur ancien mot de passe)');
+        res.json({ ok: true, applied: true, count: p.accounts.length, password_kept: kept, accounts: view, missing_email: p.missing_email });
     } catch (e) { console.error('[ADMIN] restore-from-history:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
 });
 

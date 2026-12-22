@@ -21,6 +21,8 @@ var uriPresent = false;
 // Collections à persister
 var COLLECTIONS = [
     'vigie_blackbox',
+    'partner_credentials',
+    'user_credentials',
     'users',
     'orders',
     'partners',
@@ -185,7 +187,7 @@ async function reclaimEmptyCollections() {
 // supprimés. À la lecture on prend le lot validé le plus récent et complet : une coupure à
 // n'importe quel moment laisse toujours un lot entier.
 var PROTECTED_MIN = 3; // une collection protégée de ≥ 3 éléments n'est jamais remplacée par du vide
-var PROTECTED = ['partners', 'users', 'orders', 'wallets', 'contracts', 'payouts', 'withdrawals', 'partner_requests',
+var PROTECTED = ['partner_credentials', 'user_credentials', 'partners', 'users', 'orders', 'wallets', 'contracts', 'payouts', 'withdrawals', 'partner_requests',
     'dispatches', 'partner_reviews', 'disputes', 'partner-subprofiles', 'messages', 'chat'];
 var BACKED_UP = ['partners', 'users', 'wallets', 'contracts', 'orders', 'payouts'];
 var BACKUP_EVERY_MS = 10 * 60 * 1000;

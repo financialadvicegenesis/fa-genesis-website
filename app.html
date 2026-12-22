@@ -15763,7 +15763,7 @@ function doForgotPassword(){
   fetch((window.FA_GENESIS_API||API)+'/api/auth/forgot-password',{
     method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({email:email})
-  }).then(function(r){return r.json();}).then(function(data){
+  }).then(function(r){return r.json().catch(function(){return {};});}).then(function(data){
     if(btn){btn.disabled=false;btn.textContent='RECEVOIR UN CODE';}
     if(data&&(data.ok||data.success)){
       _loStartResetCode(email,false);
@@ -15819,8 +15819,11 @@ function _loVerifyResetCode(){
     if(err){ err.textContent='Erreur réseau. Vérifiez votre connexion.'; err.classList.add('on'); }
   });
 }
+var _loResendBusy=false;
 function _loResendResetCode(){
   var err=document.getElementById('lo-rp-code-err'), note=document.getElementById('lo-rp-code-note');
+  if(_loResendBusy) return;
+  _loResendBusy=true; setTimeout(function(){ _loResendBusy=false; }, 8000);
   if(err) err.classList.remove('on'); if(note) note.style.display='none';
   fetch((window.FA_GENESIS_API||API)+(_loResetPartner?'/api/partner/auth/forgot-password':'/api/auth/forgot-password'),{
     method:'POST',headers:{'Content-Type':'application/json'},
@@ -15924,7 +15927,8 @@ function _loResetOpenPartner(showForgot){
 function _loResetGoLogin(){
   if(_loResetPartner){
     _loResetOpenPartner(false);
-    if(_loResetEmail) setTimeout(function(){ var pe=document.getElementById('ptnr-email'); if(pe) pe.value=_loResetEmail; }, 1100);
+    var _fillPtnr=function(){ var pe=document.getElementById('ptnr-email'); if(pe && _loResetEmail) pe.value=_loResetEmail; var pp=document.getElementById('ptnr-pass'); if(pp){ pp.value=''; try{ pp.focus(); }catch(e){} } };
+    setTimeout(_fillPtnr, 1100); setTimeout(_fillPtnr, 1900);
     return;
   }
   var le=document.getElementById('lo-email'); if(le&&_loResetEmail) le.value=_loResetEmail;
