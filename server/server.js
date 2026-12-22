@@ -11602,6 +11602,29 @@ app.post('/api/admin/partners/restore-from-history', async function(req, res) {
     } catch (e) { console.error('[ADMIN] restore-from-history:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
 });
 
+// Sauvegarde téléchargeable (2026-12-22) : tant qu'il n'existe pas de sauvegarde automatique chez l'hébergeur de base,
+// l'admin peut garder une copie des données vitales sur son ordinateur. Contient des mots de passe hachés et des
+// données personnelles : à conserver en lieu sûr, jamais à partager.
+app.get('/api/admin/export-backup', function(req, res) {
+    try {
+        var out = {
+            exported_at: new Date().toISOString(),
+            version: process.env.RENDER_GIT_COMMIT || null,
+            partners: loadPartners(), users: loadUsers(), orders: loadOrders(), wallets: loadWallets(), payouts: loadPayouts(),
+            dispatches: loadDispatches(), partner_reviews: loadPartnerReviews(), partner_requests: loadPartnerRequests(),
+            contracts: contractService.loadContracts()
+        };
+        var counts = {}; Object.keys(out).forEach(function(k) { if (Array.isArray(out[k])) counts[k] = out[k].length; });
+        out.counts = counts;
+        var name = 'sauvegarde-genesis-' + out.exported_at.slice(0, 10) + '.json';
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Content-Disposition', 'attachment; filename="' + name + '"');
+        res.setHeader('Cache-Control', 'no-store');
+        console.log('[BACKUP] Export téléchargé par l’admin : ' + JSON.stringify(counts));
+        res.send(JSON.stringify(out));
+    } catch (e) { console.error('[ADMIN] export-backup:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+
 app.get('/api/admin/mongo-report', async function(req, res) {
     try {
         var rep = await persistentStore.getReport();

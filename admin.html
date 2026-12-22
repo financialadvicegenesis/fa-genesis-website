@@ -2322,6 +2322,12 @@
                     <button type="button" class="todo-refresh" onclick="_restorePreview(this)"><i class="fas fa-eye mr-1"></i>Voir ce qui peut être reconstruit</button>
                     <div id="restoreOut" style="margin-top:12px;font-size:12px;color:#e0e0e0;"></div>
                 </div>
+                <div style="margin-bottom:22px;">
+                    <h3 style="font-size:16px;font-weight:900;color:#fbbf24;margin:0 0 10px;"><i class="fas fa-download mr-2"></i>Sauvegarde sur votre ordinateur</h3>
+                    <div style="font-size:12px;color:#888;margin-bottom:12px;line-height:1.6;">Télécharge une copie des prestataires, clients, commandes, portefeuilles, versements, missions, avis, devis et contrats. Le fichier contient des données personnelles et des mots de passe chiffrés : gardez-le en lieu sûr, ne le partagez jamais. À refaire régulièrement tant qu’aucune sauvegarde automatique n’est active.</div>
+                    <button type="button" class="todo-refresh" onclick="_downloadBackup(this)"><i class="fas fa-download mr-1"></i>Télécharger une sauvegarde</button>
+                    <span id="backupMsg" style="margin-left:10px;font-size:12px;color:#e0e0e0;"></span>
+                </div>
                 <div>
                     <h3 style="font-size:16px;font-weight:900;color:#a78bfa;margin:0 0 10px;"><i class="fas fa-wrench mr-2"></i>RÉPARATION — missions "signées" jamais liées à leur commande</h3>
                     <div style="font-size:12px;color:#888;margin-bottom:14px;line-height:1.6;">Bug corrigé (re-signature d'un contrat en moins de 5 min) : certaines missions restaient affichées "Commande acceptée" côté prestataire au lieu de proposer Accepter/Refuser, car leur demande n'était jamais reliée à la commande payée. Ce bouton retrouve et répare les demandes encore cassées — sans effet sur celles déjà correctement liées. Peut être relancé sans risque.</div>
@@ -3236,6 +3242,21 @@
             _showTabPanel('confianceSection', { images: 'tsImagesPanel', reports: 'tsReportsPanel', contournement: 'tsContournementPanel', links: 'tsLinksPanel' }, tab);
         }
 
+        async function _downloadBackup(btn) {
+            var msg = document.getElementById('backupMsg');
+            if (msg) msg.textContent = 'Préparation…';
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/export-backup');
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                var blob = await r.blob();
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'sauvegarde-genesis-' + new Date().toISOString().slice(0, 10) + '.json';
+                document.body.appendChild(a); a.click();
+                setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+                if (msg) msg.textContent = 'Fichier téléchargé (' + Math.round(blob.size / 1024) + ' Ko).';
+            } catch (e) { if (msg) msg.textContent = 'Téléchargement impossible : ' + e.message; }
+        }
         var _restoreCount = 0;
         async function _restorePreview(btn) {
             var out = document.getElementById('restoreOut');
