@@ -149,4 +149,90 @@ function serviceDrafts(partner, orders, newId) {
     });
 }
 
-module.exports = { plan: plan, serviceDrafts: serviceDrafts };
+// ── Reliaison (2026-12-22) ───────────────────────────────────────────────────────────────────────
+// Tout ce qui porte un identifiant de prestataire inconnu (commande, mission, versement, portefeuille, avis, devis, contrat,
+// justificatif) est rattaché au compte qui a la MÊME ADRESSE E-MAIL (celle retrouvée dans ces mêmes enregistrements).
+// Sans adresse ou sans compte correspondant : jamais deviné, listé à part.
+var _REL = [
+    { key: 'orders', fields: ['partner_id'], mail: ['partner_email'] },
+    { key: 'dispatches', fields: ['partner_id', 'claimed_by_partner_id'], mail: ['partner_email'] },
+    { key: 'payouts', fields: ['partner_id'], mail: ['partner_email'] },
+    { key: 'wallets', fields: ['partner_id'], mail: [] },
+    { key: 'reviews', fields: ['partner_id', 'partnerId'], mail: [] },
+    { key: 'requests', fields: ['partner_id'], mail: ['partner_email'] },
+    { key: 'contracts', fields: ['partner_id'], mail: ['partner_email'] }
+];
+function relinkPlan(src) {
+    var partners = src.partners || [], known = {}, byMail = {};
+    partners.forEach(function(p) { if (p && p.id) { known[p.id] = true; if (p.email) byMail[_lc(p.email)] = p.id; } });
+    var info = {}; // id inconnu -> { emails:{}, counts:{} }
+    function unk(id) { return info[id] || (info[id] = { emails: {}, counts: {} }); }
+    _REL.forEach(function(c) {
+        (src[c.key] || []).forEach(function(r) {
+            if (!r) return;
+            c.fields.forEach(function(f) {
+                var id = r[f]; if (!id || known[id]) return;
+                var u = unk(id); u.counts[c.key] = (u.counts[c.key] || 0) + 1;
+                c.mail.forEach(function(m) { if (_validEmail(r[m])) u.emails[_lc(r[m])] = true; });
+            });
+        });
+    });
+    var moves = [], unmatched = [], conflicts = [];
+    var walletTargets = {}; (src.wallets || []).forEach(function(w) { if (w && w.partner_id && known[w.partner_id]) walletTargets[w.partner_id] = true; });
+    Object.keys(info).forEach(function(id) {
+        var u = info[id], to = null, email = null;
+        Object.keys(u.emails).forEach(function(e) { if (!to && byMail[e]) { to = byMail[e]; email = e; } });
+        if (!to) { unmatched.push({ id: id, emails: Object.keys(u.emails), counts: u.counts }); return; }
+        var skipWallet = !!(u.counts.wallets && walletTargets[to]);
+        if (skipWallet) conflicts.push({ from: id, to: to, why: 'portefeuille déjà présent sur le compte : à fusionner à la main' });
+        moves.push({ from: id, to: to, email: email, counts: u.counts, skipWallets: skipWallet });
+    });
+    return { moves: moves, unmatched: unmatched, conflicts: conflicts };
+}
+// Applique les déplacements sur les tableaux (modifiés en place). Renvoie les collections touchées.
+function applyRelink(src, moves) {
+    var map = {}; moves.forEach(function(m) { map[m.from] = m; });
+    var touched = {};
+    _REL.forEach(function(c) {
+        (src[c.key] || []).forEach(function(r) {
+            if (!r) return;
+            c.fields.forEach(function(f) {
+                var m = map[r[f]]; if (!m) return;
+                if (c.key === 'wallets' && m.skipWallets) return;
+                r[f] = m.to; touched[c.key] = (touched[c.key] || 0) + 1;
+            });
+        });
+    });
+    return touched;
+}
+// Justificatifs (GridFS) dont le propriétaire est un compte qui n'a plus ce fichier dans son dossier.
+// Vidéo -> face_video ; pièces image / PDF, par date d'envoi -> identity, identity_back, registration, activity (places libres seulement).
+function docRelinkPlan(files, partners) {
+    var byId = {}, ref = {};
+    (partners || []).forEach(function(p) {
+        if (!p || !p.id) return; byId[p.id] = p;
+        var d = (p.verification && p.verification.docs) || {};
+        Object.keys(d).forEach(function(k) { if (d[k] && d[k].id) ref[d[k].id] = true; });
+    });
+    var per = {}, orphanOwners = [];
+    (files || []).forEach(function(f) {
+        if (!f || ref[f.id]) return;
+        if (!f.owner || !byId[f.owner]) { orphanOwners.push({ id: f.id, owner: f.owner || null, size: f.size || 0, type: f.contentType || null, created_at: f.created_at || null }); return; }
+        (per[f.owner] = per[f.owner] || []).push(f);
+    });
+    var assigns = [];
+    Object.keys(per).forEach(function(pid) {
+        var docs = ((byId[pid].verification && byId[pid].verification.docs) || {});
+        var list = per[pid].sort(function(a, b) { return (_t(a.created_at) || 0) - (_t(b.created_at) || 0); });
+        var imgKinds = ['identity', 'identity_back', 'registration', 'activity'].filter(function(k) { return !docs[k]; });
+        list.forEach(function(f) {
+            var isVid = /^video\//.test(f.contentType || '');
+            var kind = isVid ? (docs.face_video ? null : 'face_video') : (imgKinds.shift() || null);
+            if (isVid && kind) docs.face_video = true; // réserve la place pour la suite de la boucle
+            assigns.push({ partner_id: pid, file_id: f.id, kind: kind, content_type: f.contentType || null, size: f.size || 0, uploaded_at: f.created_at || null });
+        });
+    });
+    return { assigns: assigns, orphan_files: orphanOwners };
+}
+
+module.exports = { plan: plan, serviceDrafts: serviceDrafts, relinkPlan: relinkPlan, applyRelink: applyRelink, docRelinkPlan: docRelinkPlan };

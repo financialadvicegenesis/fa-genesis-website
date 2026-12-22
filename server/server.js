@@ -11714,6 +11714,56 @@ app.post('/api/admin/partners/restored/services-from-orders', function(req, res)
     } catch (e) { console.error('[ADMIN] services-from-orders:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
 });
 
+// Reliaison de tout ce qui reste dans MongoDB aux bons prestataires (2026-12-22) : aperçu par défaut, écriture avec apply + confirm.
+// 1) enregistrements (commandes, missions, versements, portefeuilles, avis, devis, contrats) dont l'identifiant de prestataire
+//    n'existe plus mais dont l'adresse e-mail correspond à un compte ; 2) justificatifs (GridFS) non rattachés à un dossier.
+app.post('/api/admin/partners/restored/relink', async function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var PR = require('./partner-recovery'), b = req.body || {}, apply = b.apply === true && b.confirm === 'OUI';
+        var partners = loadPartners();
+        var src = { partners: partners, orders: loadOrders(), dispatches: loadDispatches(), payouts: loadPayouts(), wallets: loadWallets(), reviews: loadPartnerReviews(), requests: loadPartnerRequests(), contracts: contractService.loadContracts() };
+        var rp = PR.relinkPlan(src);
+        var files = [], mediaFiles = [], filesErr = null;
+        try { files = await privateDocStore.list(); mediaFiles = await mediaStore.list(); } catch (e) { filesErr = e.message; }
+        var dp = PR.docRelinkPlan(files, partners);
+        var assignable = dp.assigns.filter(function(a) { return a.kind; });
+        var portfolioOwners = {}; mediaFiles.forEach(function(f) { portfolioOwners[f.owner] = (portfolioOwners[f.owner] || 0) + 1; });
+        var out = {
+            ok: true, applied: false,
+            records: { moves: rp.moves.map(function(m) { return { from: m.from, to: m.to, email: m.email, counts: m.counts, wallets_skipped: m.skipWallets }; }), unmatched: rp.unmatched, conflicts: rp.conflicts },
+            documents: { stored: files.length, already_linked: files.length - dp.assigns.length - dp.orphan_files.length, to_link: assignable.map(function(a) { return { partner_id: a.partner_id, kind: a.kind, type: a.content_type, size: a.size }; }), owner_unknown: dp.orphan_files, unassigned: dp.assigns.length - assignable.length },
+            portfolio_videos: { stored: mediaFiles.length, owners: portfolioOwners },
+            error_listing: filesErr
+        };
+        if (apply) {
+            var touched = {};
+            if (rp.moves.length) {
+                touched = PR.applyRelink(src, rp.moves);
+                if (touched.orders) saveOrders(src.orders);
+                if (touched.dispatches) saveDispatches(src.dispatches);
+                if (touched.payouts) savePayouts(src.payouts);
+                if (touched.wallets) saveWallets(src.wallets);
+                if (touched.reviews) savePartnerReviews(src.reviews);
+                if (touched.requests) savePartnerRequests(src.requests);
+                if (touched.contracts) contractService.saveContracts(src.contracts);
+            }
+            var fresh = loadPartners(), linked = 0, now = new Date().toISOString();
+            assignable.forEach(function(a) {
+                var p = fresh.find(function(x) { return x.id === a.partner_id; }); if (!p) return;
+                p.verification = p.verification || {}; p.verification.docs = p.verification.docs || {};
+                if (p.verification.docs[a.kind]) return;
+                p.verification.docs[a.kind] = { id: a.file_id, content_type: a.content_type, size: a.size, uploaded_at: a.uploaded_at || now, recovered: true };
+                linked++;
+            });
+            if (linked) savePartners(fresh);
+            out.applied = true; out.touched = touched; out.documents_linked = linked;
+            console.log('[RESTORE] Reliaison : ' + JSON.stringify(touched) + ', ' + linked + ' justificatif(s)');
+        }
+        res.json(out);
+    } catch (e) { console.error('[ADMIN] relink:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+
 // Sauvegarde téléchargeable (2026-12-22) : tant qu'il n'existe pas de sauvegarde automatique chez l'hébergeur de base,
 // l'admin peut garder une copie des données vitales sur son ordinateur. Contient des mots de passe hachés et des
 // données personnelles : à conserver en lieu sûr, jamais à partager.

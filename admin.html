@@ -2326,6 +2326,7 @@
                     <h3 style="font-size:16px;font-weight:900;color:#f472b6;margin:0 0 10px;"><i class="fas fa-user-check mr-2"></i>Comptes reconstruits : déjà vérifiés avant la perte</h3>
                     <div style="font-size:12px;color:#888;margin-bottom:12px;line-height:1.6;">Les comptes reconstruits qui avaient travaillé ou signé un contrat sont déjà actifs. Pour les autres (en attente), cochez ceux qui étaient actifs avant l’incident : ils redeviennent actifs sans justificatif ; sans contrat retrouvé, ils le signeront à leur prochaine connexion.</div>
                     <button type="button" class="todo-refresh" onclick="_loadRestoredList(this)"><i class="fas fa-list mr-1"></i>Afficher les comptes en attente</button>
+                    <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_relinkPreview(this)"><i class="fas fa-link mr-1"></i>Relier ce qui reste sur MongoDB aux prestataires</button>
                     <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_draftsPreview(this)"><i class="fas fa-tags mr-1"></i>Retrouver les prestations d’après les commandes</button>
                     <div id="restoredOut" style="margin-top:12px;font-size:12px;color:#e0e0e0;"></div>
                 </div>
@@ -3302,6 +3303,28 @@
                 if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
                 out.innerHTML = '<p style="color:#34d399;"><b>' + d.count + ' compte(s) restauré(s).</b> Ouvrez Prestataires pour les voir.</p>';
             } catch (e) { if (btn) btn.disabled = false; out.textContent = 'Restauration impossible : ' + e.message; }
+        }
+        async function _relinkPreview(btn, apply) {
+            var out = document.getElementById('restoredOut'); if (!out) return;
+            out.textContent = apply ? 'Liaison en cours…' : 'Vérification de MongoDB…';
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/restored/relink', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: apply ? JSON.stringify({ apply: true, confirm: 'OUI' }) : '{}' });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                var rec = d.records || {}, doc = d.documents || {}, h = '';
+                if (d.applied) h += '<p style="color:#34d399;"><b>Liaison effectuée.</b> ' + _escHtml(JSON.stringify(d.touched || {})) + ' · ' + (d.documents_linked || 0) + ' justificatif(s) rattaché(s).</p>';
+                h += '<p style="margin:0 0 6px;"><b>Enregistrements à rattacher (même adresse e-mail) :</b> ' + (rec.moves || []).length + '</p>';
+                (rec.moves || []).forEach(function(m) { h += '<div style="padding:2px 0;border-top:1px solid #333;">' + _escHtml(m.email || '') + ' : ' + _escHtml(m.from) + ' → ' + _escHtml(m.to) + ' (' + _escHtml(JSON.stringify(m.counts)) + ')' + (m.wallets_skipped ? ' · portefeuille à fusionner à la main' : '') + '</div>'; });
+                h += '<p style="margin:8px 0 6px;"><b>Justificatifs :</b> ' + doc.stored + ' fichier(s) dans MongoDB, ' + (doc.to_link || []).length + ' à rattacher à un dossier, ' + (doc.owner_unknown || []).length + ' dont le propriétaire n’a pas de compte' + (doc.unassigned ? ', ' + doc.unassigned + ' sans place libre' : '') + '.</p>';
+                (doc.to_link || []).forEach(function(x) { h += '<div style="padding:2px 0;border-top:1px solid #333;">' + _escHtml(x.partner_id) + ' → ' + _escHtml(x.kind) + ' (' + _escHtml(x.type || '') + ', ' + Math.round((x.size || 0) / 1024) + ' Ko)</div>'; });
+                (doc.owner_unknown || []).forEach(function(x) { h += '<div style="padding:2px 0;border-top:1px solid #333;color:#fbbf24;">Propriétaire sans compte : ' + _escHtml(x.owner || '—') + ' (' + _escHtml(x.type || '') + ', ' + Math.round((x.size || 0) / 1024) + ' Ko, ' + _escHtml((x.created_at || '').slice(0, 10)) + ')</div>'; });
+                h += '<p style="margin:8px 0 6px;"><b>Vidéos de portfolio dans MongoDB :</b> ' + ((d.portfolio_videos || {}).stored || 0) + '</p>';
+                if ((rec.unmatched || []).length) { h += '<p style="margin:8px 0 6px;color:#fbbf24;"><b>Sans compte correspondant (non devinés) :</b> ' + rec.unmatched.length + '</p>'; rec.unmatched.forEach(function(u) { h += '<div style="padding:2px 0;border-top:1px solid #333;">' + _escHtml(u.id) + (u.emails.length ? ' · ' + _escHtml(u.emails.join(', ')) : ' · aucune adresse') + ' · ' + _escHtml(JSON.stringify(u.counts)) + '</div>'; }); }
+                if ((rec.conflicts || []).length) h += '<p style="margin:8px 0 6px;color:#f87171;"><b>' + rec.conflicts.length + ' portefeuille(s) en conflit</b> (deux portefeuilles pour le même prestataire) : non touchés.</p>';
+                if (d.error_listing) h += '<p style="color:#f87171;">Lecture des fichiers impossible : ' + _escHtml(d.error_listing) + '</p>';
+                if (!d.applied && ((rec.moves || []).length || (doc.to_link || []).length)) h += '<button type="button" class="neo-btn-yellow" style="margin-top:10px;padding:10px 18px;" onclick="if(confirm(\'Relier ces éléments aux prestataires ? Aucun e-mail ne sera envoyé.\'))_relinkPreview(this,true)">Relier maintenant</button>';
+                out.innerHTML = h;
+            } catch (e) { out.textContent = 'Vérification impossible : ' + e.message; }
         }
         async function _draftsPreview(btn) {
             var out = document.getElementById('restoredOut'); if (!out) return;
