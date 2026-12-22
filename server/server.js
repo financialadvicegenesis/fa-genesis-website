@@ -540,6 +540,7 @@ function loadScheduledNotifs() {
 }
 function saveScheduledNotifs(notifs) {
     try { fs.writeFileSync(SCHEDULED_NOTIFS_FILE, JSON.stringify(notifs, null, 2), 'utf8'); } catch(e) { console.error('[SCHED_NOTIF] Sauvegarde:', e); }
+    persistentStore.persistToCloud('scheduled_notifs', notifs).catch(function() {});
 }
 function processScheduledNotifs() {
     try {
