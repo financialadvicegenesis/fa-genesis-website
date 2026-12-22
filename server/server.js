@@ -14631,6 +14631,11 @@ app.get('/api/admin/vigie', function(req, res) {
         res.json({ ok: true, incidents: out.incidents, summary: out.summary, claude_available: !!process.env.ANTHROPIC_API_KEY });
     } catch (e) { res.status(500).json({ error: 'Erreur serveur' }); }
 });
+app.post('/api/admin/vigie/resolve-all', function(req, res) {
+    if (!req.body || req.body.confirm !== 'OUI') return res.status(400).json({ error: 'Confirmation requise.' });
+    var n = Vigie.resolveAll(req.admin && req.admin.email);
+    res.json({ ok: true, resolved: n });
+});
 app.post('/api/admin/vigie/:id/resolve', function(req, res) {
     var inc = Vigie.resolve(String(req.params.id), req.admin && req.admin.email);
     if (!inc) return res.status(404).json({ error: 'Incident introuvable' });
@@ -31261,7 +31266,7 @@ var httpServer = app.listen(PORT, async () => {
                 Vigie.record({ kind: crit ? 'db_storage_critical' : 'db_storage_warn', key: 'db_storage ' + s.level,
                     title: (crit ? 'Base de données presque pleine : ' : 'Base de données remplie à ') + s.pct + ' %',
                     area: 'MongoDB', message: s.used_mb + ' Mo utilisés sur ' + s.limit_mb + ' Mo. ' + (crit
-                        ? 'Libérez de la place (admin › Technique › Réparations) ou passez à une offre supérieure : à 100 % les données ne s’enregistrent plus.'
+                        ? 'Libérez de la place (admin › Technique › Santé) ou passez à une offre supérieure : à 100 % les données ne s’enregistrent plus.'
                         : 'Prévoyez de libérer de la place ou de passer à l’offre supérieure.'), who: null });
             }).catch(function() {});
         }

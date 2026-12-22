@@ -41,13 +41,13 @@ function build(m) {
     var mongoOk = m.mongo_status === 'connected', failed = Object.keys(m.mongo_restore_failed || {});
     add('mongo', 'Base de données', !mongoOk ? 'critical' : failed.length ? 'critical' : 'ok',
         !mongoOk ? 'Non connectée (' + (m.mongo_status || 'inconnu') + ') : les données ne s’enregistrent pas.' : failed.length ? 'Connectée, mais ' + failed.length + ' collection(s) non restaurée(s) : ' + failed.join(', ') : 'Connectée',
-        !mongoOk || failed.length ? 'Ouvrez Technique › Réparations et prévenez-moi.' : null);
+        !mongoOk || failed.length ? 'Ouvrez Technique › Santé et prévenez-moi.' : null);
 
     // 3. Place
     var s = m.storage;
     add('storage', 'Place de la base', !s ? 'unknown' : s.level === 'critical' ? 'critical' : s.level === 'warn' ? 'warn' : 'ok',
         !s ? 'Mesure indisponible' : s.used_mb + ' Mo sur ' + s.limit_mb + ' Mo (' + s.pct + ' %)',
-        s && s.level !== 'ok' ? 'Libérez de la place (Technique › Réparations) ou passez à l’offre supérieure.' : null);
+        s && s.level !== 'ok' ? 'Libérez de la place (Technique › Santé) ou passez à l’offre supérieure.' : null);
 
     // 4. Données : une chute brutale = perte probable
     var shr = shrinkReport(m.counts, m.daily_counts, now), c = m.counts || {};
@@ -60,7 +60,7 @@ function build(m) {
     var last = m.last_backup_at ? Date.parse(m.last_backup_at) : null, age = last ? (now - last) / DAY : null;
     add('backup', 'Sauvegarde sur votre ordinateur', age == null ? 'warn' : age > 14 ? 'critical' : age > 7 ? 'warn' : 'ok',
         age == null ? 'Jamais téléchargée' : 'Dernier téléchargement il y a ' + (age < 1 ? 'moins d’un jour' : Math.floor(age) + ' j'),
-        age == null || age > 7 ? 'Téléchargez-la (Technique › Réparations) et gardez le fichier hors du site.' : null);
+        age == null || age > 7 ? 'Téléchargez-la (Technique › Santé) et gardez le fichier hors du site.' : null);
 
     // 6. Vigie
     var v = m.vigie || { count: 0 };

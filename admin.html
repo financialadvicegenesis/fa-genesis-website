@@ -451,6 +451,7 @@
         /* ══════════════════════════════════
            RESPONSIVE MOBILE
         ══════════════════════════════════ */
+        .tq-group { font-size: 13px; font-weight: 900; letter-spacing: 1.2px; text-transform: uppercase; color: #8a8a8a; margin: 26px 0 14px; padding-top: 18px; border-top: 1px solid #2a2a2a; }
         .ph-card { background: #0f0f0f; border: 1px solid #2a2a2a; border-radius: 18px; padding: 16px 18px; margin-bottom: 28px; }
         .ph-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
         .ph-head b { font-size: 15px; font-weight: 900; }
@@ -2304,19 +2305,21 @@
                     <i class="fas fa-screwdriver-wrench mr-3"></i>TECHNIQUE
                 </h2>
                 <div class="mx-tabs" role="tablist" aria-label="Technique">
+                    <button type="button" class="mx-tab" role="tab" data-mx="sante" onclick="setTechniqueTab('sante')"><i class="fas fa-heart-circle-check"></i>Santé<span id="santeDot" class="ph-dot" style="display:none;margin-left:6px;"></span></button>
                     <button type="button" class="mx-tab" role="tab" data-mx="vigie" onclick="setTechniqueTab('vigie')"><i class="fas fa-heart-pulse"></i>Vigie<span id="vigieTabCount" class="mx-count" style="display:none;"></span></button>
                     <button type="button" class="mx-tab" role="tab" data-mx="errors" onclick="setTechniqueTab('errors')"><i class="fas fa-bug"></i>Erreurs de l’app</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="wise" onclick="setTechniqueTab('wise')"><i class="fas fa-building-columns"></i>Destinataires Wise</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="repair" onclick="setTechniqueTab('repair')"><i class="fas fa-wrench"></i>Réparations</button>
                 </div>
 
-                <div id="tqVigiePanel" class="mx-panel">
+                <div id="tqVigiePanel" class="mx-panel" style="display:none;">
                     <div class="vg-bar">
                         <div id="vigieSummary" class="vg-sum"></div>
                         <div class="vg-actions">
                             <button type="button" class="todo-refresh" onclick="loadVigie()"><i class="fas fa-rotate-right mr-1"></i>Actualiser</button>
                             <button type="button" id="vigieAllBtn" class="todo-refresh" onclick="_vgToggleAll()"><i class="fas fa-clock-rotate-left mr-1"></i>Voir les résolus</button>
                             <button type="button" class="todo-refresh" onclick="_vgTestAlert(this)"><i class="fas fa-bell mr-1"></i>Tester les alertes</button>
+                            <button type="button" class="todo-refresh" onclick="_vgResolveAll(this)"><i class="fas fa-check-double mr-1"></i>Tout marquer comme résolu</button>
                         </div>
                     </div>
                     <div id="vigieTestMsg" class="vg-test" style="display:none;"></div>
@@ -2344,7 +2347,9 @@
                 </div>
                 </div>
 
-                <div id="tqRepairPanel" class="mx-panel" style="display:none;">
+                <div id="tqSantePanel" class="mx-panel">
+                    <div id="platformHealthFull" class="ph-card" aria-live="polite"><div class="ph-head"><b>Santé de la plateforme</b><span class="ph-sub">Chargement…</span></div></div>
+                    <h3 class="tq-group"><i class="fas fa-database mr-2"></i>Base de données et sauvegardes</h3>
                 <div style="margin-bottom:22px;">
                     <h3 style="font-size:16px;font-weight:900;color:#60a5fa;margin:0 0 10px;"><i class="fas fa-database mr-2"></i>Contenu de MongoDB</h3>
                     <button type="button" class="todo-refresh" onclick="_loadMongoReport(this)"><i class="fas fa-rotate-right mr-1"></i>Afficher le rapport</button>
@@ -2354,6 +2359,15 @@
                         <div id="prospectFilesOut" style="margin-top:10px;font-size:12px;color:#e0e0e0;"></div>
                     </div>
                 </div>
+                <div style="margin-bottom:22px;">
+                    <h3 style="font-size:16px;font-weight:900;color:#fbbf24;margin:0 0 10px;"><i class="fas fa-download mr-2"></i>Sauvegarde sur votre ordinateur</h3>
+                    <div style="font-size:12px;color:#888;margin-bottom:12px;line-height:1.6;">Télécharge une copie des prestataires, clients, commandes, portefeuilles, versements, missions, avis, devis et contrats. Le fichier contient des données personnelles et des mots de passe chiffrés : gardez-le en lieu sûr, ne le partagez jamais. À refaire régulièrement tant qu’aucune sauvegarde automatique n’est active.</div>
+                    <button type="button" class="todo-refresh" onclick="_downloadBackup(this)"><i class="fas fa-download mr-1"></i>Télécharger une sauvegarde</button>
+                    <span id="backupMsg" style="margin-left:10px;font-size:12px;color:#e0e0e0;"></span>
+                </div>
+                </div>
+
+                <div id="tqRepairPanel" class="mx-panel" style="display:none;">
                 <div style="margin-bottom:22px;">
                     <h3 style="font-size:16px;font-weight:900;color:#34d399;margin:0 0 10px;"><i class="fas fa-life-ring mr-2"></i>Reconstruire les comptes prestataires perdus</h3>
                     <div style="font-size:12px;color:#888;margin-bottom:12px;line-height:1.6;">Retrouve l’identité de chaque prestataire (e-mail, nom, métier, contrat signé) à partir des contrats, commandes, versements et notifications. Profil, prestations, photos, portfolio et mot de passe ne peuvent pas être retrouvés : chacun utilise « Mot de passe oublié ». Aucun e-mail n’est envoyé. L’aperçu n’écrit rien.</div>
@@ -2368,12 +2382,6 @@
                     <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_draftsPreview(this)"><i class="fas fa-tags mr-1"></i>Retrouver les prestations d’après les commandes</button>
                     <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_loadRestoredCategories(this)"><i class="fas fa-user-tag mr-1"></i>Classer particulier / entreprise</button>
                     <div id="restoredOut" style="margin-top:12px;font-size:12px;color:#e0e0e0;"></div>
-                </div>
-                <div style="margin-bottom:22px;">
-                    <h3 style="font-size:16px;font-weight:900;color:#fbbf24;margin:0 0 10px;"><i class="fas fa-download mr-2"></i>Sauvegarde sur votre ordinateur</h3>
-                    <div style="font-size:12px;color:#888;margin-bottom:12px;line-height:1.6;">Télécharge une copie des prestataires, clients, commandes, portefeuilles, versements, missions, avis, devis et contrats. Le fichier contient des données personnelles et des mots de passe chiffrés : gardez-le en lieu sûr, ne le partagez jamais. À refaire régulièrement tant qu’aucune sauvegarde automatique n’est active.</div>
-                    <button type="button" class="todo-refresh" onclick="_downloadBackup(this)"><i class="fas fa-download mr-1"></i>Télécharger une sauvegarde</button>
-                    <span id="backupMsg" style="margin-left:10px;font-size:12px;color:#e0e0e0;"></span>
                 </div>
                 <div>
                     <h3 style="font-size:16px;font-weight:900;color:#a78bfa;margin:0 0 10px;"><i class="fas fa-wrench mr-2"></i>RÉPARATION — missions "signées" jamais liées à leur commande</h3>
@@ -3525,10 +3533,11 @@
         // Technique : Erreurs de l'app, Destinataires Wise, Réparations
         var _tqCurrent;
         function setTechniqueTab(tab) {
-            _tqCurrent = tab = ({ vigie: 1, errors: 1, wise: 1, repair: 1 })[tab] ? tab : 'vigie';
-            _showTabPanel('techniqueSection', { vigie: 'tqVigiePanel', errors: 'tqErrorsPanel', wise: 'tqWisePanel', repair: 'tqRepairPanel' }, tab);
+            _tqCurrent = tab = ({ sante: 1, vigie: 1, errors: 1, wise: 1, repair: 1 })[tab] ? tab : 'sante';
+            _showTabPanel('techniqueSection', { sante: 'tqSantePanel', vigie: 'tqVigiePanel', errors: 'tqErrorsPanel', wise: 'tqWisePanel', repair: 'tqRepairPanel' }, tab);
             if (tab === 'errors') _whenDefined('loadClientErrors', function() { loadClientErrors(); });
             if (tab === 'vigie') loadVigie();
+            if (tab === 'sante') _loadPlatformHealth();
         }
 
         // ── VIGIE (2026-12-20) : incidents détectés par server/vigie.js ──
@@ -3542,6 +3551,17 @@
             var b = document.getElementById('vigieAllBtn');
             if (b) b.innerHTML = _vgShowAll ? '<i class="fas fa-filter mr-1"></i>Masquer les résolus' : '<i class="fas fa-clock-rotate-left mr-1"></i>Voir les résolus';
             loadVigie();
+        }
+        async function _vgResolveAll(btn) {
+            if (!confirm('Marquer tous les incidents ouverts comme résolus ? Un incident qui se reproduit sera automatiquement rouvert.')) return;
+            btn.disabled = true;
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/vigie/resolve-all', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'OUI' }) });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                await loadVigie(); loadAdminTodo(); _loadPlatformHealth();
+            } catch (e) { alert('Impossible : ' + e.message); }
+            btn.disabled = false;
         }
         async function loadVigie() {
             var list = document.getElementById('vigieList'), sum = document.getElementById('vigieSummary');
@@ -3718,24 +3738,30 @@
             window._todoSoonTimer = setTimeout(function() { if (typeof loadAdminTodo === 'function') loadAdminTodo(); }, 800);
         }
         async function _loadPlatformHealth() {
-            var box = document.getElementById('platformHealth'), dot = document.getElementById('healthDot');
-            if (!box) return;
+            var box = document.getElementById('platformHealth'), full = document.getElementById('platformHealthFull'), dot = document.getElementById('healthDot'), tdot = document.getElementById('santeDot');
+            if (!box && !full) return;
+            function rowHtml(c) { return '<div class="ph-row"><span class="ph-dot ph-' + c.level + '"></span><div class="ph-body"><b>' + _escHtml(c.label) + '</b><span>' + _escHtml(c.detail || '') + '</span>' + (c.hint ? '<em>' + _escHtml(c.hint) + '</em>' : '') + '</div></div>'; }
+            function setDots(level) { [dot, tdot].forEach(function(x) { if (!x) return; x.style.display = level === 'ok' ? 'none' : 'inline-block'; x.className = 'ph-dot ph-' + level; if (x.id === 'santeDot') x.style.marginLeft = '6px'; }); }
             try {
                 var tok = localStorage.getItem('fa_genesis_admin_token') || '';
                 var r = await fetch(API_BASE_URL + '/api/admin/health-overview', { headers: { 'Authorization': 'Bearer ' + tok } });
                 if (!r.ok) throw new Error('HTTP ' + r.status);
                 var d = await r.json();
                 var L = { ok: 'Tout va bien', warn: 'À surveiller', critical: 'Action requise' };
-                var rows = (d.checks || []).slice().sort(function(a, b) { var o = { critical: 0, warn: 1, unknown: 2, ok: 3 }; return o[a.level] - o[b.level]; });
-                var h = '<div class="ph-head"><b>Santé de la plateforme</b><span class="ph-pill ph-' + d.overall + '">' + L[d.overall] + '</span><span class="ph-sub">mis à jour à ' + new Date(d.generated_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '</span></div><div class="ph-list">';
-                rows.forEach(function(c) {
-                    h += '<div class="ph-row"><span class="ph-dot ph-' + c.level + '"></span><div class="ph-body"><b>' + _escHtml(c.label) + '</b><span>' + _escHtml(c.detail || '') + '</span>' + (c.hint ? '<em>' + _escHtml(c.hint) + '</em>' : '') + '</div></div>';
-                });
-                box.innerHTML = h + '</div>';
-                if (dot) { dot.style.display = d.overall === 'ok' ? 'none' : 'inline-block'; dot.className = 'ph-dot ph-' + d.overall; }
+                var ord = { critical: 0, warn: 1, unknown: 2, ok: 3 };
+                var rows = (d.checks || []).slice().sort(function(a, b) { return ord[a.level] - ord[b.level]; });
+                var time = new Date(d.generated_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+                var head = '<div class="ph-head"><b>Santé de la plateforme</b><span class="ph-pill ph-' + d.overall + '">' + L[d.overall] + '</span><span class="ph-sub">mis à jour à ' + time + '</span></div>';
+                if (full) full.innerHTML = head + '<div class="ph-list">' + rows.map(rowHtml).join('') + '</div>';
+                if (box) {
+                    var bad = rows.filter(function(c) { return c.level === 'critical' || c.level === 'warn'; });
+                    box.innerHTML = head + (bad.length ? '<div class="ph-list">' + bad.slice(0, 4).map(rowHtml).join('') + '</div>' : '') + '<div style="margin-top:10px;"><button type="button" class="todo-refresh" onclick="showSection(\'technique\',\'sante\')"><i class="fas fa-arrow-right mr-1"></i>' + (bad.length ? 'Tout voir et agir' : 'Voir le détail') + '</button></div>';
+                }
+                setDots(d.overall);
             } catch (e) {
-                box.innerHTML = '<div class="ph-head"><b>Santé de la plateforme</b><span class="ph-pill ph-critical">Serveur injoignable</span></div><div class="ph-row"><div class="ph-body"><span>Le serveur ne répond pas (' + _escHtml(e.message) + '). Vérifiez Render.</span></div></div>';
-                if (dot) { dot.style.display = 'inline-block'; dot.className = 'ph-dot ph-critical'; }
+                var msg = '<div class="ph-head"><b>Santé de la plateforme</b><span class="ph-pill ph-critical">Serveur injoignable</span></div><div class="ph-row"><div class="ph-body"><span>Le serveur ne répond pas (' + _escHtml(e.message) + '). Vérifiez Render.</span></div></div>';
+                if (box) box.innerHTML = msg; if (full) full.innerHTML = msg;
+                setDots('critical');
             }
         }
         async function loadAdminTodo() {

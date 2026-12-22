@@ -398,6 +398,12 @@ function _update(id, fn) {
     return inc;
 }
 function resolve(id, by) { return _update(id, function(inc) { inc.status = 'resolved'; inc.resolved_at = _iso(_now()); inc.resolved_by = by || null; }); }
+function resolveAll(by) {
+    var parts = _split(_load()), n = 0, at = _iso(_now());
+    parts.incidents.forEach(function(inc) { if (inc.status === 'open') { inc.status = 'resolved'; inc.resolved_at = at; inc.resolved_by = by || null; n++; } });
+    if (n) _save([parts.meta].concat(parts.incidents));
+    return n;
+}
 function reopen(id) { return _update(id, function(inc) { inc.status = 'open'; inc.resolved_at = null; }); }
 function setAnalysis(id, analysis) { return _update(id, function(inc) { inc.analysis = analysis; }); }
 function get(id) { return _split(_load()).incidents.filter(function(i) { return i.id === id; })[0] || null; }
@@ -518,7 +524,7 @@ function cleanAnalysis(r) {
 
 module.exports = {
     init: init, record: record, recordStart: recordStart, blackBox: blackBox, markStopping: markStopping, flush: flush, digestTick: digestTick,
-    list: list, get: get, resolve: resolve, reopen: reopen, setAnalysis: setAnalysis, openCounts: openCounts,
+    list: list, get: get, resolve: resolve, resolveAll: resolveAll, reopen: reopen, setAnalysis: setAnalysis, openCounts: openCounts,
     anonymizedForAnalysis: anonymizedForAnalysis, alertText: alertText, normalizeRoute: normalizeRoute,
     ANALYSIS_SCHEMA: ANALYSIS_SCHEMA, analysisSystemPrompt: analysisSystemPrompt, cleanAnalysis: cleanAnalysis,
     KINDS: KINDS, _resetForTests: _resetForTests
