@@ -11,7 +11,7 @@
     <meta charset="UTF-8">
 <meta name="google" content="notranslate">
 <meta name="robots" content="noindex, nofollow">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <link rel="icon" type="image/png" sizes="32x32" href="assets/images/logo-favicon-32.png">
     <link rel="icon" type="image/png" sizes="192x192" href="assets/images/logo-favicon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="assets/images/logo-favicon.png">
@@ -468,6 +468,20 @@
         .ph-dot.ph-ok { background: #34d399; } .ph-dot.ph-warn { background: #fbbf24; } .ph-dot.ph-critical { background: #f87171; box-shadow: 0 0 0 3px rgba(248,113,113,.25); }
         #healthDot.ph-dot { margin: 0 0 0 6px; }
         @media (max-width: 767px) { .ph-card { padding: 12px; border-radius: 16px; } .ph-list { grid-template-columns: 1fr; } .ph-sub { margin-left: 0; width: 100%; } }
+        /* ── iPhone (2026-12-23) : rien ne dépasse de l'écran, champs sans zoom automatique, boutons faciles à toucher ── */
+        @media (max-width: 767px) {
+            html, body { max-width: 100%; overflow-x: hidden; }
+            #adminPanel img, #adminPanel video, #adminPanel canvas, #adminPanel iframe { max-width: 100%; height: auto; }
+            #adminPanel .flex > div { min-width: 0; }
+            #adminPanel .client-row, #adminPanel .ph-body, #adminPanel .mx-panel { overflow-wrap: anywhere; word-break: break-word; }
+            #adminPanel pre, #adminPanel code { white-space: pre-wrap; word-break: break-word; }
+            #adminPanel table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            /* iOS zoome la page dès qu'un champ a une police inférieure à 16 px */
+            #adminPanel input:not([type=checkbox]):not([type=radio]), #adminPanel select, #adminPanel textarea { font-size: 16px !important; }
+            #adminPanel button, #adminPanel .todo-refresh, #adminPanel .neo-btn-yellow { min-height: 40px; }
+            #adminPanel input[type=checkbox], #adminPanel input[type=radio] { min-width: 20px; min-height: 20px; }
+            nav.fixed { padding-top: max(10px, env(safe-area-inset-top)) !important; padding-left: max(14px, env(safe-area-inset-left)) !important; padding-right: max(14px, env(safe-area-inset-right)) !important; }
+        }
         @media (max-width: 767px) {
             /* Bottom nav visible */
             #adminBottomNav { display: block; }
@@ -1300,7 +1314,7 @@
                 <span>Clients</span>
             </button>
             <button class="bnav-btn" id="bnav-plus" onclick="toggleAdminSheet()">
-                <i class="fas fa-grip-dots"></i>
+                <i class="fas fa-ellipsis"></i>
                 <span>Plus</span>
             </button>
         </div>
