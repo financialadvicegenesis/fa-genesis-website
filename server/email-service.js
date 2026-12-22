@@ -1938,6 +1938,17 @@ async function sendPartnerCommissionNoticeEmail(partner, o) {
         + _reminderFooter();
     return _sendPartnerMail(partner, 'Évolution de la commission GENESIS à partir du ' + (o.dateText || ''), 'Évolution de la commission', content, 'Email préavis commission');
 }
+// Commission maintenue à 5 % (2026-12-22, texte validé par FA GENESIS) : annule l'annonce d'un barème selon le client.
+async function sendPartnerCommissionKeptEmail(partner) {
+    const p = 'margin: 0 0 18px 0; font-size: 16px; color: #333333; line-height: 1.6;';
+    const content = '<p style="' + p + '">Bonjour ' + escapeHtml(partner.prenom || '') + ',</p>'
+        + '<p style="' + p + '">Nous avons étudié une évolution de la commission selon le type de client. Après réflexion, et parce que nous savons que beaucoup d’entrepreneurs ont déjà de nombreuses charges à payer, nous y renonçons.</p>'
+        + '<div style="background-color: #FFF9E6; border-left: 4px solid #FFD700; padding: 18px 20px; margin: 22px 0; border-radius: 8px;">'
+        + '<p style="margin: 0; font-size: 16px; color: #333333; line-height: 1.6;"><strong>La commission GENESIS reste de 5 %</strong> sur chaque paiement, quel que soit le client (étudiant, particulier ou entreprise). Si vous avez vu ou reçu une annonce parlant de 10 % ou 15 %, elle est annulée : vous n’avez rien à accepter ni à faire.</p></div>'
+        + '<p style="' + p + '">Merci pour votre confiance.</p>'
+        + _reminderFooter();
+    return _sendPartnerMail(partner, 'Votre commission GENESIS reste à 5 %', 'Votre commission reste à 5 %', content, 'Email commission maintenue');
+}
 async function sendPartnerVerificationReminderEmail(partner, o) {
     o = o || {};
     const frontUrl = process.env.FRONT_URL || 'https://fagenesis.com';
@@ -3058,6 +3069,7 @@ module.exports = {
     sendPartnerAddServicesEmail,
     sendPartnerVerificationReminderEmail,
     sendPartnerCommissionNoticeEmail,
+    sendPartnerCommissionKeptEmail,
     sendPartnerProfileReminderEmail,
     sendPartnerImageRejectedEmail,
     htmlToText,

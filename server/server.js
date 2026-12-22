@@ -28011,6 +28011,31 @@ async function processCommissionNotice(now) {
     return sent;
 }
 setInterval(function() { processCommissionNotice().catch(function(e) { console.error('[COMMISSION] Préavis:', e.message); }); }, 600000);
+// Message « la commission reste à 5 % » (2026-12-22, texte validé par FA GENESIS) : un seul envoi par prestataire
+// (commission_kept_sent_at), e-mail + notification, aux comptes avec e-mail qui ont signé le contrat ou sont actifs
+// (hors test, supprimés, désactivés, vitrine). Marqué seulement après le succès de l'e-mail ; un échec est retenté.
+// Les comptes absents du serveur le reçoivent quand ils sont restaurés (la tâche repasse toutes les 10 minutes).
+var _keptRunning = false;
+async function processCommissionKeptNotice() {
+    if (_keptRunning || !_dataReady) return 0;
+    _keptRunning = true;
+    var sent = 0;
+    try {
+        var todo = loadPartners().filter(function(p) { return p && p.email && (p.contract_signed || p.accountStatus === 'active') && p.accountStatus !== 'deactivated' && !p.is_test && !p.deleted && !Showcase.isShowcasePartner(p) && !p.commission_kept_sent_at; });
+        for (var i = 0; i < todo.length; i++) {
+            var pt = todo[i], r;
+            try { r = await emailService.sendPartnerCommissionKeptEmail(pt); } catch (e) { r = { success: false }; }
+            if (!r || r.success === false) { console.log('[COMMISSION] Message « reste à 5 % » non envoyé à ' + pt.id + ' (retenté plus tard)'); continue; }
+            var all = loadPartners(), px = all.find(function(x) { return x.id === pt.id; });
+            if (px) { px.commission_kept_sent_at = new Date().toISOString(); savePartners(all); }
+            notifyUser(pt.email, 'partner', 'commission_notice', 'Votre commission reste à 5 %', 'La commission GENESIS reste de 5 % quel que soit le client. Si vous avez vu une annonce parlant de 10 % ou 15 %, elle est annulée : rien à faire de votre part.', '#partner:home');
+            sent++;
+        }
+    } finally { _keptRunning = false; }
+    if (sent) console.log('[COMMISSION] Message « reste à 5 % » envoyé à ' + sent + ' prestataire(s)');
+    return sent;
+}
+setInterval(function() { processCommissionKeptNotice().catch(function(e) { console.error('[COMMISSION] Message 5 % :', e.message); }); }, 600000);
 
 // GET /api/partner/contracts — liste des contrats du partenaire connecté
 app.get('/api/partner/contracts', authenticatePartner, function(req, res) {
