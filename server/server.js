@@ -31178,6 +31178,22 @@ var httpServer = app.listen(PORT, async () => {
     }
     _dataReady = true;
     Vigie.recordStart(process.env.RENDER_GIT_COMMIT);
+    // Surveillance de la place MongoDB (Vigie) : 5 min après le démarrage puis toutes les 30 min.
+    (function() {
+        function check() {
+            persistentStore.getStorageStatus().then(function(s) {
+                if (!s || s.level === 'ok') return;
+                var crit = s.level === 'critical';
+                Vigie.record({ kind: crit ? 'db_storage_critical' : 'db_storage_warn', key: 'db_storage ' + s.level,
+                    title: (crit ? 'Base de données presque pleine : ' : 'Base de données remplie à ') + s.pct + ' %',
+                    area: 'MongoDB', message: s.used_mb + ' Mo utilisés sur ' + s.limit_mb + ' Mo. ' + (crit
+                        ? 'Libérez de la place (admin › Technique › Réparations) ou passez à une offre supérieure : à 100 % les données ne s’enregistrent plus.'
+                        : 'Prévoyez de libérer de la place ou de passer à l’offre supérieure.'), who: null });
+            }).catch(function() {});
+        }
+        var t = setTimeout(check, 5 * 60 * 1000); if (t && t.unref) t.unref();
+        var iv = setInterval(check, 30 * 60 * 1000); if (iv && iv.unref) iv.unref();
+    })();
     // Envoi d'une vidéo depuis un téléphone en 4G : peut dépasser les 5 min accordées par défaut
     // par Node pour recevoir une requête entière (connexion coupée en plein envoi sinon).
     try { httpServer.requestTimeout = 30 * 60 * 1000; } catch (e) {}

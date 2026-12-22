@@ -38,7 +38,10 @@ var KINDS = {
     app_crash: { severity: 'high', label: 'Plantage dans l’app', window: 3600000, alert: { events: 4, accounts: 2 } },
     admin_crash: { severity: 'warning', label: 'Erreur dans l’admin', window: 3600000, alert: null },
     server_log_critical: { severity: 'high', label: 'Erreur paiement / données', window: 3600000, alert: { events: 3 } },
-    server_log: { severity: 'warning', label: 'Erreur journalisée par le serveur', window: 3600000, alert: { events: 30 } }
+    server_log: { severity: 'warning', label: 'Erreur journalisée par le serveur', window: 3600000, alert: { events: 30 } },
+    // Place de la base de données : au-delà, MongoDB passe en lecture seule et les données ne s'enregistrent plus.
+    db_storage_warn: { severity: 'high', label: 'Base de données : place à surveiller', window: 86400000, alert: { events: 1 } },
+    db_storage_critical: { severity: 'critical', label: 'Base de données presque pleine', window: 86400000, alert: { events: 1 } }
 };
 var SEVERITY_RANK = { critical: 0, high: 1, warning: 2 };
 var CRITICAL_LOG_RE = /STRIPE|PAYPAL|PAIEMENT|PAYMENT|PAYOUT|VERSEMENT|WISE|REFUND|REMBOURS|MONGO|PERSISTENT|MEMOIRE|M[ÉE]MOIRE|WEBHOOK/i;

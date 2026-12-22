@@ -324,12 +324,40 @@ async function persistToCloud(collectionName, data) {
 // en plus, et une copie de sauvegarde la double encore : sans contrôle, cela pourrait remplir le
 // cluster (qui passe alors en lecture seule). On mesure l'occupation (au plus 1 fois / 60 s).
 var _space = { at: 0, used: null };
-function _storageLimitBytes() { return (parseInt(process.env.MONGO_STORAGE_LIMIT_MB, 10) || 512) * 1024 * 1024; }
+// Taille du disque : variable MONGO_STORAGE_LIMIT_MB si elle existe, sinon celle que MongoDB annonce
+// (clusters dédiés M10+ : fsTotalSize), sinon 10 Go (M10). Avant le 2026-12-22 : 512 Mo (cluster gratuit) —
+// ce plafond bloquerait les écritures sur M10 bien avant que le disque soit plein.
+var DEFAULT_LIMIT_MB = 10240;
+var _limitSeen = null;
+function _limitFromStats(st, envMb) {
+    var env = parseInt(envMb, 10);
+    if (env > 0) return env * 1048576;
+    if (st && st.fsTotalSize > 536870912) return st.fsTotalSize;
+    return DEFAULT_LIMIT_MB * 1048576;
+}
+function _storageLimitBytes() { return _limitSeen || _limitFromStats(null, process.env.MONGO_STORAGE_LIMIT_MB); }
+// Niveau d'alerte d'après l'occupation : 'ok' | 'warn' (≥ 70 %) | 'critical' (≥ 85 %).
+function storageLevel(used, limit) {
+    if (!(used > 0) || !(limit > 0)) return { pct: null, level: 'ok' };
+    var pct = Math.round(used / limit * 1000) / 10;
+    return { pct: pct, level: pct >= 85 ? 'critical' : pct >= 70 ? 'warn' : 'ok' };
+}
+async function getStorageStatus() {
+    if (!connected || !db) return null;
+    try {
+        var st = await db.command({ dbStats: 1 });
+        _limitSeen = _limitFromStats(st, process.env.MONGO_STORAGE_LIMIT_MB);
+        var used = Math.max((st.storageSize || 0) + (st.indexSize || 0), st.fsUsedSize || 0);
+        var lv = storageLevel(used, _limitSeen);
+        return { used_mb: Math.round(used / 104857.6) / 10, limit_mb: Math.round(_limitSeen / 104857.6) / 10, pct: lv.pct, level: lv.level };
+    } catch (e) { return null; }
+}
 async function _usedBytes() {
     if (Date.now() - _space.at < 60000 && _space.used != null) return _space.used;
     try {
         var st = await db.command({ dbStats: 1 });
         _space = { at: Date.now(), used: (st.storageSize || 0) + (st.indexSize || 0) };
+        _limitSeen = _limitFromStats(st, process.env.MONGO_STORAGE_LIMIT_MB);
     } catch (e) { _space = { at: Date.now(), used: null }; }
     return _space.used;
 }
@@ -425,5 +453,8 @@ module.exports = {
     getStatus: getStatus,
     getRestoreReport: getRestoreReport,
     getReport: getReport,
+    getStorageStatus: getStorageStatus,
+    storageLevel: storageLevel,
+    _limitFromStats: _limitFromStats,
     _internals: { reclaimEmptyCollections: reclaimEmptyCollections, _pickCommitted: _pickCommitted, _resetSpace: function() { _space = { at: 0, used: null }; }, _resetBackupThrottle: function() { _lastBackupAt = {}; }, _setDb: function(d) { db = d; connected = !!d; } }
 };
