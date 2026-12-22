@@ -81,6 +81,8 @@ var COLLECTIONS = [
     // Intérêt par métier (recherches avec résultat, fiches consultées), compté par jour sans lien
     // avec une personne (admin → « Croissance »)
     'interest_signals',
+    // Santé de la plateforme (admin) : dernier téléchargement de sauvegarde, compteurs quotidiens
+    'admin_health',
     // Notifications programmées pour plus tard (avant : fichier local, perdues à chaque redéploiement)
     'scheduled_notifs',
     // Équivalences de métiers validées par l'admin (GENESIS DEMAND INTELLIGENCE, 2026-12-20)

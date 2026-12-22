@@ -11842,6 +11842,54 @@ app.post('/api/admin/partners/restored/create-from-id', async function(req, res)
 // Sauvegarde téléchargeable (2026-12-22) : tant qu'il n'existe pas de sauvegarde automatique chez l'hébergeur de base,
 // l'admin peut garder une copie des données vitales sur son ordinateur. Contient des mots de passe hachés et des
 // données personnelles : à conserver en lieu sûr, jamais à partager.
+// ── Santé de la plateforme (admin › À traiter, 2026-12-23) ──
+var PlatformHealth = require('./platform-health');
+var ADMIN_HEALTH_FILE = path.join(DATA_DIR, 'admin_health.json');
+function _loadHealthState() {
+    try { if (fs.existsSync(ADMIN_HEALTH_FILE)) { var j = JSON.parse(fs.readFileSync(ADMIN_HEALTH_FILE, 'utf8')); var s = Array.isArray(j) ? j[0] : j; if (s && typeof s === 'object') return s; } } catch (e) {}
+    return { id: 'HEALTH', last_backup_at: null, daily: {} };
+}
+function _saveHealthState(st) {
+    st.id = 'HEALTH';
+    try { fs.writeFileSync(ADMIN_HEALTH_FILE, JSON.stringify([st]), 'utf8'); } catch (e) { console.error('[HEALTH] Écriture:', e.message); }
+    persistentStore.persistToCloud('admin_health', [st]).catch(function() {});
+}
+function _platformCounts() { return { partners: loadPartners().length, users: loadUsers().length, orders: loadOrders().length }; }
+async function _healthMeasures() {
+    var st = _loadHealthState(), rest = persistentStore.getRestoreReport ? persistentStore.getRestoreReport() : { failed: {} }, env = process.env;
+    var vc = Vigie.openCounts ? Vigie.openCounts() : { count: 0, critical: 0 };
+    return {
+        now: Date.now(), ready: _dataReady, version: String(env.RENDER_GIT_COMMIT || '').slice(0, 7) || null,
+        uptime_s: process.uptime(), memory_rss_mb: Math.round(process.memoryUsage().rss / 1048576), memory_limit_mb: parseInt(env.PLATFORM_MEMORY_MB, 10) || 512,
+        mongo_status: persistentStore.getStatus ? persistentStore.getStatus() : 'unknown', mongo_restore_failed: (rest && rest.failed) || {},
+        storage: persistentStore.getStorageStatus ? await persistentStore.getStorageStatus() : null,
+        counts: _platformCounts(), daily_counts: st.daily || {}, last_backup_at: st.last_backup_at || null, vigie: vc,
+        services: { stripe: !!(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET), paypal: !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_SECRET), email: !!(env.BREVO_API_KEY || env.SMTP_HOST),
+            push_web: !!env.VAPID_PRIVATE_KEY, push_native: !!env.FIREBASE_SERVICE_ACCOUNT, payouts: !!env.WISE_API_TOKEN, claude: !!env.ANTHROPIC_API_KEY, jwt: !!env.JWT_SECRET }
+    };
+}
+app.get('/api/admin/health-overview', async function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try { res.set('Cache-Control', 'no-store'); res.json(PlatformHealth.build(await _healthMeasures())); }
+    catch (e) { console.error('[ADMIN] health-overview:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+// Toutes les 10 min (une fois les données restaurées) : compteurs du jour et détection d'une chute brutale.
+(function() {
+    function tick() {
+        try {
+            if (!_dataReady || !(persistentStore.isConnected && persistentStore.isConnected())) return;
+            var st = _loadHealthState(), counts = _platformCounts(), now = Date.now();
+            PlatformHealth.shrinkReport(counts, st.daily, now).forEach(function(x) {
+                Vigie.record({ kind: 'data_shrink', key: 'data_shrink ' + x.key, title: 'Baisse anormale des données : ' + x.key + ' (' + x.peak + ' → ' + x.now + ')', area: 'Données',
+                    message: x.key + ' est passé de ' + x.peak + ' à ' + x.now + ' (−' + x.drop_pct + ' %) en moins de 8 jours. Téléchargez la sauvegarde puis vérifiez MongoDB.', who: null });
+            });
+            st.daily = PlatformHealth.updateDaily(st.daily, counts, now);
+            _saveHealthState(st);
+        } catch (e) { console.error('[HEALTH] Surveillance:', e.message); }
+    }
+    var t = setTimeout(tick, 6 * 60 * 1000); if (t && t.unref) t.unref();
+    var iv = setInterval(tick, 10 * 60 * 1000); if (iv && iv.unref) iv.unref();
+})();
 app.get('/api/admin/export-backup', function(req, res) {
     try {
         var out = {
@@ -11858,6 +11906,7 @@ app.get('/api/admin/export-backup', function(req, res) {
         res.setHeader('Content-Disposition', 'attachment; filename="' + name + '"');
         res.setHeader('Cache-Control', 'no-store');
         console.log('[BACKUP] Export téléchargé par l’admin : ' + JSON.stringify(counts));
+        try { var _hs = _loadHealthState(); _hs.last_backup_at = out.exported_at; _saveHealthState(_hs); } catch (e) {}
         res.send(JSON.stringify(out));
     } catch (e) { console.error('[ADMIN] export-backup:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
 });

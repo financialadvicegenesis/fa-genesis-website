@@ -451,6 +451,23 @@
         /* ══════════════════════════════════
            RESPONSIVE MOBILE
         ══════════════════════════════════ */
+        .ph-card { background: #0f0f0f; border: 1px solid #2a2a2a; border-radius: 18px; padding: 16px 18px; margin-bottom: 28px; }
+        .ph-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+        .ph-head b { font-size: 15px; font-weight: 900; }
+        .ph-sub { margin-left: auto; font-size: 11px; color: #888; }
+        .ph-pill { font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 999px; text-transform: uppercase; letter-spacing: .5px; }
+        .ph-pill.ph-ok { background: rgba(52,211,153,.15); color: #34d399; }
+        .ph-pill.ph-warn { background: rgba(251,191,36,.15); color: #fbbf24; }
+        .ph-pill.ph-critical { background: rgba(248,113,113,.18); color: #f87171; }
+        .ph-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+        .ph-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: #151515; border-radius: 12px; }
+        .ph-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12px; color: #cfcfcf; }
+        .ph-body b { font-size: 13px; color: #fff; }
+        .ph-body em { font-style: normal; color: #fbbf24; }
+        .ph-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; margin-top: 4px; background: #666; }
+        .ph-dot.ph-ok { background: #34d399; } .ph-dot.ph-warn { background: #fbbf24; } .ph-dot.ph-critical { background: #f87171; box-shadow: 0 0 0 3px rgba(248,113,113,.25); }
+        #healthDot.ph-dot { margin: 0 0 0 6px; }
+        @media (max-width: 767px) { .ph-card { padding: 12px; border-radius: 16px; } .ph-list { grid-template-columns: 1fr; } .ph-sub { margin-left: 0; width: 100%; } }
         @media (max-width: 767px) {
             /* Bottom nav visible */
             #adminBottomNav { display: block; }
@@ -1381,6 +1398,7 @@
                 <button class="sidebar-btn sidebar-active" data-section="dashboard" onclick="showSection('dashboard')">
                     <i class="fas fa-list-check"></i><span>À traiter</span>
                     <span id="todoBadge" class="sidebar-badge" style="display:none;"></span>
+                    <span id="healthDot" class="ph-dot" title="Santé de la plateforme" style="display:none;"></span>
                 </button>
                 <button class="sidebar-btn" data-section="messagerie" onclick="showSection('messagerie')">
                     <i class="fas fa-inbox"></i><span>Messagerie</span>
@@ -1445,6 +1463,8 @@
         <div class="pt-28 pb-20 px-6 admin-content-wrap">
             <!-- SECTION DASHBOARD -->
             <div id="dashboardSection" class="container mx-auto max-w-7xl">
+                <!-- Santé de la plateforme : GET /api/admin/health-overview (2026-12-23) -->
+                <div id="platformHealth" class="ph-card" aria-live="polite"><div class="ph-head"><b>Santé de la plateforme</b><span class="ph-sub">Chargement…</span></div></div>
                 <h2 class="text-5xl font-black italic uppercase mb-12 text-[var(--genesis-yellow)]">
                     <i class="fas fa-list-check mr-4"></i>À TRAITER
                 </h2>
@@ -3683,7 +3703,29 @@
             clearTimeout(window._todoSoonTimer);
             window._todoSoonTimer = setTimeout(function() { if (typeof loadAdminTodo === 'function') loadAdminTodo(); }, 800);
         }
+        async function _loadPlatformHealth() {
+            var box = document.getElementById('platformHealth'), dot = document.getElementById('healthDot');
+            if (!box) return;
+            try {
+                var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+                var r = await fetch(API_BASE_URL + '/api/admin/health-overview', { headers: { 'Authorization': 'Bearer ' + tok } });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                var d = await r.json();
+                var L = { ok: 'Tout va bien', warn: 'À surveiller', critical: 'Action requise' };
+                var rows = (d.checks || []).slice().sort(function(a, b) { var o = { critical: 0, warn: 1, unknown: 2, ok: 3 }; return o[a.level] - o[b.level]; });
+                var h = '<div class="ph-head"><b>Santé de la plateforme</b><span class="ph-pill ph-' + d.overall + '">' + L[d.overall] + '</span><span class="ph-sub">mis à jour à ' + new Date(d.generated_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '</span></div><div class="ph-list">';
+                rows.forEach(function(c) {
+                    h += '<div class="ph-row"><span class="ph-dot ph-' + c.level + '"></span><div class="ph-body"><b>' + _escHtml(c.label) + '</b><span>' + _escHtml(c.detail || '') + '</span>' + (c.hint ? '<em>' + _escHtml(c.hint) + '</em>' : '') + '</div></div>';
+                });
+                box.innerHTML = h + '</div>';
+                if (dot) { dot.style.display = d.overall === 'ok' ? 'none' : 'inline-block'; dot.className = 'ph-dot ph-' + d.overall; }
+            } catch (e) {
+                box.innerHTML = '<div class="ph-head"><b>Santé de la plateforme</b><span class="ph-pill ph-critical">Serveur injoignable</span></div><div class="ph-row"><div class="ph-body"><span>Le serveur ne répond pas (' + _escHtml(e.message) + '). Vérifiez Render.</span></div></div>';
+                if (dot) { dot.style.display = 'inline-block'; dot.className = 'ph-dot ph-critical'; }
+            }
+        }
         async function loadAdminTodo() {
+            _loadPlatformHealth();
             if (!window._todoTimer) window._todoTimer = setInterval(function() { if (document.visibilityState !== 'hidden') loadAdminTodo(); }, 60000);
             var list = document.getElementById('todoList'), sum = document.getElementById('todoSum');
             try {

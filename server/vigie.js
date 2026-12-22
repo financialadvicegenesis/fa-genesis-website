@@ -40,6 +40,7 @@ var KINDS = {
     server_log_critical: { severity: 'high', label: 'Erreur paiement / données', window: 3600000, alert: { events: 3 } },
     server_log: { severity: 'warning', label: 'Erreur journalisée par le serveur', window: 3600000, alert: { events: 30 } },
     // Place de la base de données : au-delà, MongoDB passe en lecture seule et les données ne s'enregistrent plus.
+    data_shrink: { severity: 'critical', label: 'Baisse anormale des données', window: 86400000, alert: { events: 1 } },
     db_storage_warn: { severity: 'high', label: 'Base de données : place à surveiller', window: 86400000, alert: { events: 1 } },
     db_storage_critical: { severity: 'critical', label: 'Base de données presque pleine', window: 86400000, alert: { events: 1 } }
 };
@@ -401,10 +402,10 @@ function reopen(id) { return _update(id, function(inc) { inc.status = 'open'; in
 function setAnalysis(id, analysis) { return _update(id, function(inc) { inc.analysis = analysis; }); }
 function get(id) { return _split(_load()).incidents.filter(function(i) { return i.id === id; })[0] || null; }
 function openCounts() {
-    var out = { count: 0, oldest: null };
+    var out = { count: 0, critical: 0, oldest: null };
     _split(_load()).incidents.forEach(function(inc) {
         if (inc.status !== 'open' || inc.severity === 'warning' || !inc.alerted_at) return;
-        out.count++;
+        out.count++; if (inc.severity === 'critical') out.critical++;
         if (!out.oldest || inc.first_at < out.oldest) out.oldest = inc.first_at;
     });
     return out;
