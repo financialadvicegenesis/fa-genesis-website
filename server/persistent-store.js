@@ -149,6 +149,30 @@ async function connect() {
     }
 }
 
+
+// Libère l'espace d'une collection VIDE qui occupe encore de la place (2026-12-22 : `partners`, 0
+// document mais 103 Mo réservés après la perte des comptes). Une collection sans AUCUN document
+// (pas même un marqueur de lot) ne contient que du vide : la supprimer ne perd rien, elle est
+// recréée à la prochaine écriture.
+async function reclaimEmptyCollections() {
+    var freed = [];
+    try {
+        var names = (await db.listCollections().toArray()).map(function(c) { return c.name; });
+        for (var i = 0; i < names.length; i++) {
+            var n = names[i];
+            if (COLLECTIONS.indexOf(n) === -1 || _restoreFailed[n]) continue;
+            var cs = await db.command({ collStats: n });
+            if ((cs.count || 0) !== 0 || (cs.storageSize || 0) < 8 * 1048576) continue;
+            var again = await db.collection(n).find({}).toArray();
+            if (again.length !== 0) continue;
+            await db.collection(n).drop();
+            freed.push(n + ' (' + Math.round(cs.storageSize / 104857.6) / 10 + ' Mo)');
+        }
+        if (freed.length) { _space = { at: 0, used: null }; console.log('[PERSISTENT-STORE] Espace libéré (collections vides supprimées) : ' + freed.join(', ')); }
+    } catch (e) { console.error('[PERSISTENT-STORE] Libération d\'espace impossible:', e.message); }
+    return freed;
+}
+
 /**
  * Restaurer toutes les données depuis MongoDB → fichiers JSON locaux
  * Appelé au démarrage du serveur
@@ -255,6 +279,7 @@ async function restoreAllFromCloud(dataDir) {
 
     var failed = Object.keys(_restoreFailed);
     if (failed.length) console.error('[PERSISTENT-STORE] RESTAURATION INCOMPLÈTE : ' + failed.join(', ') + ' — ces collections ne seront PAS écrasées dans MongoDB tant que le serveur n\'est pas redémarré.');
+    await reclaimEmptyCollections();
     console.log('[PERSISTENT-STORE] Restauration terminée: ' + restored + '/' + COLLECTIONS.length + ' collections');
     return true;
 }
@@ -396,5 +421,5 @@ module.exports = {
     getStatus: getStatus,
     getRestoreReport: getRestoreReport,
     getReport: getReport,
-    _internals: { _pickCommitted: _pickCommitted, _resetSpace: function() { _space = { at: 0, used: null }; }, _resetBackupThrottle: function() { _lastBackupAt = {}; }, _setDb: function(d) { db = d; connected = !!d; } }
+    _internals: { reclaimEmptyCollections: reclaimEmptyCollections, _pickCommitted: _pickCommitted, _resetSpace: function() { _space = { at: 0, used: null }; }, _resetBackupThrottle: function() { _lastBackupAt = {}; }, _setDb: function(d) { db = d; connected = !!d; } }
 };
