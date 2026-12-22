@@ -17874,6 +17874,11 @@ app.put('/api/partner/auth/update-profile', authenticatePartner, async (req, res
                 typeof social[key] === 'string' && social[key].trim() && social[key].trim() !== (prevSocialCheck[key] || ''));
             if (addsLink) return res.status(400).json({ error: LinkGuard.MESSAGE_LINK, code: 'external_link', field: 'social' });
         }
+        // Fin de la récupération du profil depuis l'appareil (comptes reconstruits par l'admin, 2026-12-22).
+        if (req.body && req.body.rescue_done === true && partners[index].needs_profile_rebuild) {
+            delete partners[index].needs_profile_rebuild;
+            partners[index].rescued_from_device_at = new Date().toISOString();
+        }
         if (prenom) partners[index].prenom = prenom;
         if (nom) partners[index].nom = nom;
         if (telephone) partners[index].telephone = telephone;

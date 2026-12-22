@@ -17089,6 +17089,7 @@ function _ptnrInit(){
   _ptnrToken = localStorage.getItem('fa_genesis_partner_token') || null;
   if(!_ptnrToken) return;
 
+  _ptnrRescueStash(); // avant que le serveur ne remplace le cache par un profil vide
   var stored = localStorage.getItem('fa_genesis_partner_data');
   if(stored){ try{ _ptnrSession = JSON.parse(stored); }catch(e){} }
 
@@ -17101,6 +17102,7 @@ function _ptnrInit(){
     if(data && data.partner){
       _ptnrSession = data.partner;
       _ptnrSaveToCache(data.partner);
+      _ptnrRescueFromDevice(data.partner);
       _ptnrResyncPendingDeletes();
       _ptnrCheckContournementReminder();
       // CRITIQUE : si l'écran "Accueil" a déjà été peint avec le cache local (potentiellement
@@ -17174,7 +17176,109 @@ function _ptnrCheckContournementReminder(){
   }
 }
 
+
+// ── RÉCUPÉRATION DU PROFIL DEPUIS L’APPAREIL (2026-12-22, comptes prestataires perdus côté serveur) ──
+// L’app garde sur le téléphone une copie du profil (prestations, prix, bio…, sans le portfolio). Quand le
+// serveur ne reconnaît plus le compte, cette copie était EFFACÉE à l’ouverture. On en garde maintenant une
+// copie de secours (120 jours), puis, une fois le compte rétabli par l’admin (`needs_profile_rebuild`), on
+// la renvoie au serveur par les routes habituelles (mêmes contrôles que la saisie normale).
+var _PTNR_RESCUE_KEY = 'fa_genesis_partner_rescue';
+function _ptnrRescueScore(c){
+  if(!c) return 0;
+  var n = 0;
+  if(Array.isArray(c.services)) n += c.services.length * 10;
+  if(typeof c.bio === 'string') n += Math.min(5, c.bio.length ? 1 : 0);
+  if(c.photo) n += 1;
+  return n;
+}
+function _ptnrRescueStash(){
+  try{
+    var raw = localStorage.getItem('fa_genesis_partner_data');
+    if(!raw) return;
+    var c = JSON.parse(raw);
+    if(!c || !c.id || c.role === 'admin' || c.partner_type === 'admin') return;
+    var cur = null;
+    try{ cur = JSON.parse(localStorage.getItem(_PTNR_RESCUE_KEY) || 'null'); }catch(e){ cur = null; }
+    // Une copie plus riche n’est jamais remplacée par une copie plus pauvre (ex. profil vide renvoyé par le serveur).
+    if(cur && cur.id === c.id && cur.data && _ptnrRescueScore(cur.data) >= _ptnrRescueScore(c)) return;
+    localStorage.setItem(_PTNR_RESCUE_KEY, JSON.stringify({ id: c.id, at: Date.now(), data: c }));
+  }catch(e){}
+}
+function _ptnrRescueLoad(partnerId){
+  try{
+    var r = JSON.parse(localStorage.getItem(_PTNR_RESCUE_KEY) || 'null');
+    if(!r || r.id !== partnerId || !r.data) return null;
+    if(Date.now() - (r.at || 0) > 120 * 86400000){ localStorage.removeItem(_PTNR_RESCUE_KEY); return null; }
+    return r.data;
+  }catch(e){ return null; }
+}
+var _ptnrRescueRunning = false;
+function _ptnrRescueFromDevice(partner){
+  try{
+    if(!partner || !partner.id || _ptnrRescueRunning) return;
+    if(!partner.needs_profile_rebuild){
+      // Compte normal : la copie de secours ne sert plus à rien.
+      var r0 = null; try{ r0 = JSON.parse(localStorage.getItem(_PTNR_RESCUE_KEY) || 'null'); }catch(e){}
+      if(r0 && r0.id === partner.id) localStorage.removeItem(_PTNR_RESCUE_KEY);
+      return;
+    }
+    var c = _ptnrRescueLoad(partner.id);
+    if(!c) return; // rien à renvoyer : le prestataire refait son profil, les rappels habituels l’y aident
+    _ptnrRescueRunning = true;
+    var body = {};
+    ['telephone','photo','logo','bio','city','country','interventionZone','serviceMode','secondary_type_other'].forEach(function(k){
+      if(typeof c[k] === 'string' && c[k]) body[k] = c[k];
+    });
+    if(typeof c.responseTimeCommitmentMinutes === 'number') body.responseTimeCommitmentMinutes = c.responseTimeCommitmentMinutes;
+    if(Array.isArray(c.secondary_types) && c.secondary_types.length) body.secondary_types = c.secondary_types;
+    var services = Array.isArray(c.services) ? c.services.filter(function(s){ return s && s.label; }) : [];
+    var restored = { profile: false, services: 0 };
+
+    function saveProfile(){
+      return _ptnrFetch('/api/partner/auth/update-profile', 'PUT', body).then(function(res){
+        if(res && res.success){ restored.profile = true; return; }
+        // Un champ refusé (ex. ville avec une coordonnée) ne doit pas empêcher les autres : un par un.
+        var keys = Object.keys(body), chain = Promise.resolve();
+        keys.forEach(function(k){
+          chain = chain.then(function(){
+            var one = {}; one[k] = body[k];
+            return _ptnrFetch('/api/partner/auth/update-profile', 'PUT', one).then(function(r2){ if(r2 && r2.success) restored.profile = true; });
+          });
+        });
+        return chain;
+      });
+    }
+    function saveServices(){
+      if(!services.length) return Promise.resolve();
+      return _ptnrFetch('/api/partner/services', 'PUT', { services: services }).then(function(res){
+        if(res && res.success){ restored.services = services.length; return; }
+        // Une prestation refusée n’empêche pas les autres : on les ajoute une à une.
+        var kept = [], chain = Promise.resolve();
+        services.forEach(function(sv){
+          chain = chain.then(function(){
+            return _ptnrFetch('/api/partner/services', 'PUT', { services: kept.concat([sv]) }).then(function(r2){ if(r2 && r2.success) kept.push(sv); });
+          });
+        });
+        return chain.then(function(){ restored.services = kept.length; });
+      });
+    }
+    saveProfile().then(saveServices).then(function(){
+      return _ptnrFetch('/api/partner/auth/update-profile', 'PUT', { rescue_done: true });
+    }).then(function(){
+      try{ localStorage.removeItem(_PTNR_RESCUE_KEY); }catch(e){}
+      _ptnrRescueRunning = false;
+      return _ptnrFetch('/api/partner/auth/me');
+    }).then(function(data){
+      if(data && data.partner){ _ptnrSession = data.partner; _ptnrSaveToCache(data.partner); if(typeof _ptnrRenderServicesSection === 'function') _ptnrRenderServicesSection(); }
+      if(restored.profile || restored.services){
+        try{ showToast('Profil récupéré', restored.services ? (restored.services + ' prestation(s) retrouvée(s) sur cet appareil. Vérifiez vos tarifs et ajoutez votre portfolio.') : 'Vos informations ont été retrouvées sur cet appareil. Ajoutez vos prestations et votre portfolio.', 'success'); }catch(e){}
+      }
+    }).catch(function(){ _ptnrRescueRunning = false; });
+  }catch(e){ _ptnrRescueRunning = false; }
+}
+
 function _ptnrClearSession(){
+  _ptnrRescueStash(); // copie de secours AVANT d’effacer (voir plus haut)
   _ptnrToken = null; _ptnrSession = null;
   localStorage.removeItem('fa_genesis_partner_token');
   localStorage.removeItem('fa_genesis_partner_data');
@@ -17394,6 +17498,7 @@ function _ptnrLogin(){
       _ptnrSession = res.partner;
       localStorage.setItem('fa_genesis_partner_token', res.token);
       _ptnrSaveToCache(res.partner);
+      _ptnrRescueFromDevice(res.partner);
       _gvOutcome('login', res.token);
       // Admin case → show admin screen
       if(res.role === 'admin' || (res.partner && res.partner.partner_type === 'admin')){
