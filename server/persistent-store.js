@@ -290,6 +290,22 @@ async function persistToCloud(collectionName, data) {
     return next;
 }
 
+// ── Place disponible (cluster gratuit = 512 Mo ; capture Atlas du 2026-12-22 : 80 % utilisés) ──
+// Écrire un lot neuf AVANT de supprimer l'ancien demande temporairement la taille de la collection
+// en plus, et une copie de sauvegarde la double encore : sans contrôle, cela pourrait remplir le
+// cluster (qui passe alors en lecture seule). On mesure l'occupation (au plus 1 fois / 60 s).
+var _space = { at: 0, used: null };
+function _storageLimitBytes() { return (parseInt(process.env.MONGO_STORAGE_LIMIT_MB, 10) || 512) * 1024 * 1024; }
+async function _usedBytes() {
+    if (Date.now() - _space.at < 60000 && _space.used != null) return _space.used;
+    try {
+        var st = await db.command({ dbStats: 1 });
+        _space = { at: Date.now(), used: (st.storageSize || 0) + (st.indexSize || 0) };
+    } catch (e) { _space = { at: Date.now(), used: null }; }
+    return _space.used;
+}
+function _approxBytes(data) { try { return JSON.stringify(data || []).length; } catch (e) { return 0; } }
+
 async function _doPersist(collectionName, data) {
     try {
         if (_restoreFailed[collectionName]) {
@@ -301,10 +317,17 @@ async function _doPersist(collectionName, data) {
             console.error('[PERSISTENT-STORE] Écriture de ' + collectionName + ' REFUSÉE : liste vide alors que MongoDB en contient ' + _lastCount[collectionName] + ' (protection contre l\'effacement).');
             return false;
         }
+        var used = await _usedBytes(), need = _approxBytes(data), limit = _storageLimitBytes();
+        if (used != null && used + need * 1.3 > limit * 0.97) {
+            console.error('[PERSISTENT-STORE] Écriture de ' + collectionName + ' REFUSÉE : MongoDB presque plein (' + Math.round(used / 1048576) + ' Mo sur ' + Math.round(limit / 1048576) + ' Mo), un lot de ' + Math.round(need / 1048576 * 10) / 10 + ' Mo ne tient pas. Libérez de la place (Atlas) ou passez à une offre supérieure.');
+            return false;
+        }
         await _writeBatch(collectionName, data);
+        _space.used = used == null ? null : used + need;
         // Copie de sauvegarde (au plus une toutes les 10 min), écrite APRÈS la collection principale :
         // à tout instant l'une des deux est complète.
-        if (n > 0 && BACKED_UP.indexOf(collectionName) !== -1 && Date.now() - (_lastBackupAt[collectionName] || 0) > BACKUP_EVERY_MS) {
+        if (n > 0 && BACKED_UP.indexOf(collectionName) !== -1 && Date.now() - (_lastBackupAt[collectionName] || 0) > BACKUP_EVERY_MS
+            && used != null && used + need * 2.5 < limit * 0.85) {
             _lastBackupAt[collectionName] = Date.now();
             try { await _writeBatch('backup_' + collectionName, data); } catch (be) { console.error('[PERSISTENT-STORE] Sauvegarde ' + collectionName + ':', be.message); }
         }
@@ -345,5 +368,5 @@ module.exports = {
     isConnected: isConnected,
     getStatus: getStatus,
     getRestoreReport: getRestoreReport,
-    _internals: { _pickCommitted: _pickCommitted, _resetBackupThrottle: function() { _lastBackupAt = {}; }, _setDb: function(d) { db = d; connected = !!d; } }
+    _internals: { _pickCommitted: _pickCommitted, _resetSpace: function() { _space = { at: 0, used: null }; }, _resetBackupThrottle: function() { _lastBackupAt = {}; }, _setDb: function(d) { db = d; connected = !!d; } }
 };
