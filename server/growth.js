@@ -597,7 +597,7 @@ function genesisFacts() {
         '- Clients : inscription gratuite ; prestations à prix affiché ou sur devis ; paiement dans l’application en une fois, avec acompte et solde, ou en plusieurs fois.',
         '- ' + SAFE_FACT,
         '- Jérémie : l’assistant IA de l’application ; il propose des prestataires adaptés et transmet un devis refusé ou sans réponse à d’autres prestataires du même métier.',
-        '- Prestataires : inscription gratuite, sans abonnement, commission de ' + Commission.rateListText() + ' selon le type de client (étudiant vérifié, particulier, entreprise) sur chaque paiement reçu ; vérification d’identité ; en France, un indépendant peut s’inscrire avant d’avoir son SIRET. ' +
+        '- Prestataires : inscription gratuite, sans abonnement, commission de ' + Commission.rateListText() + ' sur chaque paiement reçu, quel que soit le type de client ; vérification d’identité ; en France, un indépendant peut s’inscrire avant d’avoir son SIRET. ' +
         'Badges (Bronze, Argent, Or, Élite) selon les missions et la note des clients.',
         '- Fidélité clients : points QG et niveaux. Parrainage : +40 QG de bienvenue pour tout nouveau client, +50 QG pour le filleul ; le parrain gagne des points avec les missions de parrainage.',
         '- Liens : inscription client fagenesis.com/register.html ; inscription prestataire fagenesis.com/partner-register.html.'
@@ -1055,7 +1055,7 @@ function cleanAnswer(parsed) {
 var LINKEDIN_OBJECTIVES = {
     connexion: 'une note d’invitation à se connecter (200 caractères MAXIMUM, espaces compris : limite de LinkedIn)',
     entreprise_cliente: 'un message à une entreprise qui pourrait avoir besoin de prestataires (photo, vidéo, communication, graphisme, web, événementiel, coworking…) : présenter GENESIS comme le moyen simple d’en trouver un à Montpellier et de payer en sécurité',
-    prestataire: 'une invitation à un professionnel, un studio ou une agence à proposer ses services sur GENESIS (gratuit, sans abonnement, commission de ' + Commission.rateListText() + ' selon le client)',
+    prestataire: 'une invitation à un professionnel, un studio ou une agence à proposer ses services sur GENESIS (gratuit, sans abonnement, commission de ' + Commission.rateListText() + ')',
     partenariat: 'une proposition de partenariat local (école, association étudiante, incubateur, coworking, organisateur d’événements) : faire connaître GENESIS à leur public',
     relance: 'une relance courte et polie après un premier message resté sans réponse (une seule relance, jamais plus)'
 };

@@ -2108,10 +2108,10 @@
                 <div style="background:#111;border:1.5px solid #252510;border-radius:14px;padding:20px;margin-bottom:24px;">
                     <div style="font-size:14px;font-weight:800;color:#FFD700;margin-bottom:12px;"><i class="fa-solid fa-percent" style="margin-right:8px;"></i>COMMISSION GENESIS</div>
                     <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
-                        <div id="mkt-comm-pct" style="font-size:40px;font-weight:900;color:#FFD700;line-height:1;">5 / 10 / 15 %</div>
+                        <div id="mkt-comm-pct" style="font-size:40px;font-weight:900;color:#FFD700;line-height:1;">5 %</div>
                         <div style="font-size:13px;color:#ccc;line-height:1.6;max-width:640px;">
-                            Prélevée sur chaque prestation payée, <strong>selon le type de client qui paie : étudiant vérifié 5 %, particulier 10 %, entreprise 15 %</strong>, quel que soit le badge du prestataire. Aucun abonnement, inscription gratuite pour les clients et les prestataires.
-                            <div style="font-size:11px;color:#777;margin-top:4px;">Ce barème est fixé dans l'application (server/commission-rates.json) et repris dans le contrat de partenariat : il ne se modifie pas depuis l'admin.</div>
+                            Prélevée sur chaque prestation payée, <strong>identique pour tous les clients et tous les badges</strong>. Aucun abonnement, inscription gratuite pour les clients et les prestataires.
+                            <div style="font-size:11px;color:#777;margin-top:4px;">Ce taux est fixé dans l'application (server/commission-rates.json) et repris dans le contrat de partenariat : il ne se modifie pas depuis l'admin.</div>
                         </div>
                     </div>
                 </div>
@@ -2130,7 +2130,7 @@
                         <span id="partnerWithdrawalsBadge" style="display:none;background:#ef4444;color:#fff;border-radius:50px;padding:2px 8px;font-size:11px;font-weight:800;"></span>
                     </div>
                     <div id="wiseBalanceStatus" style="margin-bottom:16px;"></div>
-                    <div style="font-size:11px;color:#888;margin-bottom:12px;">Montants nets de la commission (5 %, 10 % ou 15 % selon le client). Pour un virement fait à la main (ex. Boursorama → Wise), cliquez « Marquer comme envoyé » une fois le virement réellement effectué.</div>
+                    <div style="font-size:11px;color:#888;margin-bottom:12px;">Montants nets de la commission de 5 %. Pour un virement fait à la main (ex. Boursorama → Wise), cliquez « Marquer comme envoyé » une fois le virement réellement effectué.</div>
                     <div id="partnerWithdrawalsList" style="color:#e0e0e0;">
                         <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
                     </div>
@@ -8322,7 +8322,7 @@
             }
             return 'Bonjour ! J’ai découvert ' + p.name + ' et vos réalisations en ' + _prospectWord(p) + '. '
                 + 'Nous avons lancé GENESIS, une application qui apporte des clients (étudiants, particuliers et entreprises) aux prestataires créatifs et digitaux. '
-                + 'Inscription gratuite, aucun abonnement : GENESIS prend une commission de 5 %, 10 % ou 15 % selon le type de client, uniquement sur les prestations réalisées, et le paiement du client est sécurisé. '
+                + 'Inscription gratuite, aucun abonnement : GENESIS prend seulement 5 % sur les prestations réalisées, et le paiement du client est sécurisé. '
                 + 'Pour créer votre profil : ' + PROSPECT_SIGNUP_URL + ' — je peux vous en dire plus si vous le souhaitez !';
         }
         var PROSPECT_MAIL_END = '\n\nCordialement,\nL’équipe GENESIS\ncontact@fagenesis.com\n\nVous ne souhaitez plus recevoir de message de notre part ? Répondez simplement « STOP ».';
@@ -8368,7 +8368,7 @@
                 + 'Ce que GENESIS vous apporte :\n'
                 + '• Des clients qui vous trouvent par métier et par ville, et vous envoient leurs demandes de devis directement dans l’application.\n'
                 + '• Un paiement sécurisé (GENESIS SAFE™) et un contrat pour chaque prestation.\n'
-                + '• Inscription gratuite, aucun abonnement : GENESIS prend une commission de 5 %, 10 % ou 15 % selon le type de client, uniquement sur les prestations réalisées.\n'
+                + '• Inscription gratuite, aucun abonnement : GENESIS prend seulement 5 % sur les prestations réalisées.\n'
                 + '• Votre fiche professionnelle : prestations, tarifs, portfolio et avis clients.\n'
                 + '• Plusieurs métiers sur un seul compte si vous en exercez plusieurs.\n\n'
                 + 'Créer votre profil prend quelques minutes : ' + PROSPECT_SIGNUP_URL + '\n\n'
@@ -8647,7 +8647,7 @@
                 set('mkt-stat-hold',     (stats.onHoldCount || 0) + (stats.onHoldAmount ? ' · ' + fmt(stats.onHoldAmount) : ''));
                 set('mkt-stat-verified', (stats.partnerStats && stats.partnerStats.withPayoutMethod) || 0);
                 set('mkt-stat-none',     (stats.partnerStats && stats.partnerStats.withoutPayoutMethod) || 0);
-                if (stats.commissionRates) set('mkt-comm-pct', stats.commissionRates.etudiant + ' / ' + stats.commissionRates.particulier + ' / ' + stats.commissionRates.entreprise + ' %');
+                if (stats.commissionRates) set('mkt-comm-pct', (function(r){ return (r.etudiant === r.particulier && r.particulier === r.entreprise) ? r.etudiant + ' %' : r.etudiant + ' / ' + r.particulier + ' / ' + r.entreprise + ' %'; })(stats.commissionRates));
                 _renderFinanceScope(stats);
 
                 // Moyens de versement des prestataires

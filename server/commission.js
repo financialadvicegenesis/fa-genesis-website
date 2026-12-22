@@ -89,6 +89,7 @@ function split(amount, pct) {
 // Ligne unique pour les textes : « 5 %, 10 % ou 15 % ».
 function rateListText() {
     var r = rates();
+    if (r.etudiant === r.particulier && r.particulier === r.entreprise) return r.etudiant + ' %';
     return r.etudiant + ' %, ' + r.particulier + ' % ou ' + r.entreprise + ' %';
 }
 

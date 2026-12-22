@@ -12137,7 +12137,7 @@ function buildContactDraftSystemPrompt() {
         '- ' + Growth.SAFE_FACT,
         '- Un devis refusé ou sans réponse peut être transmis automatiquement par Jérémie à d\'autres prestataires du même métier ; le client choisit.',
         '- Jérémie : l\'assistant IA de l\'application, qui répond aux questions et oriente les clients.',
-        '- Prestataires : inscription gratuite, sans abonnement, commission de ' + Commission.rateListText() + ' selon le type de client (étudiant vérifié, particulier, entreprise) sur chaque paiement reçu. Vérification d\'identité ' +
+        '- Prestataires : inscription gratuite, sans abonnement, commission de ' + Commission.rateListText() + ' sur chaque paiement reçu, quel que soit le type de client. Vérification d\'identité ' +
         '(pièce d\'identité et courte vidéo du visage) et, en France, numéro SIRET. Inscription prestataire : fagenesis.com/partner-register.html ou dans l\'application.',
         '- Fidélité clients : points QG et niveaux (Créateur, Bâtisseur, Visionnaire, Générateur), parrainage et missions. Aucune réduction financée par GENESIS.',
         '- Un problème sur une commande, un paiement ou un litige se traite depuis l\'application (Profil > Assistance, ou Mes litiges).',
@@ -21564,7 +21564,7 @@ function buildBecomePartnerGuide() {
         '(Independant / freelance ou Entreprise / societe), 2) pays, 3) informations (prenom, nom, e-mail, telephone, ville, ' +
         'metier, mot de passe ; en France le numero SIRET), 4) justificatifs (piece d\'identite, courte video du visage, preuve ' +
         'd\'immatriculation), puis signature du contrat de partenariat. Inscription gratuite, sans abonnement : GENESIS preleve une commission de ' +
-        Commission.rateListText() + ' selon le type de client qui paie (etudiant verifie, particulier, entreprise), sur chaque paiement. Le profil devient visible des clients une fois le dossier ' +
+        Commission.rateListText() + ' sur chaque paiement, quel que soit le type de client. Le profil devient visible des clients une fois le dossier ' +
         'valide par l\'equipe FA GENESIS. GENESIS accepte uniquement des PRESTATIONS DE SERVICE (photo, video, web, conseil, ' +
         'evenementiel...) : la vente de produits (import-export, revente, pieces, articles) n\'est pas acceptee.');
     g.push('PAS ENCORE DE SIRET (France) : sous le champ SIRET de l\'etape 3, "Je n\'ai pas encore de numero SIRET" explique ' +
@@ -21666,7 +21666,7 @@ function buildJeremieSystemPrompt(person, personType, language) {
         '7 jours apres sa declaration de fin sans contestation), acompte + solde (l\'acompte est verse des qu\'il accepte la ' +
         'mission, le reste apres validation), ou plusieurs fois par mensualites (chaque echeance est versee des qu\'elle est ' +
         'payee). Si le client annule avant validation alors que le prestataire a deja retire l\'argent, la somme est retenue sur ses prochains gains ; ' +
-        'apres 30 jours GENESIS peut la reclamer et suspendre les nouvelles missions. Commission GENESIS : ' + Commission.rateListText() + ' selon le type de client qui paie (etudiant verifie, particulier, entreprise), sur chaque paiement, ' +
+        'apres 30 jours GENESIS peut la reclamer et suspendre les nouvelles missions. Commission GENESIS : ' + Commission.rateListText() + ' sur chaque paiement, quel que soit le type de client, ' +
         'quel que soit le badge du prestataire. Le prestataire voit le taux, sa commission et son net avant d\'accepter une mission. Sur l\'accueil prestataire, "Revenus generes" = ' +
         'ce qu\'il a reellement touche, "Commissions versees" = la part revenue a GENESIS ; les deux sont suivis ' +
         'separement, la seconde n\'est jamais deduite de la premiere. Wallet GENESIS : retrait a partir de 20 EUR, vers ' +
@@ -29763,7 +29763,7 @@ app.put('/api/admin/marketplace/config', function(req, res) {
         // La commission (selon le type de client) est fixée dans server/commission-rates.json et dans les contrats :
         // elle ne se modifie pas depuis l'admin.
         if (b.globalCommissionRate !== undefined || b.categoryCommissions !== undefined) {
-            return res.status(400).json({ error: 'La commission GENESIS dépend du type de client (' + Commission.rateListText() + ') et ne se modifie pas ici.' });
+            return res.status(400).json({ error: 'La commission GENESIS est fixée à ' + Commission.rateListText() + ' et ne se modifie pas ici.' });
         }
         if (typeof b.paymentsEnabled === 'boolean') patch.paymentsEnabled = b.paymentsEnabled;
         if (['daily','weekly','monthly'].indexOf(b.payoutSchedule) !== -1) patch.payoutSchedule = b.payoutSchedule;
