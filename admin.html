@@ -2324,8 +2324,8 @@
                 </div>
                 <div style="margin-bottom:22px;">
                     <h3 style="font-size:16px;font-weight:900;color:#f472b6;margin:0 0 10px;"><i class="fas fa-user-check mr-2"></i>Comptes reconstruits : déjà vérifiés avant la perte</h3>
-                    <div style="font-size:12px;color:#888;margin-bottom:12px;line-height:1.6;">Les comptes reconstruits qui avaient travaillé sont déjà dispensés de revérification. Pour les autres, cochez ceux qui avaient été vérifiés avant l’incident : ils ne se verront plus demander de justificatifs, et ceux qui ont un contrat signé redeviennent actifs.</div>
-                    <button type="button" class="todo-refresh" onclick="_loadRestoredList(this)"><i class="fas fa-list mr-1"></i>Afficher les comptes à classer</button>
+                    <div style="font-size:12px;color:#888;margin-bottom:12px;line-height:1.6;">Les comptes reconstruits qui avaient travaillé ou signé un contrat sont déjà actifs. Pour les autres (en attente), cochez ceux qui étaient actifs avant l’incident : ils redeviennent actifs sans justificatif ; sans contrat retrouvé, ils le signeront à leur prochaine connexion.</div>
+                    <button type="button" class="todo-refresh" onclick="_loadRestoredList(this)"><i class="fas fa-list mr-1"></i>Afficher les comptes en attente</button>
                     <div id="restoredOut" style="margin-top:12px;font-size:12px;color:#e0e0e0;"></div>
                 </div>
                 <div style="margin-bottom:22px;">
@@ -3310,25 +3310,25 @@
                 var d = await r.json().catch(function() { return {}; });
                 if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
                 if (!d.count) { out.innerHTML = '<p style="color:#34d399;">Aucun compte reconstruit à classer.</p>'; return; }
-                var h = '<p style="margin:0 0 8px;"><b>' + d.count + ' compte(s) reconstruit(s) encore à vérifier.</b></p><label style="display:block;margin-bottom:6px;"><input type="checkbox" onchange="document.querySelectorAll(\'.rst-chk\').forEach(function(c){c.checked=this.checked}.bind(this))"> Tout cocher</label>';
+                var h = '<p style="margin:0 0 8px;"><b>' + d.count + ' compte(s) reconstruit(s) en attente.</b></p><label style="display:block;margin-bottom:6px;"><input type="checkbox" onchange="document.querySelectorAll(\'.rst-chk\').forEach(function(c){c.checked=this.checked}.bind(this))"> Tout cocher</label>';
                 d.accounts.forEach(function(a) {
                     h += '<label style="display:block;padding:4px 0;border-top:1px solid #333;"><input type="checkbox" class="rst-chk" value="' + _escHtml(a.id) + '"> ' + _escHtml(a.name || '—') + ' · ' + _escHtml(a.email || '') + ' · ' + (a.status === 'active' ? 'Actif' : 'En attente') + (a.contract_signed ? ' · contrat signé' : ' · contrat non retrouvé') + '</label>';
                 });
-                h += '<button type="button" class="neo-btn-yellow" style="margin-top:10px;padding:10px 18px;" onclick="_markRestoredVerified(this)">Marquer les comptes cochés comme déjà vérifiés</button>';
+                h += '<button type="button" class="neo-btn-yellow" style="margin-top:10px;padding:10px 18px;" onclick="_markRestoredVerified(this)">Réactiver les comptes cochés</button>';
                 out.innerHTML = h;
             } catch (e) { out.textContent = 'Chargement impossible : ' + e.message; }
         }
         async function _markRestoredVerified(btn) {
             var ids = Array.prototype.map.call(document.querySelectorAll('.rst-chk:checked'), function(c) { return c.value; });
             if (!ids.length) { alert('Cochez au moins un compte.'); return; }
-            if (!confirm('Marquer ' + ids.length + ' compte(s) comme déjà vérifiés avant l’incident ? Aucun justificatif ne leur sera demandé.')) return;
+            if (!confirm('Réactiver ' + ids.length + ' compte(s) qui étaient actifs avant l’incident ? Aucun justificatif ne leur sera demandé.')) return;
             if (btn) btn.disabled = true;
             var out = document.getElementById('restoredOut');
             try {
                 var r = await fetch(API_BASE_URL + '/api/admin/partners/restored/mark-verified', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids, confirm: 'OUI' }) });
                 var d = await r.json().catch(function() { return {}; });
                 if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
-                out.innerHTML = '<p style="color:#34d399;"><b>' + d.marked + ' compte(s) marqué(s) déjà vérifiés</b>, dont ' + d.activated + ' réactivé(s).</p>';
+                out.innerHTML = '<p style="color:#34d399;"><b>' + d.activated + ' compte(s) réactivé(s)</b> sur ' + d.marked + ' traité(s).</p>';
             } catch (e) { if (btn) btn.disabled = false; out.textContent = 'Action impossible : ' + e.message; }
         }
         async function _loadMongoReport(btn) {

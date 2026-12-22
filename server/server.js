@@ -11667,7 +11667,7 @@ app.post('/api/admin/partners/restore-from-history', async function(req, res) {
 // Comptes reconstruits encore « à vérifier » : l'admin indique ceux qui l'étaient déjà avant la perte (2026-12-22).
 app.get('/api/admin/partners/restored', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
-    var list = loadPartners().filter(function(p) { return p && p.restored_at && !p.verification_grandfathered && !(p.verification && p.verification.status === 'verified') && p.accountStatus !== 'deactivated'; })
+    var list = loadPartners().filter(function(p) { return p && p.restored_at && p.accountStatus === 'pending'; })
         .map(function(p) { return { id: p.id, name: ((p.prenom || '') + ' ' + (p.nom || '')).trim() || p.company || '', email: p.email, status: p.accountStatus, contract_signed: !!p.contract_signed }; });
     res.json({ ok: true, count: list.length, accounts: list });
 });
@@ -11679,11 +11679,12 @@ app.post('/api/admin/partners/restored/mark-verified', function(req, res) {
         var ids = {}; b.ids.slice(0, 500).forEach(function(i) { ids[String(i)] = true; });
         var partners = loadPartners(), now = new Date().toISOString(), marked = 0, activated = 0;
         partners.forEach(function(p) {
-            if (!p || !ids[p.id] || !p.restored_at || p.verification_grandfathered) return;
-            p.verification_grandfathered = true; p.verification_grandfathered_at = now; p.verification_restored = true;
+            if (!p || !ids[p.id] || !p.restored_at || p.accountStatus === 'deactivated') return;
+            if (!p.verification_grandfathered) { p.verification_grandfathered = true; p.verification_grandfathered_at = now; p.verification_restored = true; }
             if (p.verification_deadline) { p.verification_deadline_cancelled = p.verification_deadline; delete p.verification_deadline; }
-            // Contrat signé + déjà vérifié avant la perte : le compte redevient actif (il reste invisible tant qu'il n'a pas de prestation).
-            if (p.accountStatus === 'pending' && p.contract_signed) { p.accountStatus = 'active'; activated++; }
+            // Déjà vérifié et actif avant la perte (l'admin l'atteste) : le compte redevient actif, même si son contrat n'a pas été retrouvé
+            // (il le signera à sa prochaine connexion) ; il reste invisible des clients tant qu'il n'a pas de prestation.
+            if (p.accountStatus === 'pending') { p.accountStatus = 'active'; activated++; }
             p.updatedAt = now; marked++;
         });
         if (marked) savePartners(partners);
