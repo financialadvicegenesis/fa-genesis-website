@@ -11673,6 +11673,31 @@ app.get('/api/admin/partners/restored', function(req, res) {
     var all = loadPartners().filter(function(p) { return p && p.restored_at; });
     res.json({ ok: true, count: list.length, accounts: list, restored_total: all.length, rescued_from_device: all.filter(function(p) { return p.rescued_from_device_at; }).length, with_services: all.filter(function(p) { return Array.isArray(p.services) && p.services.length; }).length, awaiting_device: all.filter(function(p) { return p.needs_profile_rebuild; }).length });
 });
+// Classement « particulier / entreprise » des comptes reconstruits (le statut juridique déclaré a été perdu).
+app.get('/api/admin/partners/restored/categories', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var list = loadPartners().filter(function(p) { return p && p.restored_at; }).map(function(p) {
+        var c = partnerAdminCategory(p);
+        return { id: p.id, name: ((p.prenom || '') + ' ' + (p.nom || '')).trim() || p.company || '', email: p.email, category: c.category, source: c.source };
+    });
+    res.json({ ok: true, accounts: list });
+});
+app.post('/api/admin/partners/restored/categories', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var b = req.body || {}, items = Array.isArray(b.items) ? b.items : [];
+        if (b.confirm !== 'OUI' || !items.length) return res.status(400).json({ error: 'Choix et confirmation requis.' });
+        var partners = loadPartners(), done = 0;
+        items.forEach(function(it) {
+            if (!it || (it.category !== 'particulier' && it.category !== 'entreprise')) return;
+            var p = partners.find(function(x) { return x && x.id === it.id && x.restored_at; });
+            if (!p) return;
+            p.admin_category = it.category; p.updatedAt = new Date().toISOString(); done++;
+        });
+        if (done) savePartners(partners);
+        res.json({ ok: true, updated: done });
+    } catch (e) { console.error('[ADMIN] restored categories:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
 app.post('/api/admin/partners/restored/mark-verified', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
     try {

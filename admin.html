@@ -2332,6 +2332,7 @@
                     <button type="button" class="todo-refresh" onclick="_loadRestoredList(this)"><i class="fas fa-list mr-1"></i>Afficher les comptes en attente</button>
                     <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_relinkPreview(this)"><i class="fas fa-link mr-1"></i>Relier ce qui reste sur MongoDB aux prestataires</button>
                     <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_draftsPreview(this)"><i class="fas fa-tags mr-1"></i>Retrouver les prestations d’après les commandes</button>
+                    <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_loadRestoredCategories(this)"><i class="fas fa-user-tag mr-1"></i>Classer particulier / entreprise</button>
                     <div id="restoredOut" style="margin-top:12px;font-size:12px;color:#e0e0e0;"></div>
                 </div>
                 <div style="margin-bottom:22px;">
@@ -3379,6 +3380,34 @@
                 if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
                 out.innerHTML = '<p style="color:#34d399;"><b>' + d.services + ' prestation(s) créée(s)</b> pour ' + d.partners + ' prestataire(s), inactives jusqu’à vérification par le prestataire.</p>';
             } catch (e) { if (btn) btn.disabled = false; out.textContent = 'Création impossible : ' + e.message; }
+        }
+        async function _loadRestoredCategories(btn) {
+            var out = document.getElementById('restoredOut');
+            if (!out) return;
+            out.textContent = 'Chargement…';
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/restored/categories');
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                var h = '<p style="margin:0 0 6px;">Choisissez pour chaque compte reconstruit, puis enregistrez. « — » = ne rien changer.</p>';
+                (d.accounts || []).forEach(function(a) {
+                    var c = a.category || '';
+                    h += '<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1px solid #333;"><span style="flex:1;"><b>' + _escHtml(a.name || '—') + '</b> · ' + _escHtml(a.email || '') + '</span><select class="cat-sel" data-id="' + _escHtml(a.id) + '" style="background:#111;color:#eee;border:1px solid #444;border-radius:8px;padding:4px;"><option value="">—</option><option value="particulier"' + (c === 'particulier' ? ' selected' : '') + '>Particulier (indépendant)</option><option value="entreprise"' + (c === 'entreprise' ? ' selected' : '') + '>Entreprise</option></select></div>';
+                });
+                h += '<button type="button" class="neo-btn-yellow" style="margin-top:10px;padding:10px 18px;" onclick="_saveRestoredCategories(this)">Enregistrer la classification</button>';
+                out.innerHTML = h;
+            } catch (e) { out.textContent = 'Impossible : ' + e.message; }
+        }
+        async function _saveRestoredCategories(btn) {
+            var items = Array.prototype.map.call(document.querySelectorAll('.cat-sel'), function(s) { return { id: s.getAttribute('data-id'), category: s.value }; }).filter(function(x) { return x.category; });
+            if (!items.length) { alert('Aucun choix.'); return; }
+            btn.disabled = true;
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/restored/categories', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: items, confirm: 'OUI' }) });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                document.getElementById('restoredOut').innerHTML = '<p style="color:#34d399;"><b>' + d.updated + ' compte(s) classé(s).</b></p>';
+            } catch (e) { btn.disabled = false; alert('Impossible : ' + e.message); }
         }
         async function _loadRestoredList(btn) {
             var out = document.getElementById('restoredOut'); if (!out) return;
