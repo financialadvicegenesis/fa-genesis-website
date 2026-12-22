@@ -3317,14 +3317,39 @@
                 (rec.moves || []).forEach(function(m) { h += '<div style="padding:2px 0;border-top:1px solid #333;">' + _escHtml(m.email || '') + ' : ' + _escHtml(m.from) + ' → ' + _escHtml(m.to) + ' (' + _escHtml(JSON.stringify(m.counts)) + ')' + (m.wallets_skipped ? ' · portefeuille à fusionner à la main' : '') + '</div>'; });
                 h += '<p style="margin:8px 0 6px;"><b>Justificatifs :</b> ' + doc.stored + ' fichier(s) dans MongoDB, ' + (doc.to_link || []).length + ' à rattacher à un dossier, ' + (doc.owner_unknown || []).length + ' dont le propriétaire n’a pas de compte' + (doc.unassigned ? ', ' + doc.unassigned + ' sans place libre' : '') + '.</p>';
                 (doc.to_link || []).forEach(function(x) { h += '<div style="padding:2px 0;border-top:1px solid #333;">' + _escHtml(x.partner_id) + ' → ' + _escHtml(x.kind) + ' (' + _escHtml(x.type || '') + ', ' + Math.round((x.size || 0) / 1024) + ' Ko)</div>'; });
-                (doc.owner_unknown || []).forEach(function(x) { h += '<div style="padding:2px 0;border-top:1px solid #333;color:#fbbf24;">Propriétaire sans compte : ' + _escHtml(x.owner || '—') + ' (' + _escHtml(x.type || '') + ', ' + Math.round((x.size || 0) / 1024) + ' Ko, ' + _escHtml((x.created_at || '').slice(0, 10)) + ')</div>'; });
+                var _ownersShown = {};
+                (doc.owner_unknown || []).forEach(function(x) { h += '<div style="padding:2px 0;border-top:1px solid #333;color:#fbbf24;">Propriétaire sans compte : ' + _escHtml(x.owner || '—') + ' (' + _escHtml(x.type || '') + ', ' + Math.round((x.size || 0) / 1024) + ' Ko, ' + _escHtml((x.created_at || '').slice(0, 10)) + ')</div>'; if (x.owner && !_ownersShown[x.owner] && !(rec.unmatched || []).some(function(u) { return u.id === x.owner; })) { _ownersShown[x.owner] = 1; h += '<div style="padding:2px 0 6px;"><select id="rl-sel-' + _escHtml(x.owner) + '" style="background:#111;color:#eee;border:1px solid #444;border-radius:8px;padding:4px;max-width:260px;">' + _opts + '</select> <button type="button" class="todo-refresh" onclick="_adoptId(\'' + _escHtml(x.owner) + '\')">Ces pièces sont de ce prestataire</button></div>'; } });
                 h += '<p style="margin:8px 0 6px;"><b>Vidéos de portfolio dans MongoDB :</b> ' + ((d.portfolio_videos || {}).stored || 0) + '</p>';
-                if ((rec.unmatched || []).length) { h += '<p style="margin:8px 0 6px;color:#fbbf24;"><b>Sans compte correspondant (non devinés) :</b> ' + rec.unmatched.length + '</p>'; rec.unmatched.forEach(function(u) { h += '<div style="padding:2px 0;border-top:1px solid #333;">' + _escHtml(u.id) + (u.emails.length ? ' · ' + _escHtml(u.emails.join(', ')) : ' · aucune adresse') + ' · ' + _escHtml(JSON.stringify(u.counts)) + '</div>'; }); }
+                window._rlAccounts = d.accounts || [];
+                var _opts = '<option value="">— choisir le compte —</option>' + window._rlAccounts.map(function(a) { return '<option value="' + _escHtml(a.id) + '">' + _escHtml((a.name || '—') + ' · ' + (a.email || '')) + '</option>'; }).join('');
+                if ((rec.unmatched || []).length) { h += '<p style="margin:8px 0 6px;color:#fbbf24;"><b>Sans compte correspondant (non devinés) :</b> ' + rec.unmatched.length + ' · reconnaissez-vous le nom ? Rattachez-le à un compte ou créez-le avec son adresse.</p>'; rec.unmatched.forEach(function(u) { h += '<div style="padding:5px 0;border-top:1px solid #333;"><b>' + _escHtml((u.names || []).join(' / ') || 'nom inconnu') + '</b> · ' + _escHtml(u.id) + (u.emails.length ? ' · ' + _escHtml(u.emails.join(', ')) : '') + ' · ' + _escHtml(JSON.stringify(u.counts)) + '<br><select id="rl-sel-' + _escHtml(u.id) + '" style="background:#111;color:#eee;border:1px solid #444;border-radius:8px;padding:4px;max-width:260px;">' + _opts + '</select> <button type="button" class="todo-refresh" onclick="_adoptId(\'' + _escHtml(u.id) + '\')">Rattacher</button> <input id="rl-mail-' + _escHtml(u.id) + '" type="email" placeholder="ou e-mail du prestataire" style="background:#111;color:#eee;border:1px solid #444;border-radius:8px;padding:4px;width:200px;"> <button type="button" class="todo-refresh" onclick="_createFromId(\'' + _escHtml(u.id) + '\', \'' + _escHtml((u.names || [])[0] || '') + '\')">Créer le compte</button></div>'; }); }
                 if ((rec.conflicts || []).length) h += '<p style="margin:8px 0 6px;color:#f87171;"><b>' + rec.conflicts.length + ' portefeuille(s) en conflit</b> (deux portefeuilles pour le même prestataire) : non touchés.</p>';
                 if (d.error_listing) h += '<p style="color:#f87171;">Lecture des fichiers impossible : ' + _escHtml(d.error_listing) + '</p>';
                 if (!d.applied && ((rec.moves || []).length || (doc.to_link || []).length)) h += '<button type="button" class="neo-btn-yellow" style="margin-top:10px;padding:10px 18px;" onclick="if(confirm(\'Relier ces éléments aux prestataires ? Aucun e-mail ne sera envoyé.\'))_relinkPreview(this,true)">Relier maintenant</button>';
                 out.innerHTML = h;
             } catch (e) { out.textContent = 'Vérification impossible : ' + e.message; }
+        }
+        async function _adoptId(origId) {
+            var sel = document.getElementById('rl-sel-' + origId), acc = sel && sel.value;
+            if (!acc) { alert('Choisissez le compte.'); return; }
+            if (!confirm('Confirmer : l’identifiant ' + origId + ' est bien celui de ce prestataire ? Ses commandes, portefeuille, contrats et justificatifs lui seront rattachés. Vérifiez ensuite le nom sur la pièce d’identité dans sa fiche.')) return;
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/restored/adopt-id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ account_id: acc, original_id: origId, confirm: 'OUI' }) });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                await _relinkPreview(null, true);
+            } catch (e) { alert('Impossible : ' + e.message); }
+        }
+        async function _createFromId(origId, name) {
+            var inp = document.getElementById('rl-mail-' + origId), mail = inp && inp.value.trim();
+            if (!mail) { alert('Saisissez l’adresse e-mail du prestataire.'); return; }
+            if (!confirm('Créer le compte ' + origId + ' avec ' + mail + ' ? Il sera actif, sans justificatif, et devra utiliser « Mot de passe oublié ».')) return;
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/restored/create-from-id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ original_id: origId, email: mail, name: name, confirm: 'OUI' }) });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                await _relinkPreview(null, true);
+            } catch (e) { alert('Impossible : ' + e.message); }
         }
         async function _draftsPreview(btn) {
             var out = document.getElementById('restoredOut'); if (!out) return;

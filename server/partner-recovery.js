@@ -165,8 +165,8 @@ var _REL = [
 function relinkPlan(src) {
     var partners = src.partners || [], known = {}, byMail = {};
     partners.forEach(function(p) { if (p && p.id) { known[p.id] = true; if (p.email) byMail[_lc(p.email)] = p.id; } });
-    var info = {}; // id inconnu -> { emails:{}, counts:{} }
-    function unk(id) { return info[id] || (info[id] = { emails: {}, counts: {} }); }
+    var info = {}; // id inconnu -> { emails:{}, names:{}, counts:{} }
+    function unk(id) { return info[id] || (info[id] = { emails: {}, names: {}, counts: {} }); }
     _REL.forEach(function(c) {
         (src[c.key] || []).forEach(function(r) {
             if (!r) return;
@@ -174,6 +174,7 @@ function relinkPlan(src) {
                 var id = r[f]; if (!id || known[id]) return;
                 var u = unk(id); u.counts[c.key] = (u.counts[c.key] || 0) + 1;
                 c.mail.forEach(function(m) { if (_validEmail(r[m])) u.emails[_lc(r[m])] = true; });
+                var nm = String(r.partner_name || r.partner_company || '').trim(); if (nm && nm.length < 80 && !/@/.test(nm)) u.names[nm] = true;
             });
         });
     });
@@ -182,7 +183,7 @@ function relinkPlan(src) {
     Object.keys(info).forEach(function(id) {
         var u = info[id], to = null, email = null;
         Object.keys(u.emails).forEach(function(e) { if (!to && byMail[e]) { to = byMail[e]; email = e; } });
-        if (!to) { unmatched.push({ id: id, emails: Object.keys(u.emails), counts: u.counts }); return; }
+        if (!to) { unmatched.push({ id: id, emails: Object.keys(u.emails), names: Object.keys(u.names).slice(0, 3), counts: u.counts }); return; }
         var skipWallet = !!(u.counts.wallets && walletTargets[to]);
         if (skipWallet) conflicts.push({ from: id, to: to, why: 'portefeuille déjà présent sur le compte : à fusionner à la main' });
         moves.push({ from: id, to: to, email: email, counts: u.counts, skipWallets: skipWallet });

@@ -11734,6 +11734,7 @@ app.post('/api/admin/partners/restored/relink', async function(req, res) {
             records: { moves: rp.moves.map(function(m) { return { from: m.from, to: m.to, email: m.email, counts: m.counts, wallets_skipped: m.skipWallets }; }), unmatched: rp.unmatched, conflicts: rp.conflicts },
             documents: { stored: files.length, already_linked: files.length - dp.assigns.length - dp.orphan_files.length, to_link: assignable.map(function(a) { return { partner_id: a.partner_id, kind: a.kind, type: a.content_type, size: a.size }; }), owner_unknown: dp.orphan_files, unassigned: dp.assigns.length - assignable.length },
             portfolio_videos: { stored: mediaFiles.length, owners: portfolioOwners },
+            accounts: partners.filter(function(p) { return p && p.restored_at; }).map(function(p) { return { id: p.id, name: ((p.prenom || '') + ' ' + (p.nom || '')).trim() || p.company || '', email: p.email }; }),
             error_listing: filesErr
         };
         if (apply) {
@@ -11762,6 +11763,54 @@ app.post('/api/admin/partners/restored/relink', async function(req, res) {
         }
         res.json(out);
     } catch (e) { console.error('[ADMIN] relink:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+
+// Un compte reconstruit (identifiant tiré au hasard) reprend l'identifiant D'ORIGINE du prestataire : commandes, portefeuille,
+// contrats, justificatifs et session du téléphone (jeton lié à l'identifiant) se rattachent alors d'eux-mêmes.
+function _adoptContractFields(p, id) {
+    var cs = (contractService.loadContracts() || []).filter(function(c) { return c && c.type === 'partnership' && c.status === 'signed' && c.partner_id === id; })
+        .sort(function(a, b) { return (Date.parse(b.signed_at) || 0) - (Date.parse(a.signed_at) || 0); });
+    if (!cs.length) return false;
+    var c = cs[0];
+    p.contract_signed = true; p.contract_signed_at = c.signed_at; p.contract_signature_name = c.signature_name || undefined;
+    p.contract_version = c.contract_version || undefined; p.contract_id = c.id; p.contract_signature_ip = c.signed_ip || undefined;
+    return true;
+}
+app.post('/api/admin/partners/restored/adopt-id', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var b = req.body || {};
+        if (b.confirm !== 'OUI' || !b.account_id || !/^PTR-[A-Za-z0-9-]{3,40}$/.test(String(b.original_id || ''))) return res.status(400).json({ error: 'Compte, identifiant d’origine et confirmation requis.' });
+        var partners = loadPartners();
+        var p = partners.find(function(x) { return x && x.id === b.account_id && x.restored_at; });
+        if (!p) return res.status(404).json({ error: 'Compte reconstruit introuvable.' });
+        if (partners.some(function(x) { return x && x.id === b.original_id; })) return res.status(409).json({ error: 'Un compte porte déjà cet identifiant.' });
+        p.previous_id = p.id; p.id = b.original_id; p.updatedAt = new Date().toISOString();
+        var hadContract = _adoptContractFields(p, p.id);
+        if (hadContract && p.accountStatus === 'pending') { p.accountStatus = 'active'; p.verification_grandfathered = true; p.verification_grandfathered_at = p.updatedAt; p.verification_restored = true; }
+        savePartners(partners);
+        console.log('[RESTORE] Compte ' + p.previous_id + ' reprend son identifiant d’origine ' + p.id + (hadContract ? ' (contrat retrouvé)' : ''));
+        res.json({ ok: true, id: p.id, contract_found: hadContract });
+    } catch (e) { console.error('[ADMIN] adopt-id:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+// Crée le compte d'un identifiant resté dans les commandes / contrats, avec l'adresse e-mail que l'admin connaît.
+app.post('/api/admin/partners/restored/create-from-id', async function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var b = req.body || {}, email = String(b.email || '').trim().toLowerCase();
+        if (b.confirm !== 'OUI' || !/^PTR-[A-Za-z0-9-]{3,40}$/.test(String(b.original_id || '')) || !antiAbuse.isStrictEmail(email)) return res.status(400).json({ error: 'Identifiant, adresse e-mail valide et confirmation requis.' });
+        var partners = loadPartners();
+        if (partners.some(function(x) { return x && (x.id === b.original_id || String(x.email || '').toLowerCase() === email); })) return res.status(409).json({ error: 'Un compte existe déjà avec cet identifiant ou cette adresse.' });
+        var name = String(b.name || '').trim().slice(0, 80).split(/\s+/), now = new Date().toISOString();
+        var acc = { id: b.original_id, email: email, prenom: name[0] || '', nom: name.slice(1).join(' '), partner_type: 'other', country: 'France', accountStatus: 'pending', services: [], portfolio: [],
+            createdAt: now, updatedAt: now, restored_at: now, restored_from: ['admin'], needs_profile_rebuild: true,
+            password: await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10) };
+        var hadContract = _adoptContractFields(acc, acc.id);
+        acc.accountStatus = 'active'; acc.verification_grandfathered = true; acc.verification_grandfathered_at = now; acc.verification_restored = true; // l'admin atteste qu'il était actif
+        partners.push(acc); savePartners(partners);
+        console.log('[RESTORE] Compte ' + acc.id + ' créé à la main (' + (hadContract ? 'contrat retrouvé' : 'sans contrat') + ')');
+        res.json({ ok: true, id: acc.id, contract_found: hadContract });
+    } catch (e) { console.error('[ADMIN] create-from-id:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
 });
 
 // Sauvegarde téléchargeable (2026-12-22) : tant qu'il n'existe pas de sauvegarde automatique chez l'hébergeur de base,
