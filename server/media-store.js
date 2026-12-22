@@ -155,7 +155,7 @@ function create(opts) {
                     var md = f.metadata || {}, id = md.media_id || f._id;
                     if (seen[id]) return;
                     seen[id] = true;
-                    outRows.push({ id: id, owner: md.owner, created_at: md.created_at || (f.uploadDate && f.uploadDate.toISOString()), processed: !!md.processed, attempts: md.transcode_attempts || 0, size: f.length || 0, contentType: f.contentType || null });
+                    outRows.push({ id: id, owner: md.owner, created_at: md.created_at || (f.uploadDate && f.uploadDate.toISOString()), processed: !!md.processed, attempts: md.transcode_attempts || 0, size: f.length || 0, contentType: f.contentType || null, name: md.name || null });
                 });
                 return outRows;
             });
@@ -166,7 +166,7 @@ function create(opts) {
                 var id = n.replace(/\.json$/, '');
                 var m = {};
                 try { m = JSON.parse(fs.readFileSync(path.join(localDir, n), 'utf8')); } catch (e) {}
-                return { id: id, owner: m.owner, created_at: m.created_at, processed: !!m.processed, attempts: m.transcode_attempts || 0, size: 0, contentType: m.contentType || null };
+                return { id: id, owner: m.owner, created_at: m.created_at, processed: !!m.processed, attempts: m.transcode_attempts || 0, size: 0, contentType: m.contentType || null, name: m.name || null };
             }));
         } catch (e) { return Promise.resolve([]); }
     }

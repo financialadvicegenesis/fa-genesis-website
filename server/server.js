@@ -29092,6 +29092,29 @@ app.get('/api/prospects/files/:id', function(req, res) {
     }).catch(function() { if (!res.headersSent) res.status(500).end(); });
 });
 
+// Fichiers joints aux e-mails de prospection : liste (taille, date) et suppression choisie par l'admin.
+// Un e-mail déjà envoyé qui contient le lien d'un fichier supprimé affichera « Ce fichier n’est plus disponible ».
+app.get('/api/admin/prospects/stored-files', async function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var rows = await prospectFileStore.list();
+        rows.sort(function(a, b) { return (b.size || 0) - (a.size || 0); });
+        res.json({ ok: true, total_bytes: rows.reduce(function(s, r) { return s + (r.size || 0); }, 0), files: rows.map(function(r) { return { id: r.id, name: r.name || null, size: r.size || 0, content_type: r.contentType || null, created_at: r.created_at || null }; }) });
+    } catch (e) { console.error('[ADMIN] stored-files:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+app.post('/api/admin/prospects/stored-files/delete', async function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var b = req.body || {}, ids = Array.isArray(b.ids) ? b.ids.filter(function(x) { return /^PF-[a-f0-9]{24}$/.test(String(x)); }) : [];
+        if (b.confirm !== 'OUI' || !ids.length) return res.status(400).json({ error: 'Fichiers et confirmation requis.' });
+        var known = {}; (await prospectFileStore.list()).forEach(function(r) { known[r.id] = true; });
+        var done = 0;
+        for (var i = 0; i < ids.length; i++) { if (known[ids[i]]) { await prospectFileStore.remove(ids[i]); done++; } }
+        console.log('[PROSPECTS] ' + done + ' fichier(s) de prospection supprimé(s) par l’admin');
+        res.json({ ok: true, deleted: done });
+    } catch (e) { console.error('[ADMIN] stored-files delete:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+
 // Ménage : fichiers supprimés PROSPECT_FILE_TTL_DAYS jours après leur ajout (90 par défaut) —
 // les liens des e-mails ne mènent plus qu'à « Ce fichier n’est plus disponible ».
 function _sweepProspectFiles() {

@@ -2315,6 +2315,10 @@
                     <h3 style="font-size:16px;font-weight:900;color:#60a5fa;margin:0 0 10px;"><i class="fas fa-database mr-2"></i>Contenu de MongoDB</h3>
                     <button type="button" class="todo-refresh" onclick="_loadMongoReport(this)"><i class="fas fa-rotate-right mr-1"></i>Afficher le rapport</button>
                     <div id="mongoReportOut" style="margin-top:12px;font-size:12px;color:#e0e0e0;"></div>
+                    <div style="margin-top:14px;">
+                        <button type="button" class="todo-refresh" onclick="_loadProspectFiles(this)"><i class="fas fa-paperclip mr-1"></i>Voir les fichiers de prospection</button>
+                        <div id="prospectFilesOut" style="margin-top:10px;font-size:12px;color:#e0e0e0;"></div>
+                    </div>
                 </div>
                 <div style="margin-bottom:22px;">
                     <h3 style="font-size:16px;font-weight:900;color:#34d399;margin:0 0 10px;"><i class="fas fa-life-ring mr-2"></i>Reconstruire les comptes prestataires perdus</h3>
@@ -3405,6 +3409,36 @@
                 if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
                 out.innerHTML = '<p style="color:#34d399;"><b>' + d.activated + ' compte(s) réactivé(s)</b> sur ' + d.marked + ' traité(s).</p>';
             } catch (e) { if (btn) btn.disabled = false; out.textContent = 'Action impossible : ' + e.message; }
+        }
+        async function _loadProspectFiles(btn) {
+            var out = document.getElementById('prospectFilesOut');
+            if (!out) return;
+            out.textContent = 'Chargement…';
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/prospects/stored-files');
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                var files = d.files || [];
+                if (!files.length) { out.textContent = 'Aucun fichier de prospection.'; return; }
+                var h = '<p style="margin:0 0 6px;"><b>' + files.length + ' fichier(s) · ' + Math.round(d.total_bytes / 104857.6) / 10 + ' Mo.</b> Cochez ceux à supprimer. Les e-mails déjà envoyés avec le lien d’un fichier supprimé afficheront « Ce fichier n’est plus disponible ».</p>';
+                files.forEach(function(f) {
+                    h += '<label style="display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1px solid #333;"><input type="checkbox" class="pf-check" value="' + _escHtml(f.id) + '"> <span style="flex:1;">' + _escHtml(f.name || f.id) + '</span><span>' + (Math.round((f.size || 0) / 104857.6) / 10) + ' Mo</span><span style="color:#999;">' + _escHtml((f.created_at || '').slice(0, 10)) + '</span></label>';
+                });
+                h += '<button type="button" class="todo-refresh" style="margin-top:10px;" onclick="_deleteProspectFiles(this)"><i class="fas fa-trash mr-1"></i>Supprimer les fichiers cochés</button>';
+                out.innerHTML = h;
+            } catch (e) { out.textContent = 'Impossible : ' + e.message; }
+        }
+        async function _deleteProspectFiles(btn) {
+            var ids = Array.prototype.map.call(document.querySelectorAll('.pf-check:checked'), function(c) { return c.value; });
+            if (!ids.length) { alert('Cochez au moins un fichier.'); return; }
+            if (!confirm('Supprimer définitivement ' + ids.length + ' fichier(s) de prospection ? Cette action est irréversible.')) return;
+            btn.disabled = true;
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/prospects/stored-files/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids, confirm: 'OUI' }) });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                await _loadProspectFiles();
+            } catch (e) { btn.disabled = false; alert('Impossible : ' + e.message); }
         }
         async function _loadMongoReport(btn) {
             var out = document.getElementById('mongoReportOut');
