@@ -11881,6 +11881,18 @@ app.post('/api/admin/partners/restored/create-from-id', async function(req, res)
 // données personnelles : à conserver en lieu sûr, jamais à partager.
 // ── Santé de la plateforme (admin › À traiter, 2026-12-23) ──
 var PlatformHealth = require('./platform-health');
+var MoneyWatch = require('./money-watch');
+function _moneyReport() { return MoneyWatch.check({ now: Date.now(), partners: loadPartners(), wallets: loadWallets(), withdrawals: loadWithdrawals(), orders: loadOrders() }); }
+function _moneyCheck(m) {
+    var crit = m.findings.some(function(f) { return f.severity === 'critical'; }), high = m.findings.some(function(f) { return f.severity === 'high'; });
+    var eur = function(n) { return (Math.round(n * 100) / 100).toFixed(2).replace('.', ',') + ' €'; };
+    return { key: 'money', level: crit ? 'critical' : (high || m.findings.length ? 'warn' : 'ok'), label: 'Argent des prestataires',
+        detail: (m.findings.length ? m.findings.map(function(f) { return f.title + ' (' + f.count + ')'; }).join(' · ') + '. ' : 'Aucune anomalie. ') + 'Total dû aux prestataires : ' + eur(m.owed_available + m.owed_pending) + '.' };
+}
+app.get('/api/admin/money-watch', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try { res.set('Cache-Control', 'no-store'); res.json(_moneyReport()); } catch (e) { res.status(500).json({ error: 'Erreur serveur' }); }
+});
 var ADMIN_HEALTH_FILE = path.join(DATA_DIR, 'admin_health.json');
 function _loadHealthState() {
     try { if (fs.existsSync(ADMIN_HEALTH_FILE)) { var j = JSON.parse(fs.readFileSync(ADMIN_HEALTH_FILE, 'utf8')); var s = Array.isArray(j) ? j[0] : j; if (s && typeof s === 'object') return s; } } catch (e) {}
@@ -11907,7 +11919,16 @@ async function _healthMeasures() {
 }
 app.get('/api/admin/health-overview', async function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
-    try { res.set('Cache-Control', 'no-store'); res.json(PlatformHealth.build(await _healthMeasures())); }
+    try {
+        res.set('Cache-Control', 'no-store');
+        var h = PlatformHealth.build(await _healthMeasures());
+        try {
+            var mc = _moneyCheck(_moneyReport()); h.checks = (h.checks || []).concat([mc]);
+            var rk = { ok: 0, unknown: 0, warn: 1, critical: 2 };
+            if ((rk[mc.level] || 0) > (rk[h.overall] || 0)) h.overall = mc.level;
+        } catch (e) { console.error('[HEALTH] Contrôle argent:', e.message); }
+        res.json(h);
+    }
     catch (e) { console.error('[ADMIN] health-overview:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
 });
 // Toutes les 10 min (une fois les données restaurées) : compteurs du jour et détection d'une chute brutale.
@@ -11920,6 +11941,11 @@ app.get('/api/admin/health-overview', async function(req, res) {
                 Vigie.record({ kind: 'data_shrink', key: 'data_shrink ' + x.key, title: 'Baisse anormale des données : ' + x.key + ' (' + x.peak + ' → ' + x.now + ')', area: 'Données',
                     message: x.key + ' est passé de ' + x.peak + ' à ' + x.now + ' (−' + x.drop_pct + ' %) en moins de 8 jours. Téléchargez la sauvegarde puis vérifiez MongoDB.', who: null });
             });
+            try {
+                _moneyReport().findings.filter(function(f) { return f.severity !== 'warning'; }).forEach(function(f) {
+                    Vigie.record({ kind: 'money_alert', key: 'money ' + f.code, title: f.title, area: 'Argent', message: f.detail, who: null });
+                });
+            } catch (e) { console.error('[HEALTH] Contrôle argent:', e.message); }
             st.daily = PlatformHealth.updateDaily(st.daily, counts, now);
             _saveHealthState(st);
         } catch (e) { console.error('[HEALTH] Surveillance:', e.message); }
