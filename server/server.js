@@ -2732,38 +2732,34 @@ var ADMIN_EMAILS = (process.env.ADMIN_EMAILS || 'admin@fagenesis.com').toLowerCa
 // Un client/partenaire notifié seulement ici, sans notifyUser, ne recevra RIEN sur son téléphone
 // même avec un token FCM valide enregistré (bug réel trouvé et corrigé le 2026-09-21 sur
 // /api/admin/support/:id/reply, les statuts de réservation coworking et le chat COM VISA).
+// Abonnements expirés (410/404) : retirés APRÈS l'échec de l'envoi (asynchrone). Avant 2026-12-23 le nettoyage
+// tournait avant que l'erreur n'arrive : l'abonnement mort restait et l'erreur 410 revenait à chaque notification.
+function _pushSendAndClean(subs, payload, label) {
+    var dead = [];
+    Promise.all(subs.map(function(s) {
+        return webpush.sendNotification(s.subscription, JSON.stringify(payload)).catch(function(err) {
+            if (err && (err.statusCode === 410 || err.statusCode === 404)) dead.push(s.id);
+            else if (label) console.error('[PUSH] Erreur envoi (' + label + '):', (err && (err.statusCode || err.message)) || 'inconnue');
+        });
+    })).then(function() {
+        if (!dead.length) return;
+        savePushSubscriptions(loadPushSubscriptions().filter(function(s) { return dead.indexOf(s.id) === -1; }));
+        console.log('[PUSH] ' + dead.length + ' abonnement(s) expiré(s) retiré(s)');
+    }).catch(function() {});
+}
 function sendPushToUser(email, payload) {
     if (!email) return;
     var subs = loadPushSubscriptions().filter(function(s) {
         return s.email && s.email.toLowerCase() === email.toLowerCase();
     });
     if (subs.length === 0) return;
-    var toRemove = [];
-    subs.forEach(function(s) {
-        webpush.sendNotification(s.subscription, JSON.stringify(payload)).catch(function(err) {
-            if (err.statusCode === 410 || err.statusCode === 404) toRemove.push(s.id);
-            console.error('[PUSH] Erreur envoi a ' + email + ':', err.statusCode || err.message);
-        });
-    });
-    if (toRemove.length > 0) {
-        var cleaned = loadPushSubscriptions().filter(function(s) { return toRemove.indexOf(s.id) === -1; });
-        savePushSubscriptions(cleaned);
-    }
+    _pushSendAndClean(subs, payload, 'utilisateur');
 }
 
 function sendPushToRole(role, payload) {
     var subs = loadPushSubscriptions().filter(function(s) { return s.role === role; });
     if (subs.length === 0) return;
-    var toRemove = [];
-    subs.forEach(function(s) {
-        webpush.sendNotification(s.subscription, JSON.stringify(payload)).catch(function(err) {
-            if (err.statusCode === 410 || err.statusCode === 404) toRemove.push(s.id);
-        });
-    });
-    if (toRemove.length > 0) {
-        var cleaned = loadPushSubscriptions().filter(function(s) { return toRemove.indexOf(s.id) === -1; });
-        savePushSubscriptions(cleaned);
-    }
+    _pushSendAndClean(subs, payload, null);
 }
 
 // Nombre BRUT de messages non lus reçus par ce destinataire précis (email+role) — chaque
