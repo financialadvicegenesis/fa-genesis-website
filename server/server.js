@@ -11899,6 +11899,48 @@ app.get('/api/admin/money-watch', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
     try { res.set('Cache-Control', 'no-store'); res.json(_moneyReport()); } catch (e) { res.status(500).json({ error: 'Erreur serveur' }); }
 });
+// Tâches du dirigeant (2026-12-23) : GET/POST/PATCH/DELETE /api/admin/tasks, idées tirées des risques et de l'argent.
+var AdminTasks = require('./admin-tasks');
+var ADMIN_TASKS_FILE = path.join(DATA_DIR, 'admin_tasks.json');
+function _loadAdminTasks() { try { if (fs.existsSync(ADMIN_TASKS_FILE)) { var j = JSON.parse(fs.readFileSync(ADMIN_TASKS_FILE, 'utf8')); if (Array.isArray(j)) return j; } } catch (e) {} return []; }
+function _saveAdminTasks(list) {
+    try { fs.writeFileSync(ADMIN_TASKS_FILE, JSON.stringify(list), 'utf8'); } catch (e) { console.error('[TASKS] Écriture:', e.message); }
+    persistentStore.persistToCloud('admin_tasks', list).catch(function() {});
+}
+app.get('/api/admin/tasks', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var tasks = _loadAdminTasks(), sug = [];
+        try { sug = AdminTasks.suggest(_foresightReport().risks, _moneyReport().findings, tasks); } catch (e) {}
+        res.set('Cache-Control', 'no-store'); res.json({ ok: true, tasks: tasks, suggestions: sug, depts: AdminTasks.DEPTS });
+    } catch (e) { res.status(500).json({ error: 'Erreur serveur' }); }
+});
+app.post('/api/admin/tasks', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var r = AdminTasks.normalize(req.body || {}, null);
+    if (r.error) return res.status(400).json({ error: r.error });
+    var list = _loadAdminTasks();
+    if (list.length >= 2000) return res.status(400).json({ error: 'Trop de tâches : supprimez les anciennes.' });
+    r.task.id = 'TSK-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+    list.push(r.task); _saveAdminTasks(list);
+    res.json({ ok: true, task: r.task });
+});
+app.patch('/api/admin/tasks/:id', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var list = _loadAdminTasks(), i = list.findIndex(function(x) { return x.id === req.params.id; });
+    if (i === -1) return res.status(404).json({ error: 'Tâche introuvable.' });
+    var r = AdminTasks.normalize(req.body || {}, list[i]);
+    if (r.error) return res.status(400).json({ error: r.error });
+    list[i] = r.task; _saveAdminTasks(list);
+    res.json({ ok: true, task: r.task });
+});
+app.delete('/api/admin/tasks/:id', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var list = _loadAdminTasks(), n = list.length;
+    list = list.filter(function(x) { return x.id !== req.params.id; });
+    if (list.length === n) return res.status(404).json({ error: 'Tâche introuvable.' });
+    _saveAdminTasks(list); res.json({ ok: true });
+});
 var ADMIN_HEALTH_FILE = path.join(DATA_DIR, 'admin_health.json');
 function _loadHealthState() {
     try { if (fs.existsSync(ADMIN_HEALTH_FILE)) { var j = JSON.parse(fs.readFileSync(ADMIN_HEALTH_FILE, 'utf8')); var s = Array.isArray(j) ? j[0] : j; if (s && typeof s === 'object') return s; } } catch (e) {}

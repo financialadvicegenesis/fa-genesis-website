@@ -83,6 +83,8 @@ var COLLECTIONS = [
     'interest_signals',
     // Santé de la plateforme (admin) : dernier téléchargement de sauvegarde, compteurs quotidiens
     'admin_health',
+    // Tâches du dirigeant (admin)
+    'admin_tasks',
     // Notifications programmées pour plus tard (avant : fichier local, perdues à chaque redéploiement)
     'scheduled_notifs',
     // Équivalences de métiers validées par l'admin (GENESIS DEMAND INTELLIGENCE, 2026-12-20)

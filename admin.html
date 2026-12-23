@@ -79,7 +79,9 @@
             cursor: pointer;
             transition: opacity .15s, transform .1s;
         }
-        :where(.neo-btn-yellow) { padding: 10px 18px; font-size: 13px; }
+        .neo-btn-yellow:not([class*="px-"]) { padding-left: 18px; padding-right: 18px; }
+        .neo-btn-yellow:not([class*="py-"]) { padding-top: 10px; padding-bottom: 10px; }
+        .neo-btn-yellow:not([class*="text-"]) { font-size: 13px; }
         .neo-btn-yellow:active { transform: scale(.97); opacity: .88; }
 
         .nav-btn {
@@ -421,6 +423,21 @@
         .kpi-v { font-size: 30px; font-weight: 800; line-height: 1.1; margin-top: 6px; color: #fff; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
         .kpi-v.is-gold { color: var(--genesis-yellow); }
         .kpi-reset { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-radius: 10px; background: transparent; border: 1px solid #2a2a2a; color: #777; cursor: pointer; }
+        .tk-form { display: grid; grid-template-columns: 1fr 190px 170px 160px; gap: 10px; margin-top: 10px; }
+        .tk-form input, .tk-form select, .tk-form textarea { background: #151515; color: #e0e0e0; border: 1px solid #333; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14px; min-width: 0; }
+        .tk-form textarea { grid-column: 1 / -1; resize: vertical; }
+        .tk-form button { grid-column: 1 / -1; justify-self: start; }
+        .tk-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid #262626; }
+        .tk-row input[type=checkbox] { width: 22px; height: 22px; margin-top: 2px; flex: none; }
+        .tk-main { flex: 1; min-width: 0; }
+        .tk-title { font-size: 14px; font-weight: 700; color: #f2f2f2; line-height: 1.4; }
+        .tk-row.is-done .tk-title { color: #777; text-decoration: line-through; }
+        .tk-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; font-size: 11px; font-weight: 700; }
+        .tk-tag { padding: 2px 9px; border-radius: 999px; border: 1px solid #333; color: #bbb; }
+        .tk-tag.p-haute { border-color: rgba(239,68,68,.6); color: #f87171; } .tk-tag.late { border-color: rgba(239,68,68,.6); color: #f87171; }
+        .tk-notes { font-size: 12px; color: #999; margin-top: 6px; line-height: 1.5; white-space: pre-wrap; }
+        .tk-del { background: transparent; border: 1px solid #333; color: #888; border-radius: 10px; width: 40px; height: 40px; cursor: pointer; flex: none; }
+        @media (max-width: 767px) { .tk-form { grid-template-columns: 1fr; } .tk-form input, .tk-form select, .tk-form textarea { font-size: 16px; } }
         .dash-title, #adminPanel .admin-content-wrap > #dashboardSection > h2.dash-title, #adminPanel h3.dash-title { font-size: 20px !important; font-weight: 800; font-style: normal !important; text-transform: none !important; letter-spacing: 0 !important; line-height: 1.25; color: #fff; margin: 0 0 14px; display: flex; align-items: center; gap: 10px; }
         .dash-title i { color: var(--genesis-yellow); font-size: 16px; }
         .dash-title .dash-count { font-size: 12px; font-weight: 800; padding: 2px 10px; border-radius: 999px; background: rgba(255,215,0,.12); color: var(--genesis-yellow); }
@@ -1453,17 +1470,21 @@
         <!-- ══ SIDEBAR VERTICALE (visible desktop ≥ 768px) ══ -->
         <aside class="admin-sidebar" id="adminSidebar">
             <nav class="sidebar-nav">
+                <div class="sidebar-group-label"><i class="fas fa-compass"></i>Direction</div>
                 <button class="sidebar-btn sidebar-active" data-section="dashboard" onclick="showSection('dashboard')">
                     <i class="fas fa-list-check"></i><span>À traiter</span>
                     <span id="todoBadge" class="sidebar-badge" style="display:none;"></span>
                     <span id="healthDot" class="ph-dot" title="Santé de la plateforme" style="display:none;"></span>
                 </button>
-                <button class="sidebar-btn" data-section="messagerie" onclick="showSection('messagerie')">
-                    <i class="fas fa-inbox"></i><span>Messagerie</span>
-                    <span id="messagerieBadge" class="sidebar-badge" style="display:none;"></span>
+                <button class="sidebar-btn" data-section="taches" onclick="showSection('taches')">
+                    <i class="fas fa-square-check"></i><span>Tâches</span>
+                    <span id="tachesBadge" class="sidebar-badge" style="display:none;"></span>
+                </button>
+                <button class="sidebar-btn" data-section="formation" onclick="showSection('formation')">
+                    <i class="fas fa-book-open-reader"></i><span>Me former</span>
                 </button>
                 <div class="sidebar-divider"></div>
-                <div class="sidebar-group-label"><i class="fas fa-users"></i>Clients</div>
+                <div class="sidebar-group-label"><i class="fas fa-store"></i>Commercial</div>
                 <button class="sidebar-btn" data-section="clients" onclick="showSection('clients')">
                     <i class="fas fa-users"></i><span>Clients</span>
                     <span id="cntClientsAll" class="sidebar-count" style="display:none;"></span>
@@ -1475,35 +1496,18 @@
                 <button class="sidebar-btn" data-section="niveaux" onclick="showSection('niveaux')">
                     <i class="fas fa-layer-group"></i><span>Niveaux</span>
                 </button>
+                <button class="sidebar-btn" data-section="prospects" onclick="showSection('prospects')">
+                    <i class="fas fa-crosshairs"></i><span>Prospects</span>
+                </button>
                 <div class="sidebar-divider"></div>
-                <div class="sidebar-group-label"><i class="fas fa-handshake"></i>Prestataires</div>
+                <div class="sidebar-group-label"><i class="fas fa-handshake"></i>Partenariats</div>
                 <button class="sidebar-btn" data-section="partenaires" onclick="showSection('partenaires')">
                     <i class="fas fa-handshake"></i><span>Prestataires</span>
                     <span id="pendingPartnersBadge" class="sidebar-badge" style="display:none;"></span>
                     <span id="cntPartnersAll" class="sidebar-count" style="display:none;"></span>
                 </button>
-                <button class="sidebar-btn" data-section="prospects" onclick="showSection('prospects')">
-                    <i class="fas fa-crosshairs"></i><span>Prospects</span>
-                </button>
                 <div class="sidebar-divider"></div>
-                <div class="sidebar-group-label"><i class="fas fa-receipt"></i>Opérations</div>
-                <button class="sidebar-btn" data-section="commandes" onclick="showSection('commandes')">
-                    <i class="fas fa-receipt"></i><span>Commandes</span>
-                </button>
-                <button class="sidebar-btn" data-section="litiges" onclick="showSection('litiges')">
-                    <i class="fas fa-scale-balanced"></i><span>Litiges</span>
-                    <span id="pendingDisputesBadge" class="sidebar-badge" style="display:none;"></span>
-                </button>
-                <button class="sidebar-btn" data-section="finance" onclick="showSection('finance')">
-                    <i class="fas fa-coins"></i><span>Finance</span>
-                    <span id="pendingPayoutsBadge" class="sidebar-badge" style="display:none;"></span>
-                </button>
-                <button class="sidebar-btn" data-section="confiance" onclick="showSection('confiance')">
-                    <i class="fas fa-user-shield"></i><span>Confiance et sécurité</span>
-                    <span id="moderationBadge" class="sidebar-badge" style="display:none;"></span>
-                </button>
-                <div class="sidebar-divider"></div>
-                <div class="sidebar-group-label"><i class="fas fa-chart-line"></i>Marketing</div>
+                <div class="sidebar-group-label"><i class="fas fa-bullhorn"></i>Marketing</div>
                 <button class="sidebar-btn" data-section="croissance" onclick="showSection('croissance')">
                     <i class="fas fa-seedling"></i><span>Croissance</span>
                 </button>
@@ -1511,12 +1515,34 @@
                     <i class="fas fa-bullhorn"></i><span>Communication</span>
                 </button>
                 <div class="sidebar-divider"></div>
-                <div class="sidebar-group-label"><i class="fas fa-compass"></i>Direction</div>
+                <div class="sidebar-group-label"><i class="fas fa-gears"></i>Opérations</div>
+                <button class="sidebar-btn" data-section="messagerie" onclick="showSection('messagerie')">
+                    <i class="fas fa-inbox"></i><span>Messagerie</span>
+                    <span id="messagerieBadge" class="sidebar-badge" style="display:none;"></span>
+                </button>
+                <button class="sidebar-btn" data-section="commandes" onclick="showSection('commandes')">
+                    <i class="fas fa-receipt"></i><span>Commandes</span>
+                </button>
+                <button class="sidebar-btn" data-section="litiges" onclick="showSection('litiges')">
+                    <i class="fas fa-scale-balanced"></i><span>Litiges</span>
+                    <span id="pendingDisputesBadge" class="sidebar-badge" style="display:none;"></span>
+                </button>
+                <div class="sidebar-divider"></div>
+                <div class="sidebar-group-label"><i class="fas fa-coins"></i>Finance</div>
+                <button class="sidebar-btn" data-section="finance" onclick="showSection('finance')">
+                    <i class="fas fa-coins"></i><span>Finance</span>
+                    <span id="pendingPayoutsBadge" class="sidebar-badge" style="display:none;"></span>
+                </button>
+                <div class="sidebar-divider"></div>
+                <div class="sidebar-group-label"><i class="fas fa-scale-balanced"></i>Juridique et conformité</div>
+                <button class="sidebar-btn" data-section="confiance" onclick="showSection('confiance')">
+                    <i class="fas fa-user-shield"></i><span>Confiance et sécurité</span>
+                    <span id="moderationBadge" class="sidebar-badge" style="display:none;"></span>
+                </button>
+                <div class="sidebar-divider"></div>
+                <div class="sidebar-group-label"><i class="fas fa-microchip"></i>Technologie</div>
                 <button class="sidebar-btn" data-section="technique" onclick="showSection('technique')">
                     <i class="fas fa-screwdriver-wrench"></i><span>Technique</span>
-                </button>
-                <button class="sidebar-btn" data-section="formation" onclick="showSection('formation')">
-                    <i class="fas fa-book-open-reader"></i><span>Me former</span>
                 </button>
             </nav>
         </aside>
@@ -2344,9 +2370,27 @@
             </div>
 
             <!-- ===== SECTION TECHNIQUE (2026-12-05) : erreurs de l'app, destinataires Wise, réparations ===== -->
+            <div id="tachesSection" class="container mx-auto max-w-7xl" style="display: none;max-width:960px;">
+                <h2 class="text-3xl font-black mb-2"><i class="fas fa-square-check mr-3"></i>TÂCHES</h2>
+                <div style="font-size:13px;color:#aaa;line-height:1.6;margin-bottom:14px;">Vos actions, classées par service de l’entreprise.</div>
+                <div id="tkSuggest" class="ph-card" style="display:none;"></div>
+                <div class="ph-card">
+                    <div class="ph-head"><b>Nouvelle tâche</b></div>
+                    <div class="tk-form">
+                        <input type="text" id="tkTitle" maxlength="200" placeholder="Que faut-il faire ?" aria-label="Titre de la tâche" onkeydown="if(event.key==='Enter')_tkAdd()">
+                        <select id="tkDept" aria-label="Service"></select>
+                        <select id="tkPrio" aria-label="Priorité"><option value="haute">Priorité haute</option><option value="normale" selected>Priorité normale</option><option value="basse">Priorité basse</option></select>
+                        <input type="date" id="tkDue" aria-label="Échéance">
+                        <textarea id="tkNotes" rows="2" maxlength="2000" placeholder="Détails (facultatif)" aria-label="Détails"></textarea>
+                        <button type="button" class="neo-btn-yellow" onclick="_tkAdd()"><i class="fas fa-plus mr-2"></i>Ajouter</button>
+                    </div>
+                </div>
+                <div id="tkFilters" class="trade-chips" style="margin:14px 0;"></div>
+                <div id="tkList" aria-live="polite"></div>
+            </div>
             <div id="formationSection" class="container mx-auto max-w-7xl" style="display: none;max-width:896px;">
                 <h2 class="text-3xl font-black mb-2"><i class="fas fa-book-open-reader mr-3"></i>ME FORMER</h2>
-                <div style="font-size:13px;color:#aaa;line-height:1.6;margin-bottom:14px;">Ce qu’un dirigeant de plateforme doit maîtriser pour ne pas être pris au dépourvu. Cochez ce que vous avez compris : votre progression reste sur cet appareil.</div>
+                <div style="font-size:13px;color:#aaa;line-height:1.6;margin-bottom:14px;">Le parcours complet d’un dirigeant, classé par domaine : de la stratégie à la technologie. Ces ressources aident à progresser ; aucune ne garantit un résultat. Cochez ce que vous avez compris : votre progression reste sur cet appareil.</div>
                 <div id="formationBody" aria-live="polite"></div>
             </div>
             <div id="techniqueSection" class="container mx-auto max-w-7xl" style="display: none;">
@@ -3179,6 +3223,8 @@
             if (techniqueEl) techniqueEl.style.display = 'none';
             var formationEl = document.getElementById('formationSection');
             if (formationEl) formationEl.style.display = 'none';
+            var tachesEl = document.getElementById('tachesSection');
+            if (tachesEl) tachesEl.style.display = 'none';
             if (supportEl) supportEl.style.display = 'none';
             if (prospectsEl) prospectsEl.style.display = 'none';
             if (campagnesEl) campagnesEl.style.display = 'none';
@@ -3227,6 +3273,9 @@
                 // loadModerationPanel est définie dans le <script> plus tardif du document (page
                 // atteignable par lien direct au chargement de showAdminPanel()).
                 _whenDefined('loadModerationPanel', function() { loadModerationPanel(); });
+            } else if (section === 'taches') {
+                if (tachesEl) tachesEl.style.display = 'block';
+                _loadTasks();
             } else if (section === 'formation') {
                 if (formationEl) formationEl.style.display = 'block';
                 _renderFormation();
@@ -3892,32 +3941,117 @@
         // « Me former » : parcours statique pour le dirigeant. Seules des sources officielles ou des ouvrages connus y figurent ;
         // les vidéos sont indiquées par mot-clé de recherche (aucun titre de vidéo n’est cité de mémoire).
         var FORMATION = [
-            { id: 'juridique', icon: 'fa-scale-balanced', title: 'Votre responsabilité juridique', why: 'Une plateforme met en relation : savoir où s’arrête votre responsabilité, et ce que vous promettez par écrit, évite la plupart des litiges.',
+            { id: 'juridique', track: 'juridique', icon: 'fa-scale-balanced', title: 'Votre responsabilité juridique', why: 'Une plateforme met en relation : savoir où s’arrête votre responsabilité, et ce que vous promettez par écrit, évite la plupart des litiges.',
               todo: ['Distinguer intermédiaire (vous mettez en relation) et vendeur (vous fournissez la prestation) : ce que vos CGU disent doit être ce que vous faites réellement.', 'Relire les CGU, les CGV et le contrat de partenariat chaque fois qu’une règle change (commission, remboursement, délais).', 'Savoir qu’un consommateur doit pouvoir recourir gratuitement à un médiateur de la consommation.', 'Souscrire une assurance responsabilité civile professionnelle adaptée à une plateforme.', 'Faire relire vos documents par un avocat spécialisé en droit du numérique.'],
               res: [['Légifrance : les textes de loi', 'https://www.legifrance.gouv.fr/', 'Site officiel'], ['Entreprendre.service-public.fr : fiches pratiques', 'https://entreprendre.service-public.fr/', 'Site officiel'], ['DGCCRF : règles de la consommation en ligne', 'https://www.economie.gouv.fr/dgccrf', 'Site officiel']],
               video: 'Chaîne YouTube de la CCI ou de Bpifrance : « responsabilité d’une marketplace », « CGU CGV plateforme »' },
-            { id: 'argent', icon: 'fa-vault', title: 'L’argent des prestataires', why: 'Garder de l’argent qui n’est pas le vôtre pour le reverser plus tard peut relever des services de paiement, une activité réglementée.',
+            { id: 'argent', track: 'finance', icon: 'fa-vault', title: 'L’argent des prestataires', why: 'Garder de l’argent qui n’est pas le vôtre pour le reverser plus tard peut relever des services de paiement, une activité réglementée.',
               todo: ['Comprendre qui détient réellement l’argent à chaque étape (Stripe, PayPal, Wise, vos portefeuilles internes) et sous quel statut.', 'Faire confirmer par un avocat ou par l’ACPR que votre montage (autorisation puis capture, portefeuilles, virements) est conforme.', 'Comparer chaque semaine le total dû aux prestataires (Technique › Santé) aux soldes réels de Stripe, PayPal et Wise.', 'Connaître le parcours d’un remboursement et d’une contestation de paiement (litige bancaire).', 'Connaître vos obligations de lutte contre le blanchiment (identité des prestataires, signalement).'],
               res: [['ACPR (Banque de France) : agrément des services de paiement', 'https://acpr.banque-france.fr/', 'Autorité de contrôle'], ['Stripe : documentation Connect (plateformes et marketplaces)', 'https://docs.stripe.com/connect', 'Documentation officielle'], ['Stripe : bloquer un montant sur une carte avant de le capturer', 'https://docs.stripe.com/payments/place-a-hold-on-a-payment-method', 'Documentation officielle'], ['Tracfin : lutte contre le blanchiment', 'https://www.economie.gouv.fr/tracfin', 'Site officiel'], ['Platform Revolution (Parker, Van Alstyne, Choudary)', '', 'Livre : comment fonctionnent les plateformes']],
               video: 'YouTube : « Stripe Connect explained », « marketplace payments escrow »' },
-            { id: 'rgpd', icon: 'fa-user-lock', title: 'Données personnelles (RGPD)', why: 'Vous détenez les identités, e-mails, pièces d’identité et coordonnées de vos utilisateurs : une perte ou une fuite engage votre responsabilité.',
+            { id: 'rgpd', track: 'juridique', icon: 'fa-user-lock', title: 'Données personnelles (RGPD)', why: 'Vous détenez les identités, e-mails, pièces d’identité et coordonnées de vos utilisateurs : une perte ou une fuite engage votre responsabilité.',
               todo: ['Tenir un registre des traitements : quelles données, pourquoi, combien de temps.', 'Savoir qu’une violation de données (perte, fuite, destruction) doit être notifiée à la CNIL sous 72 heures lorsqu’elle présente un risque pour les personnes.', 'Faire évaluer l’incident du 22 décembre 2026 (perte de photos et de données de profil) au regard de cette obligation, auprès de la CNIL ou d’un avocat.', 'Connaître les droits des personnes : accès, rectification, effacement, opposition.', 'Vérifier que chaque sous-traitant (Render, MongoDB Atlas, Brevo, Stripe, Wise) a un contrat de traitement des données.'],
               res: [['CNIL : RGPD, par où commencer', 'https://www.cnil.fr/fr/rgpd-par-ou-commencer', 'Site officiel'], ['CNIL : rubrique violations de données (cherchez « violation de données »)', 'https://www.cnil.fr/', 'Site officiel'], ['MOOC gratuit « L’atelier RGPD » de la CNIL', 'https://www.cnil.fr/', 'Formation en ligne : cherchez « atelier RGPD »']],
               video: 'YouTube : chaîne de la CNIL, « RGPD pour les startups »' },
-            { id: 'securite', icon: 'fa-shield-halved', title: 'Sécurité informatique', why: 'Un seul compte volé (GitHub, Render, MongoDB, Stripe, messagerie) suffit à compromettre toute la plateforme.',
+            { id: 'securite', track: 'technologie', icon: 'fa-shield-halved', title: 'Sécurité informatique', why: 'Un seul compte volé (GitHub, Render, MongoDB, Stripe, messagerie) suffit à compromettre toute la plateforme.',
               todo: ['Activer la double authentification sur tous les comptes d’administration : GitHub, Render, MongoDB Atlas, Stripe, PayPal, Wise, Brevo, Netlify, registrar du domaine, messagerie.', 'Utiliser un gestionnaire de mots de passe, un mot de passe unique par service.', 'Ne jamais coller une clé secrète dans un message, un code ou une capture ; en cas de doute, la régénérer.', 'Donner à chaque personne ou outil le minimum d’accès nécessaire.', 'Connaître les dix failles les plus courantes d’un site web et demander comment chacune est couverte.', 'Écrire une page « que faire en cas d’incident » : qui prévenir, quoi couper, qui parle aux utilisateurs.'],
               res: [['OWASP Top 10 : les failles web les plus courantes', 'https://owasp.org/www-project-top-ten/', 'Référence mondiale'], ['ANSSI : guides et bonnes pratiques', 'https://cyber.gouv.fr/', 'Site officiel'], ['Cybermalveillance.gouv.fr : prévenir et réagir', 'https://www.cybermalveillance.gouv.fr/', 'Site officiel'], ['MOOC gratuit SecNumacadémie de l’ANSSI', 'https://cyber.gouv.fr/', 'Formation en ligne : cherchez « SecNumacadémie »']],
               video: 'YouTube : « OWASP Top 10 expliqué », « double authentification expliquée »' },
-            { id: 'fiabilite', icon: 'fa-server', title: 'Fiabilité et sauvegardes', why: 'L’incident du 22 décembre venait d’une base sans sauvegarde. Une sauvegarde qui n’a jamais été restaurée n’est qu’une hypothèse.',
+            { id: 'fiabilite', track: 'technologie', icon: 'fa-server', title: 'Fiabilité et sauvegardes', why: 'L’incident du 22 décembre venait d’une base sans sauvegarde. Une sauvegarde qui n’a jamais été restaurée n’est qu’une hypothèse.',
               todo: ['Savoir où vivent vos données (MongoDB Atlas) et vérifier que les sauvegardes automatiques sont actives.', 'Télécharger une sauvegarde depuis l’admin chaque semaine et la ranger hors de votre ordinateur de travail.', 'Faire au moins une fois l’essai d’une restauration, avant d’en avoir besoin.', 'Lire les voyants de la page Santé : mémoire, place de la base, dernière sauvegarde.', 'Prévoir à l’avance le changement d’offre (Render, Atlas) quand la plateforme grandit.'],
               res: [['Atlas : sauvegarde cloud (documentation MongoDB)', 'https://www.mongodb.com/docs/atlas/backup/cloud-backup/overview/', 'Documentation officielle'], ['Site Reliability Engineering (Google), gratuit en ligne', 'https://sre.google/books/', 'Livre : exploiter un service fiable'], ['Release It! (Michael T. Nygard)', '', 'Livre : concevoir pour résister aux pannes']],
               video: 'YouTube : « sauvegarde 3-2-1 expliquée », « MongoDB Atlas backup restore »' },
-            { id: 'pilotage', icon: 'fa-chart-line', title: 'Piloter une plateforme à deux faces', why: 'Clients et prestataires doivent tous deux y trouver leur compte : si l’un décroche, l’autre part.',
+            { id: 'pilotage', track: 'operations', icon: 'fa-chart-line', title: 'Piloter une plateforme à deux faces', why: 'Clients et prestataires doivent tous deux y trouver leur compte : si l’un décroche, l’autre part.',
               todo: ['Suivre le taux de devis qui reçoivent une réponse et le délai de réponse (carte « À anticiper »).', 'Savoir pourquoi un prestataire inactif ou un client sans réponse est un signal d’alerte.', 'Préparer à l’avance un message de crise : reconnaître, expliquer, dire quoi faire (comme les excuses du 22 décembre).', 'Lire le bilan de la semaine chaque dimanche et décider d’une action.'],
               res: [['Platform Revolution (Parker, Van Alstyne, Choudary)', '', 'Livre : plateformes et effets de réseau'], ['The Hard Thing About Hard Things (Ben Horowitz)', '', 'Livre : décider quand tout va mal'], ['The Lean Startup (Eric Ries)', '', 'Livre : mesurer avant de grandir']],
-              video: 'YouTube : « marketplace chicken and egg », « startup crisis communication »' }
+              video: 'YouTube : « marketplace chicken and egg », « startup crisis communication »' },
+            { id: 'strategie', track: 'dirigeant', icon: 'fa-chess', title: 'Vision et stratégie', why: 'Un dirigeant décide surtout de ce que l’entreprise ne fera pas. Sans stratégie écrite, chaque urgence prend la place d’une priorité.',
+              todo: ['Écrire la mission de FA GENESIS en une phrase qu’un nouveau prestataire comprend.', 'Nommer l’avantage que les concurrents ne peuvent pas copier facilement.', 'Fixer trois priorités pour le trimestre et dire non au reste.', 'Distinguer ce qui rapporte aujourd’hui de ce qui prépare dans trois ans.', 'Relire cette stratégie chaque mois avec le bilan de la semaine.'],
+              res: [['Good Strategy / Bad Strategy (Richard Rumelt)', '', 'Livre : ce qu’est une vraie stratégie'], ['Zero to One (Peter Thiel)', '', 'Livre : construire quelque chose de unique'], ['Playing to Win (A. G. Lafley, Roger Martin)', '', 'Livre : choisir où jouer et comment gagner'], ['Les essais de Paul Graham', 'https://paulgraham.com/articles.html', 'Textes gratuits sur la création d’entreprise']],
+              video: 'YouTube : « Y Combinator Startup School », « stratégie d’entreprise expliquée »' },
+            { id: 'leadership', track: 'dirigeant', icon: 'fa-crown', title: 'Leadership et décisions', why: 'Les dirigeants qui ont bâti de très grandes entreprises sont à étudier pour leurs méthodes, pas à copier : leurs succès s’accompagnent aussi d’échecs, de conflits et de procès. Retenez les méthodes qui se transposent à votre taille.',
+              todo: ['Lire au moins une biographie d’entrepreneur et noter trois décisions précises et leur contexte.', 'Décider avec des chiffres : savoir quelles données manquent avant de trancher.', 'Séparer les décisions réversibles (rapides) des irréversibles (lentes).', 'Tenir un journal de décisions : ce que vous avez décidé, pourquoi, et le résultat trois mois après.', 'Apprendre à négocier : connaître votre alternative si l’accord échoue.'],
+              res: [['Elon Musk (Walter Isaacson)', '', 'Livre : biographie, y compris les erreurs'], ['Principles (Ray Dalio)', '', 'Livre : décider avec des règles écrites'], ['The Art of the Deal (Donald Trump, Tony Schwartz)', '', 'Livre : négociation, à lire avec esprit critique'], ['The Hard Thing About Hard Things (Ben Horowitz)', '', 'Livre : décider quand tout va mal'], ['High Output Management (Andy Grove)', '', 'Livre : diriger une organisation par les résultats']],
+              video: 'YouTube : interviews de Jensen Huang (cherchez « Jensen Huang Stanford »), épisodes sur NVIDIA du podcast Acquired' },
+            { id: 'financeentreprise', track: 'finance', icon: 'fa-sack-dollar', title: 'Finance d’entreprise et levée de fonds', why: 'Une entreprise ne meurt pas faute de bonnes idées mais faute de trésorerie. Comprendre ses chiffres, c’est garder la main face aux investisseurs.',
+              todo: ['Savoir lire un compte de résultat, un bilan et un tableau de trésorerie.', 'Calculer combien de mois la trésorerie tient (autonomie) et ce qui la fait baisser.', 'Calculer ce que coûte un client gagné et ce qu’il rapporte (marge par client).', 'Connaître les étapes d’une levée de fonds et ce que l’on cède (part du capital, droits).', 'Se faire accompagner par un expert-comptable et suivre les échéances fiscales.'],
+              res: [['Financial Intelligence (Karen Berman, Joe Knight)', '', 'Livre : lire les chiffres sans être financier'], ['Venture Deals (Brad Feld, Jason Mendelson)', '', 'Livre : comprendre une levée de fonds'], ['Bpifrance Création : guides pour entrepreneurs', 'https://bpifrance-creation.fr/', 'Site officiel'], ['Y Combinator Startup School', 'https://www.startupschool.org/', 'Cours gratuit']],
+              video: 'YouTube : « unit economics expliqué », « comprendre un bilan pour entrepreneur »' },
+            { id: 'croissance', track: 'commercial', icon: 'fa-seedling', title: 'Vendre et faire grandir', why: 'Les deux côtés de la plateforme doivent grandir ensemble. Parler aux clients avant de construire évite de bâtir ce que personne n’achète.',
+              todo: ['Parler chaque semaine à des clients et à des prestataires sans leur vendre, seulement pour écouter.', 'Savoir dire en une phrase pourquoi un client choisit GENESIS plutôt qu’une autre solution.', 'Suivre un canal d’acquisition à la fois et mesurer ce qu’il coûte.', 'Mesurer la fidélité : qui revient, qui part, pourquoi.', 'Utiliser les demandes réelles (Croissance › Intérêt) avant de lancer une nouveauté.'],
+              res: [['The Mom Test (Rob Fitzpatrick)', '', 'Livre : poser les bonnes questions aux clients'], ['Obviously Awesome (April Dunford)', '', 'Livre : positionner son offre'], ['Traction (Gabriel Weinberg, Justin Mares)', '', 'Livre : trouver ses canaux de croissance'], ['Y Combinator Startup School', 'https://www.startupschool.org/', 'Cours gratuit']],
+              video: 'YouTube : « product market fit expliqué », « marketing de marketplace »' },
+            { id: 'equipe', track: 'operations', icon: 'fa-people-group', title: 'Équipe et recrutement', why: 'Dès que vous ne pouvez plus tout faire, la qualité des personnes et la clarté des règles décident de tout.',
+              todo: ['Écrire qui est responsable de quoi, même pour une équipe de deux personnes.', 'Savoir ce qu’impliquent un salarié, un freelance et un associé (droits, coûts, risques).', 'Recruter sur des preuves concrètes de travail, pas sur l’impression d’un entretien.', 'Donner un retour direct et bienveillant, régulièrement.', 'Prévoir comment votre entreprise continue si vous êtes indisponible une semaine.'],
+              res: [['Radical Candor (Kim Scott)', '', 'Livre : retours directs et bienveillants'], ['Who (Geoff Smart, Randy Street)', '', 'Livre : recruter les bonnes personnes'], ['Entreprendre.service-public.fr : employeur', 'https://entreprendre.service-public.fr/', 'Site officiel']],
+              video: 'YouTube : « premier recrutement startup », « délégation pour dirigeant »' },
+            { id: 'produit', track: 'technologie', icon: 'fa-cubes', title: 'Produit et technologie pour dirigeant', why: 'Vous n’avez pas à coder, mais à savoir poser les bonnes questions à ceux qui construisent, et à reconnaître une dette technique avant qu’elle coûte cher.',
+              todo: ['Comprendre en gros l’architecture de GENESIS : site, application, serveur, base de données, paiements.', 'Savoir ce qu’est une dette technique et pourquoi elle ralentit les nouveautés.', 'Exiger un essai de restauration des sauvegardes et le suivre.', 'Distinguer ce qui doit être sur mesure de ce qu’un service tiers fait mieux.', 'Poser la question « que se passe-t-il si ce service tombe en panne ? » pour chaque dépendance.'],
+              res: [['Inspired (Marty Cagan)', '', 'Livre : bâtir un produit que les clients veulent'], ['The Phoenix Project (Gene Kim et autres)', '', 'Roman : comprendre l’informatique d’une entreprise'], ['Designing Data-Intensive Applications (Martin Kleppmann)', '', 'Livre : comment fiabiliser les données (niveau avancé)']],
+              video: 'YouTube : « architecture web expliquée simplement », « dette technique expliquée »' }
         ];
         var FORMATION_FIRST = ['Faire valider par un avocat votre montage de paiement (GENESIS SAFE, portefeuilles, virements).', 'Faire évaluer l’incident du 22 décembre au regard de la notification CNIL (72 h).', 'Activer la double authentification sur tous vos comptes d’administration.'];
+        // Tâches du dirigeant : /api/admin/tasks (2026-12-23)
+        var _tk = { tasks: [], depts: {}, suggestions: [], dept: 'all' };
+        async function _tkApi(method, url, body) {
+            var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+            var r = await fetch(API_BASE_URL + url, { method: method, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok }, body: body ? JSON.stringify(body) : undefined });
+            var d = await r.json().catch(function() { return {}; });
+            if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+            return d;
+        }
+        async function _loadTasks() {
+            try { var d = await _tkApi('GET', '/api/admin/tasks'); _tk.tasks = d.tasks || []; _tk.depts = d.depts || {}; _tk.suggestions = d.suggestions || []; _tkRender(); }
+            catch (e) { var l = document.getElementById('tkList'); if (l) l.innerHTML = '<p style="color:#f87171;">Chargement impossible : ' + _escHtml(e.message) + '</p>'; }
+        }
+        function _tkRender() {
+            var sel = document.getElementById('tkDept');
+            if (sel && !sel.options.length) Object.keys(_tk.depts).forEach(function(k) { var o = document.createElement('option'); o.value = k; o.textContent = _tk.depts[k]; sel.appendChild(o); });
+            var open = _tk.tasks.filter(function(x) { return x.status !== 'done'; });
+            var today = new Date().toISOString().slice(0, 10), rank = { haute: 0, normale: 1, basse: 2 };
+            var late = open.filter(function(x) { return x.due && x.due < today; }).length;
+            _setBadge('tachesBadge', open.length);
+            var f = '<button type="button" class="trade-chip' + (_tk.dept === 'all' ? ' on' : '') + '" onclick="_tkDept(\'all\')">Tous les services <b>' + open.length + '</b></button>';
+            Object.keys(_tk.depts).forEach(function(k) {
+                var n = open.filter(function(x) { return x.dept === k; }).length;
+                f += '<button type="button" class="trade-chip' + (_tk.dept === k ? ' on' : '') + '" onclick="_tkDept(\'' + k + '\')">' + _escHtml(_tk.depts[k]) + ' <b>' + n + '</b></button>';
+            });
+            document.getElementById('tkFilters').innerHTML = f;
+            function row(x) {
+                var tags = '<span class="tk-tag">' + _escHtml(_tk.depts[x.dept] || x.dept) + '</span>' + (x.priority === 'haute' ? '<span class="tk-tag p-haute">Priorité haute</span>' : '') + (x.priority === 'basse' ? '<span class="tk-tag">Basse</span>' : '')
+                    + (x.due ? '<span class="tk-tag' + (x.status !== 'done' && x.due < today ? ' late' : '') + '">' + (x.status !== 'done' && x.due < today ? 'En retard · ' : 'Pour le ') + _escHtml(x.due.split('-').reverse().join('/')) + '</span>' : '');
+                return '<div class="tk-row' + (x.status === 'done' ? ' is-done' : '') + '"><input type="checkbox" ' + (x.status === 'done' ? 'checked ' : '') + 'aria-label="Terminée" onchange="_tkDone(\'' + x.id + '\', this.checked)">'
+                    + '<div class="tk-main"><div class="tk-title">' + _escHtml(x.title) + '</div><div class="tk-meta">' + tags + '</div>' + (x.notes ? '<div class="tk-notes">' + _escHtml(x.notes) + '</div>' : '') + '</div>'
+                    + '<button type="button" class="tk-del" title="Supprimer" aria-label="Supprimer la tâche" onclick="_tkDel(\'' + x.id + '\')"><i class="fas fa-trash"></i></button></div>';
+            }
+            var shown = _tk.tasks.filter(function(x) { return _tk.dept === 'all' || x.dept === _tk.dept; });
+            var todo = shown.filter(function(x) { return x.status !== 'done'; }).sort(function(a, b) { return (rank[a.priority] - rank[b.priority]) || String(a.due || '9999').localeCompare(String(b.due || '9999')); });
+            var done = shown.filter(function(x) { return x.status === 'done'; }).sort(function(a, b) { return String(b.done_at || '').localeCompare(String(a.done_at || '')); }).slice(0, 15);
+            var h = '<div class="ph-card"><div class="ph-head"><b>À faire</b><span class="ph-pill ph-' + (late ? 'critical' : (todo.length ? 'warn' : 'ok')) + '">' + (late ? late + ' en retard' : todo.length + ' en cours') + '</span></div>'
+                + (todo.length ? todo.map(row).join('') : '<p style="color:#888;font-size:13px;margin:10px 0 0;">Rien à faire dans ce service.</p>') + '</div>';
+            if (done.length) h += '<details class="ph-card"><summary style="cursor:pointer;font-weight:800;">Terminées <span class="ph-sub">(' + done.length + ')</span></summary>' + done.map(row).join('') + '</details>';
+            document.getElementById('tkList').innerHTML = h;
+            var sg = document.getElementById('tkSuggest');
+            if (sg) {
+                sg.style.display = _tk.suggestions.length ? 'block' : 'none';
+                sg.innerHTML = '<div class="ph-head"><b>Idées de l’assistant</b><span class="ph-sub">tirées des risques et de l’argent à surveiller</span></div>'
+                    + _tk.suggestions.slice(0, 6).map(function(s, i) { return '<div class="tk-row"><div class="tk-main"><div class="tk-title">' + _escHtml(s.title) + '</div><div class="tk-meta"><span class="tk-tag">' + _escHtml(_tk.depts[s.dept] || s.dept) + '</span>' + (s.priority === 'haute' ? '<span class="tk-tag p-haute">Priorité haute</span>' : '') + '</div></div><button type="button" class="todo-refresh" onclick="_tkAddSuggestion(' + i + ')">Ajouter</button></div>'; }).join('');
+            }
+        }
+        function _tkDept(k) { _tk.dept = k; _tkRender(); }
+        async function _tkAdd() {
+            var ti = document.getElementById('tkTitle'); if (!ti.value.trim()) { ti.focus(); return; }
+            try {
+                await _tkApi('POST', '/api/admin/tasks', { title: ti.value, dept: document.getElementById('tkDept').value, priority: document.getElementById('tkPrio').value, due: document.getElementById('tkDue').value || null, notes: document.getElementById('tkNotes').value });
+                ti.value = ''; document.getElementById('tkNotes').value = ''; document.getElementById('tkDue').value = ''; _loadTasks();
+            } catch (e) { alert('Ajout impossible : ' + e.message); }
+        }
+        async function _tkAddSuggestion(i) { var s = _tk.suggestions[i]; if (!s) return; try { await _tkApi('POST', '/api/admin/tasks', s); _loadTasks(); } catch (e) { alert('Ajout impossible : ' + e.message); } }
+        async function _tkDone(id, on) { try { await _tkApi('PATCH', '/api/admin/tasks/' + encodeURIComponent(id), { status: on ? 'done' : 'todo' }); _loadTasks(); } catch (e) { alert('Mise à jour impossible : ' + e.message); _loadTasks(); } }
+        async function _tkDel(id) { if (!confirm('Supprimer cette tâche ?')) return; try { await _tkApi('DELETE', '/api/admin/tasks/' + encodeURIComponent(id)); _loadTasks(); } catch (e) { alert('Suppression impossible : ' + e.message); } }
+        var FORMATION_TRACKS = [['all', 'Tout le parcours'], ['dirigeant', 'Dirigeant'], ['commercial', 'Commercial et marketing'], ['operations', 'Opérations'], ['finance', 'Finance'], ['juridique', 'Juridique et conformité'], ['technologie', 'Technologie']];
+        var _formationTrack = 'all';
+        function _formationSetTrack(k) { _formationTrack = k; _renderFormation(); }
         function _formationDone() { try { return JSON.parse(localStorage.getItem('fa_admin_formation') || '{}') || {}; } catch (e) { return {}; } }
         function _formationToggle(key, on) { var d = _formationDone(); if (on) d[key] = 1; else delete d[key]; try { localStorage.setItem('fa_admin_formation', JSON.stringify(d)); } catch (e) {} _renderFormation(); }
         function _renderFormation() {
@@ -3927,9 +4061,10 @@
             FORMATION.forEach(function(s) { s.todo.forEach(function(_, i) { total++; if (done[s.id + ':' + i]) n++; }); });
             var h = '<div class="ph-card"><div class="ph-head"><b>Progression</b><span class="ph-pill ph-' + (n === total ? 'ok' : 'warn') + '">' + n + ' / ' + total + '</span></div>'
                 + '<div style="height:8px;background:#222;border-radius:8px;overflow:hidden;margin-top:8px;"><div style="height:100%;width:' + Math.round(n / total * 100) + '%;background:var(--genesis-yellow);"></div></div></div>'
+                + '<div class="trade-chips" style="margin:14px 0 0;">' + FORMATION_TRACKS.map(function(x) { return '<button type="button" class="trade-chip' + (_formationTrack === x[0] ? ' on' : '') + '" onclick="_formationSetTrack(\'' + x[0] + '\')">' + _escHtml(x[1]) + '</button>'; }).join('') + '</div>'
                 + '<div class="ph-card" style="margin-top:14px;"><div class="ph-head"><b>À faire en premier</b></div><div class="ph-list">'
                 + FORMATION_FIRST.map(function(x) { return '<div class="ph-row"><span class="ph-dot ph-critical"></span><div class="ph-body"><span style="color:#e0e0e0;">' + _escHtml(x) + '</span></div></div>'; }).join('') + '</div></div>';
-            FORMATION.forEach(function(s) {
+            FORMATION.filter(function(s) { return _formationTrack === 'all' || s.track === _formationTrack; }).forEach(function(s) {
                 var k = 0; s.todo.forEach(function(_, i) { if (done[s.id + ':' + i]) k++; });
                 h += '<details data-id="' + s.id + '" class="ph-card" style="margin-top:14px;"' + (open[s.id] ? ' open' : '') + '><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;font-weight:800;list-style:none;"><i class="fas ' + s.icon + '" style="color:var(--genesis-yellow);width:22px;text-align:center;"></i><span style="flex:1;">' + _escHtml(s.title) + '</span><span class="ph-pill ph-' + (k === s.todo.length ? 'ok' : 'warn') + '">' + k + ' / ' + s.todo.length + '</span></summary>'
                     + '<p style="font-size:13px;color:#aaa;line-height:1.6;margin:10px 0;">' + _escHtml(s.why) + '</p>'
@@ -3983,6 +4118,7 @@
         async function loadAdminTodo() {
             _loadPlatformHealth();
             _loadForesight();
+            try { _loadTasks(); } catch (e) {}
             try { _updateDashHero(); } catch (e) {}
             _loadWeeklyBrief();
             if (!window._todoTimer) window._todoTimer = setInterval(function() { if (document.visibilityState !== 'hidden') loadAdminTodo(); }, 60000);
