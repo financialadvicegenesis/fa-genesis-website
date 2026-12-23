@@ -11991,6 +11991,12 @@ async function _assistantSnapshot() {
         var tasks = _loadAdminTasks().filter(function(x) { return x.status !== 'done'; }), today = new Date().toISOString().slice(0, 10);
         lines.push('Tâches du dirigeant en cours : ' + tasks.length + ' (dont ' + tasks.filter(function(x) { return x.due && x.due < today; }).length + ' en retard).');
     } catch (e) {}
+    try {
+        var pc = {}, ptn = src.partners.filter(function(p) { return p.accountStatus === 'active' && !p.deleted; });
+        ptn.forEach(function(p) { var k = p.partner_type || p.metier || 'autre'; pc[k] = (pc[k] || 0) + 1; });
+        var ks = Object.keys(pc).sort(function(a, b) { return pc[b] - pc[a]; }).slice(0, 8);
+        if (ks.length) lines.push('Prestataires actifs par métier : ' + ks.map(function(k) { return k + ' ' + pc[k]; }).join(', ') + '.');
+    } catch (e) {}
     try { var fr = _foresightReport().risks.slice(0, 5); if (fr.length) lines.push('Risques à anticiper : ' + fr.map(function(r) { return r.title; }).join(' ; ') + '.'); } catch (e) {}
     try { var mo = _moneyReport(); lines.push('Argent dû aux prestataires : ' + eur(mo.owed_available + mo.owed_pending) + (mo.findings.length ? ' ; anomalies : ' + mo.findings.map(function(f) { return f.title; }).join(' ; ') : ' ; aucune anomalie') + '.'); } catch (e) {}
     return { lines: lines };
@@ -12028,6 +12034,62 @@ app.delete('/api/admin/assistants/conversations/:id', function(req, res) {
     if (list.length === n) return res.status(404).json({ error: 'Conversation introuvable.' });
     _saveAdminConvs(list); res.json({ ok: true });
 });
+// Mémoire partagée des experts (notes durables : décisions, contraintes, vision). 100 notes au plus, visibles et supprimables par le fondateur.
+var ADMIN_MEMORY_FILE = path.join(DATA_DIR, 'admin_memory.json');
+function _loadAdminMemory() { try { if (fs.existsSync(ADMIN_MEMORY_FILE)) { var j = JSON.parse(fs.readFileSync(ADMIN_MEMORY_FILE, 'utf8')); if (Array.isArray(j)) return j; } } catch (e) {} return []; }
+function _saveAdminMemory(list) {
+    try { fs.writeFileSync(ADMIN_MEMORY_FILE, JSON.stringify(list), 'utf8'); } catch (e) { console.error('[ASSISTANTS] Mémoire:', e.message); }
+    persistentStore.persistToCloud('admin_memory', list).catch(function() {});
+}
+function _addMemoryNotes(texts, from) {
+    if (!texts || !texts.length) return [];
+    var list = _loadAdminMemory(), added = [];
+    texts.forEach(function(x) {
+        x = String(x || '').replace(/\s+/g, ' ').trim().slice(0, 300); if (x.length < 3) return;
+        if (list.some(function(m) { return m.text.toLowerCase() === x.toLowerCase(); })) return;
+        var n = { id: 'MEM-' + crypto.randomBytes(4).toString('hex').toUpperCase(), text: x, from: from, at: new Date().toISOString() };
+        list.push(n); added.push(n);
+    });
+    if (list.length > 100) list = list.slice(-100);
+    if (added.length) _saveAdminMemory(list);
+    return added;
+}
+app.get('/api/admin/assistants/memory', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    res.set('Cache-Control', 'no-store'); res.json({ ok: true, notes: _loadAdminMemory() });
+});
+app.post('/api/admin/assistants/memory', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var text = String((req.body || {}).text || '').trim();
+    if (text.length < 3) return res.status(400).json({ error: 'Écrivez une note (3 caractères au moins).' });
+    var a = _addMemoryNotes([text], 'fondateur');
+    if (!a.length) return res.status(409).json({ error: 'Cette note existe déjà.' });
+    res.json({ ok: true, note: a[0] });
+});
+app.delete('/api/admin/assistants/memory/:id', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var list = _loadAdminMemory(), n = list.length;
+    list = list.filter(function(x) { return x.id !== req.params.id; });
+    if (list.length === n) return res.status(404).json({ error: 'Note introuvable.' });
+    _saveAdminMemory(list); res.json({ ok: true });
+});
+// Retour du fondateur sur une réponse (utile / à améliorer) : réinjecté dans les consignes des experts.
+app.post('/api/admin/assistants/conversations/:id/feedback', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var b = req.body || {}, rating = b.rating === 'up' ? 'up' : (b.rating === 'down' ? 'down' : null), idx = parseInt(b.index, 10);
+    if (!rating) return res.status(400).json({ error: 'Retour invalide.' });
+    var convs = _loadAdminConvs(), c = convs.find(function(x) { return x.id === req.params.id; });
+    if (!c) return res.status(404).json({ error: 'Conversation introuvable.' });
+    var m = (c.messages || [])[idx];
+    if (!m || m.role !== 'assistant') return res.status(400).json({ error: 'Message introuvable.' });
+    m.feedback = { rating: rating, comment: String(b.comment || '').replace(/\s+/g, ' ').trim().slice(0, 300), at: new Date().toISOString() };
+    _saveAdminConvs(convs); res.json({ ok: true });
+});
+function _recentFeedback(limit) {
+    var out = [];
+    _loadAdminConvs().forEach(function(c) { (c.messages || []).forEach(function(m) { if (m.feedback) out.push({ rating: m.feedback.rating, comment: m.feedback.comment, excerpt: String(m.content).replace(/\s+/g, ' ').slice(0, 160), at: m.feedback.at }); }); });
+    return out.sort(function(a, b) { return String(a.at).localeCompare(String(b.at)); }).slice(-limit);
+}
 app.post('/api/admin/assistants/:dept/chat', async function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
     var dept = req.params.dept;
@@ -12052,9 +12114,11 @@ app.post('/api/admin/assistants/:dept/chat', async function(req, res) {
     _assistantCalls.push(now);
     try {
         var snap = await _assistantSnapshot();
-        var r = await aiService.chatAssistant(Assistants.systemPrompt(dept, snap, now, typeof body.context === 'string' ? body.context : ''), msgs);
+        var deep = body.deep === true;
+        var r = await aiService.chatAssistant(Assistants.systemPrompt(dept, snap, now, typeof body.context === 'string' ? body.context : '', { memory: _loadAdminMemory().slice(-40), feedback: _recentFeedback(8), deep: deep }), msgs, { deep: deep });
         if (!r.success) return res.status(502).json({ error: r.error || 'Réponse impossible.' });
-        var out = { ok: true, reply: r.text };
+        var pm = Assistants.parseMemory(r.text); r.text = pm.text || r.text;
+        var out = { ok: true, reply: r.text, memorized: _addMemoryNotes(pm.notes, dept).map(function(n) { return n.text; }) };
         if (text !== null) {
             // Relecture juste avant l'écriture : une autre requête a pu modifier la liste pendant l'appel à l'IA.
             convs = _loadAdminConvs(); var iso = new Date(now).toISOString();
@@ -12063,7 +12127,7 @@ app.post('/api/admin/assistants/:dept/chat', async function(req, res) {
             conv.messages = (conv.messages || []).concat([{ role: 'user', content: text, at: iso }, { role: 'assistant', content: String(r.text).slice(0, 12000), at: new Date().toISOString() }]).slice(-80);
             conv.updated_at = new Date().toISOString();
             if (convs.length > 200) { convs.sort(function(a, b) { return String(b.updated_at).localeCompare(String(a.updated_at)); }); convs = convs.slice(0, 200); }
-            _saveAdminConvs(convs); out.conversation_id = conv.id; out.title = conv.title;
+            _saveAdminConvs(convs); out.conversation_id = conv.id; out.title = conv.title; out.reply_index = conv.messages.length - 1;
         }
         res.json(out);
     } catch (e) { console.error('[ASSISTANTS]', e.message); res.status(500).json({ error: 'Erreur serveur' }); }

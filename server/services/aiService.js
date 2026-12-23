@@ -273,10 +273,11 @@ function draftLinkedInMessage(systemPrompt, userContent) {
 // Texte libre, plusieurs tours ; le point de situation (totaux seulement) est dans la consigne système.
 // ============================================================
 var ASSISTANT_MODEL = 'claude-opus-5-5';
-function chatAssistant(systemPrompt, messages) {
+function chatAssistant(systemPrompt, messages, opts) {
     var client = _getAnthropicClient();
     if (!client) return Promise.resolve({ success: false, unavailable: true, error: 'Clé API Claude absente (variable ANTHROPIC_API_KEY sur Render).' });
-    var params = { model: ASSISTANT_MODEL, max_tokens: 3500, output_config: { effort: 'medium' }, system: systemPrompt, messages: messages };
+    var deep = !!(opts && opts.deep);
+    var params = { model: ASSISTANT_MODEL, max_tokens: deep ? 6000 : 4000, thinking: { type: 'adaptive' }, output_config: { effort: deep ? 'high' : 'medium' }, system: systemPrompt, messages: messages };
     var opts = { timeout: 85000 };
     return client.beta.messages.create(Object.assign({ betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, params), opts)
     .catch(function(err) {

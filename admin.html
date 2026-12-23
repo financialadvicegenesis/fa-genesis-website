@@ -448,6 +448,17 @@
         .as-msg.assistant { align-self: flex-start; background: #121212; border: 1px solid #2a2a2a; color: #e6e6e6; }
         .as-msg.assistant p { margin: 0 0 8px; } .as-msg.assistant ul { margin: 0 0 8px; padding-left: 20px; } .as-msg.assistant li { margin: 2px 0; }
         .as-input { display: flex; gap: 10px; align-items: flex-end; position: sticky; bottom: -14px; background: #0b0b0b; padding: 8px 0 4px; }
+        .as-acts { align-self: flex-start; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: -4px 0 2px; }
+        .as-fb { width: 44px; min-height: 36px; border-radius: 10px; background: transparent; border: 1px solid #333; color: #888; cursor: pointer; }
+        .as-fb:hover { color: #fff; border-color: rgba(255,215,0,.5); }
+        .as-fb.on { color: #000; background: var(--genesis-yellow); border-color: var(--genesis-yellow); }
+        .as-memo { align-self: flex-start; max-width: 92%; font-size: 12px; color: #9ca3af; border: 1px dashed #333; border-radius: 12px; padding: 6px 10px; overflow-wrap: anywhere; }
+        .as-memo i { margin-right: 6px; color: var(--genesis-yellow); }
+        .as-deep { display: flex; gap: 8px; align-items: center; font-size: 12px; color: #bbb; margin: 8px 0 0; line-height: 1.4; }
+        .as-deep div { flex: 1; min-width: 0; }
+        .as-deep span { color: #777; }
+        .as-deep input { width: 18px; height: 18px; flex: 0 0 auto; }
+        .as-mem { background: #0f0f0f; border: 1px solid #2a2a2a; border-radius: 14px; padding: 10px 12px; margin-top: 10px; }
         .as-hist { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
         .as-hrow { display: flex; gap: 8px; align-items: center; }
         .as-hopen { flex: 1; min-width: 0; text-align: left; background: #0f0f0f; border: 1px solid #262626; border-radius: 12px; padding: 10px 12px; color: #ddd; font: inherit; font-size: 13px; cursor: pointer; min-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4170,15 +4181,29 @@
         }
         async function _glDel(id) { if (!confirm('Supprimer cet objectif ?')) return; try { await _glApi('DELETE', null, id); _loadGoals(); } catch (e) { alert('Suppression impossible : ' + e.message); } }
         // Assistants IA : /api/admin/assistants (2026-12-23). Conversations enregistrées côté serveur (admin seul) ; tâche créable depuis une réponse.
-        var _as = { list: [], api: true, dept: null, conv: {}, hist: {}, busy: false, taskFor: null, added: {}, group: [], key: null, label: '', loadErr: '' };
+        var _as = { list: [], api: true, dept: null, conv: {}, hist: {}, busy: false, taskFor: null, added: {}, group: [], key: null, label: '', loadErr: '', mem: [], memOpen: false, deep: false };
         // Chaque service du menu a ses experts, dans un panneau à droite (aucune section dédiée).
-        var AS_GROUPS = { direction: ['direction', 'international', 'rh'], formation: ['coach', 'direction', 'international'], commercial: ['commercial'], croissance: ['marketing', 'produit'], communication: ['communication', 'marketing'], operations: ['operations'], litiges: ['operations', 'juridique'], finance: ['finance'], confiance: ['juridique', 'operations'], technique: ['technologie', 'produit'] };
+        var AS_GROUPS = { direction: ['direction', 'international', 'rh'], formation: ['mentor', 'coach', 'direction', 'international'], commercial: ['commercial'], croissance: ['marketing', 'produit'], communication: ['communication', 'marketing'], operations: ['operations'], litiges: ['operations', 'juridique'], finance: ['finance'], confiance: ['juridique', 'operations'], technique: ['technologie', 'produit'] };
         var AS_SECTION = { dashboard: 'direction', objectifs: 'direction', taches: 'direction', documents: 'direction', formation: 'formation', clients: 'commercial', particuliers: 'commercial', entreprises: 'commercial', 'clients-etudiants': 'commercial', etudiants: 'commercial', niveaux: 'commercial', prospects: 'commercial', partenaires: 'commercial', 'ptn-particuliers': 'commercial', 'ptn-entreprises': 'commercial', croissance: 'croissance', communication: 'communication', messagerie: 'operations', commandes: 'operations', litiges: 'litiges', finance: 'finance', confiance: 'confiance', technique: 'technique' };
         var _asLoading = null;
         function _asEnsure() {
             if (_as.list.length) return Promise.resolve();
             if (!_asLoading) _asLoading = _asApi('GET', '/api/admin/assistants').then(function(d) { _as.list = d.assistants || []; _as.api = !!d.api_key; _as.loadErr = ''; }).catch(function(e) { _as.loadErr = e.message; }).then(function() { _asLoading = null; });
             return _asLoading;
+        }
+        async function _asLoadMem() { try { var d = await _asApi('GET', '/api/admin/assistants/memory'); _as.mem = d.notes || []; if (_asPanelOpen()) _asRender(); } catch (e) {} }
+        function _asMemToggle() { _as.memOpen = !_as.memOpen; _asRender(); }
+        async function _asMemAdd() {
+            var i = document.getElementById('asMemInput'); if (!i || !i.value.trim()) return;
+            try { await _asApi('POST', '/api/admin/assistants/memory', { text: i.value }); i.value = ''; _asLoadMem(); } catch (e) { alert('Ajout impossible : ' + e.message); }
+        }
+        async function _asMemDel(id) { try { await _asApi('DELETE', '/api/admin/assistants/memory/' + encodeURIComponent(id)); _asLoadMem(); } catch (e) { alert('Suppression impossible : ' + e.message); } }
+        async function _asFb(i, rating) {
+            var cv = _as.conv[_as.dept]; if (!cv || !cv.id) return; var m = cv.messages[i]; if (!m || m.idx == null) return;
+            var comment = '';
+            if (rating === 'down') { var c = prompt('Qu’est-ce qui n’allait pas ? (facultatif)'); if (c === null) return; comment = c; }
+            try { await _asApi('POST', '/api/admin/assistants/conversations/' + encodeURIComponent(cv.id) + '/feedback', { index: m.idx, rating: rating, comment: comment }); m.fb = rating; _asRender(); }
+            catch (e) { alert('Envoi impossible : ' + e.message); }
         }
         function _asFind(dept) { return _as.list.find(function(x) { return x.dept === dept; }); }
         function _asPanelOpen() { var p = document.getElementById('asPanel'); return !!p && p.style.display !== 'none'; }
@@ -4196,7 +4221,7 @@
         function _asOpenDock() {
             var panel = document.getElementById('asPanel'), fab = document.getElementById('asFab'); if (!panel) return;
             panel.style.display = 'flex'; if (fab) fab.style.display = 'none';
-            _asEnsure().then(function() { _asRender(); _asLoadHist(_as.dept); });
+            _asEnsure().then(function() { _asRender(); _asLoadHist(_as.dept); _asLoadMem(); });
         }
         function _asCloseDock() {
             var panel = document.getElementById('asPanel'), fab = document.getElementById('asFab');
@@ -4253,10 +4278,15 @@
             var keep = document.getElementById('asInput'), kv = keep ? keep.value : '';
             var cv = _as.conv[a.dept], conv = cv ? cv.messages : [], hist = _as.hist[a.dept] || [];
             box.style.display = 'block';
+            var memHtml = !_as.memOpen ? '' : '<div class="as-mem"><div class="as-hlabel" style="margin-top:0;">Ce que vos experts retiennent</div>'
+                + (_as.mem.length ? _as.mem.map(function(n) { return '<div class="as-trow"><span>' + _escHtml(n.text) + '</span><button type="button" class="as-hdel" aria-label="Oublier cette note" onclick="_asMemDel(\'' + n.id + '\')"><i class="fas fa-trash"></i></button></div>'; }).join('') : '<div style="font-size:12px;color:#777;margin:6px 0;">Rien pour l’instant. Vos experts y notent vos décisions et votre vision ; vous pouvez aussi ajouter une note.</div>')
+                + '<div class="as-tnew"><input type="text" id="asMemInput" maxlength="300" aria-label="Nouvelle note" placeholder="Vision, décision, contrainte…" onkeydown="if(event.key===\'Enter\')_asMemAdd()"><button type="button" class="todo-refresh" onclick="_asMemAdd()">Ajouter</button></div></div>';
             var msgs = conv.map(function(m, i) {
                 var h = '<div class="as-msg ' + m.role + '">' + (m.role === 'assistant' ? _asFormat(m.content) : _escHtml(m.content)) + '</div>';
                 if (m.role === 'assistant' && !m.err) {
-                    h += '<button type="button" class="todo-refresh as-act" onclick="_asTask(' + i + ')"><i class="fas fa-list-check mr-2"></i>Créer une tâche</button>';
+                    h += '<div class="as-acts"><button type="button" class="todo-refresh" onclick="_asTask(' + i + ')"><i class="fas fa-list-check mr-2"></i>Créer une tâche</button>'
+                        + (cv && cv.id && m.idx != null ? '<button type="button" class="as-fb' + (m.fb === 'up' ? ' on' : '') + '" aria-label="Réponse utile" onclick="_asFb(' + i + ',\'up\')"><i class="fas fa-thumbs-up"></i></button><button type="button" class="as-fb' + (m.fb === 'down' ? ' on' : '') + '" aria-label="Réponse à améliorer" onclick="_asFb(' + i + ',\'down\')"><i class="fas fa-thumbs-down"></i></button>' : '') + '</div>';
+                    if (m.memo && m.memo.length) h += '<div class="as-memo"><i class="fas fa-brain"></i>Mémorisé : ' + _escHtml(m.memo.join(' · ')) + '</div>';
                     if (_as.taskFor === i) {
                         var acts = _asActions(m.content);
                         h += '<div class="as-tasks">' + acts.map(function(x, k) {
@@ -4267,13 +4297,14 @@
                 }
                 return h;
             }).join('');
-            box.innerHTML = '<div class="ph-head"><b>' + _escHtml(a.name) + '</b><span class="ph-sub">' + _escHtml(a.label) + '</span>' + (conv.length ? '<button type="button" class="todo-refresh" style="margin-left:auto;" onclick="_asReset()">Nouvelle conversation</button>' : '') + '</div>'
-                + '<div style="font-size:12px;color:#999;margin-top:6px;">' + _escHtml(a.tagline) + '</div>'
+            box.innerHTML = '<div class="ph-head"><b>' + _escHtml(a.name) + '</b><span class="ph-sub">' + _escHtml(a.label) + '</span>' + '<span style="margin-left:auto;display:flex;gap:6px;"><button type="button" class="todo-refresh" onclick="_asMemToggle()">Mémoire' + (_as.mem.length ? ' (' + _as.mem.length + ')' : '') + '</button>' + (conv.length ? '<button type="button" class="todo-refresh" onclick="_asReset()">Nouvelle conversation</button>' : '') + '</span></div>'
+                + '<div style="font-size:12px;color:#999;margin-top:6px;">' + _escHtml(a.tagline) + '</div>' + memHtml
                 + (conv.length ? '' : '<div class="trade-chips" style="margin:10px 0;">' + a.starters.map(function(s, i) { return '<button type="button" class="trade-chip" onclick="_asStarter(' + i + ')">' + _escHtml(s) + '</button>'; }).join('') + '</div>')
                 + (conv.length || !hist.length ? '' : '<div class="as-hlabel">Conversations précédentes</div><div class="as-hist">' + hist.map(function(h) {
                     return '<div class="as-hrow"><button type="button" class="as-hopen" onclick="_asOpen(\'' + h.id + '\')">' + _escHtml(h.title) + '<small>' + _escHtml(_asDate(h.updated_at)) + '</small></button><button type="button" class="as-hdel" aria-label="Supprimer cette conversation" onclick="_asDelConv(\'' + h.id + '\')"><i class="fas fa-trash"></i></button></div>';
                 }).join('') + '</div>')
                 + '<div class="as-msgs" id="asMsgs">' + msgs + (_as.busy ? '<div class="as-msg assistant" style="color:#999;">Réflexion en cours…</div>' : '') + '</div>'
+                + '<label class="as-deep"><input type="checkbox" ' + (_as.deep ? 'checked ' : '') + 'onchange="_as.deep=this.checked"><div>Réflexion approfondie <span>— plus lente et plus coûteuse, pour les grandes décisions</span></div></label>'
                 + '<div class="as-input"><textarea id="asInput" rows="2" maxlength="4000" placeholder="Posez votre question à cet expert…" aria-label="Votre message" onkeydown="if(event.key===\'Enter\' && (event.ctrlKey || event.metaKey)){event.preventDefault();_asSend();}"></textarea><button type="button" class="neo-btn-yellow" id="asSendBtn"' + (_as.busy ? ' disabled' : '') + ' onclick="_asSend()"><i class="fas fa-paper-plane mr-2"></i>Envoyer</button></div>'
                 + '<div style="font-size:11px;color:#777;margin-top:8px;">Ctrl + Entrée pour envoyer. Vos conversations sont enregistrées et visibles par vous seul. Un assistant peut se tromper : vérifiez avant d’agir ou d’envoyer.</div>';
             var ni = document.getElementById('asInput'); if (ni && kv) ni.value = kv;
@@ -4282,7 +4313,7 @@
         function _asPick(d) { _as.dept = d; _as.taskFor = null; _asRender(); _asLoadHist(d); }
         function _asReset() { _as.conv[_as.dept] = null; _as.taskFor = null; _asRender(); _asLoadHist(_as.dept); }
         async function _asOpen(id) {
-            try { var d = await _asApi('GET', '/api/admin/assistants/conversations/' + encodeURIComponent(id)); var c = d.conversation; _as.conv[c.dept] = { id: c.id, title: c.title, messages: (c.messages || []).map(function(m) { return { role: m.role, content: m.content }; }) }; _as.taskFor = null; _asRender(); }
+            try { var d = await _asApi('GET', '/api/admin/assistants/conversations/' + encodeURIComponent(id)); var c = d.conversation; _as.conv[c.dept] = { id: c.id, title: c.title, messages: (c.messages || []).map(function(m, i) { return { role: m.role, content: m.content, idx: i, fb: m.feedback ? m.feedback.rating : '' }; }) }; _as.taskFor = null; _asRender(); }
             catch (e) { alert('Ouverture impossible : ' + e.message); }
         }
         async function _asDelConv(id) {
@@ -4297,8 +4328,8 @@
             var dept = _as.dept, conv = _as.conv[dept] = _as.conv[dept] || { id: null, messages: [] };
             conv.messages.push({ role: 'user', content: text }); _as.busy = true; _as.taskFor = null; inp.value = ''; _asRender();
             try {
-                var d = await _asApi('POST', '/api/admin/assistants/' + encodeURIComponent(dept) + '/chat', { message: text, conversation_id: conv.id || undefined, context: _as.label || undefined });
-                conv.messages.push({ role: 'assistant', content: d.reply }); if (d.conversation_id) conv.id = d.conversation_id;
+                var d = await _asApi('POST', '/api/admin/assistants/' + encodeURIComponent(dept) + '/chat', { message: text, conversation_id: conv.id || undefined, context: _as.label || undefined, deep: _as.deep || undefined });
+                conv.messages.push({ role: 'assistant', content: d.reply, idx: d.reply_index, memo: d.memorized }); if (d.conversation_id) conv.id = d.conversation_id; if (d.memorized && d.memorized.length) _asLoadMem();
             } catch (e) { conv.messages.push({ role: 'assistant', content: 'Réponse impossible : ' + e.message, err: true }); }
             _as.busy = false; _asRender(); _asLoadHist(dept);
         }
@@ -4465,7 +4496,7 @@
             var done = _formationDone(), total = 0, n = 0, open = {};
             Array.prototype.forEach.call(box.querySelectorAll('details[open]'), function(x) { open[x.getAttribute('data-id')] = 1; });
             FORMATION.forEach(function(s) { s.todo.forEach(function(_, i) { total++; if (done[s.id + ':' + i]) n++; }); });
-            var h = '<div class="ph-card"><div class="ph-head"><b>Progression</b><span class="ph-pill ph-' + (n === total ? 'ok' : 'warn') + '">' + n + ' / ' + total + '</span></div>'
+            var h = '<div class="ph-card"><div class="ph-head"><b>Progression</b><span class="ph-pill ph-' + (n === total ? 'ok' : 'warn') + '">' + n + ' / ' + total + '</span><button type="button" class="todo-refresh" style="margin-left:auto;" onclick="_as.dept=\'mentor\';_asOpenDock()"><i class="fas fa-graduation-cap mr-2"></i>Parler au mentor</button></div>'
                 + '<div style="height:8px;background:#222;border-radius:8px;overflow:hidden;margin-top:8px;"><div style="height:100%;width:' + Math.round(n / total * 100) + '%;background:var(--genesis-yellow);"></div></div></div>'
                 + '<div class="trade-chips" style="margin:14px 0 0;">' + FORMATION_TRACKS.map(function(x) { return '<button type="button" class="trade-chip' + (_formationTrack === x[0] ? ' on' : '') + '" onclick="_formationSetTrack(\'' + x[0] + '\')">' + _escHtml(x[1]) + '</button>'; }).join('') + '</div>'
                 + '<div class="ph-card" style="margin-top:14px;"><div class="ph-head"><b>À faire en premier</b></div><div class="ph-list">'
