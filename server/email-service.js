@@ -1962,7 +1962,7 @@ async function sendPartnerIncidentApologyEmail(partner) {
         + '<li>Ouvrez l’application GENESIS et connectez-vous (si votre mot de passe ne fonctionne pas, touchez « Mot de passe oublié »).</li>'
         + '<li>Remettez votre profil à jour : photo de profil, numéro de téléphone, prestations, prix et photos de vos prestations, puis votre portfolio.</li>'
         + '<li>Il se peut que nous vous demandions de signer à nouveau le contrat de partenariat.</li></ul></div>'
-        + '<p style="' + p + '"><strong>À savoir :</strong> les comptes de nos clients n’ont pas été touchés. 12 clients sont aujourd’hui inscrits sur la plateforme et attendent de découvrir votre profil. Plus il sera complet, plus vite ils pourront vous trouver.</p>'
+        + '<p style="' + p + '"><strong>À savoir :</strong> les comptes de nos clients n’ont pas été touchés. Des clients sont déjà inscrits sur la plateforme et attendent de découvrir votre profil. Plus il sera complet, plus vite ils pourront vous trouver.</p>'
         + '<p style="' + p + '">Nous avons mis en place de meilleures protections, avec des sauvegardes régulières, pour que cela ne se reproduise pas.</p>'
         + _reminderButton(frontUrl + '/app.html#partner:profil', 'Compléter mon profil')
         + '<p style="' + p + '">Merci pour votre patience et votre confiance.<br>L’équipe FA GENESIS</p>'
