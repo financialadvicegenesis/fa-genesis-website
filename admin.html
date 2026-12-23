@@ -423,6 +423,31 @@
         .kpi-v { font-size: 30px; font-weight: 800; line-height: 1.1; margin-top: 6px; color: #fff; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
         .kpi-v.is-gold { color: var(--genesis-yellow); }
         .kpi-reset { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-radius: 10px; background: transparent; border: 1px solid #2a2a2a; color: #777; cursor: pointer; }
+        .gl-form { grid-template-columns: 1fr 160px 170px auto; }
+        .gl-form button { grid-column: auto !important; }
+        @media (max-width: 767px) { .gl-form { grid-template-columns: 1fr !important; } }
+        .as-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px; }
+        .as-card { text-align: left; background: #0f0f0f; border: 1px solid #262626; border-radius: 16px; padding: 14px 16px; cursor: pointer; font: inherit; color: #e0e0e0; min-height: 44px; }
+        .as-card:hover { border-color: rgba(255,215,0,.45); }
+        .as-card.on { border-color: var(--genesis-yellow); background: color-mix(in srgb, var(--genesis-yellow) 9%, #0f0f0f); }
+        .as-card i { color: var(--genesis-yellow); font-size: 18px; }
+        .as-card b { display: block; margin-top: 8px; font-size: 14px; }
+        .as-card span { display: block; margin-top: 4px; font-size: 12px; color: #999; line-height: 1.45; }
+        .as-msgs { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; max-height: 52vh; overflow-y: auto; padding-right: 4px; }
+        .as-msg { padding: 12px 14px; border-radius: 14px; font-size: 14px; line-height: 1.6; max-width: 92%; overflow-wrap: anywhere; }
+        .as-msg.user { align-self: flex-end; background: #1c1c1c; border: 1px solid #333; color: #f2f2f2; white-space: pre-wrap; }
+        .as-msg.assistant { align-self: flex-start; background: #121212; border: 1px solid #2a2a2a; color: #e6e6e6; }
+        .as-msg.assistant p { margin: 0 0 8px; } .as-msg.assistant ul { margin: 0 0 8px; padding-left: 20px; } .as-msg.assistant li { margin: 2px 0; }
+        .as-input { display: flex; gap: 10px; align-items: flex-end; }
+        .as-input textarea { flex: 1; min-width: 0; background: #151515; color: #e0e0e0; border: 1px solid #333; border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 14px; resize: vertical; min-height: 44px; }
+        .gl-card { background: #0f0f0f; border: 1px solid #262626; border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; }
+        .gl-top { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+        .gl-title { font-size: 14px; font-weight: 800; color: #f2f2f2; }
+        .gl-nums { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; margin: 8px 0; }
+        .gl-nums small { font-size: 14px; color: #888; font-weight: 600; }
+        .gl-bar { height: 10px; background: #222; border-radius: 10px; overflow: hidden; }
+        .gl-bar > div { height: 100%; border-radius: 10px; }
+        .gl-meta { font-size: 12px; color: #999; line-height: 1.6; margin-top: 8px; }
         .tk-form { display: grid; grid-template-columns: 1fr 190px 170px 160px; gap: 10px; margin-top: 10px; }
         .tk-form input, .tk-form select, .tk-form textarea { background: #151515; color: #e0e0e0; border: 1px solid #333; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14px; min-width: 0; }
         .tk-form textarea { grid-column: 1 / -1; resize: vertical; }
@@ -1476,12 +1501,18 @@
                     <span id="todoBadge" class="sidebar-badge" style="display:none;"></span>
                     <span id="healthDot" class="ph-dot" title="Santé de la plateforme" style="display:none;"></span>
                 </button>
+                <button class="sidebar-btn" data-section="objectifs" onclick="showSection('objectifs')">
+                    <i class="fas fa-bullseye"></i><span>Objectifs</span>
+                </button>
                 <button class="sidebar-btn" data-section="taches" onclick="showSection('taches')">
                     <i class="fas fa-square-check"></i><span>Tâches</span>
                     <span id="tachesBadge" class="sidebar-badge" style="display:none;"></span>
                 </button>
                 <button class="sidebar-btn" data-section="documents" onclick="showSection('documents')">
                     <i class="fas fa-folder-open"></i><span>Documents</span>
+                </button>
+                <button class="sidebar-btn" data-section="assistants" onclick="showSection('assistants')">
+                    <i class="fas fa-wand-magic-sparkles"></i><span>Assistants IA</span>
                 </button>
                 <button class="sidebar-btn" data-section="formation" onclick="showSection('formation')">
                     <i class="fas fa-book-open-reader"></i><span>Me former</span>
@@ -1568,6 +1599,7 @@
                     <div class="todo-list" id="todoList"></div>
                 </div>
 
+                <div id="goalsDash" class="ph-card" style="display:none;"></div>
                 <h2 class="dash-title"><i class="fas fa-heart-pulse"></i>État de la plateforme</h2>
                 <!-- Santé de la plateforme : GET /api/admin/health-overview (2026-12-23) -->
                 <div id="platformHealth" class="ph-card" aria-live="polite"><div class="ph-head"><b>Santé de la plateforme</b><span class="ph-sub">Chargement…</span></div></div>
@@ -2409,6 +2441,28 @@
                 <div id="docFilters" class="trade-chips" style="margin:14px 0;"></div>
                 <div id="docList" aria-live="polite"></div>
             </div>
+            <div id="objectifsSection" class="container mx-auto max-w-7xl" style="display: none;max-width:960px;">
+                <h2 class="text-3xl font-black mb-2"><i class="fas fa-bullseye mr-3"></i>OBJECTIFS</h2>
+                <div style="font-size:13px;color:#aaa;line-height:1.6;margin-bottom:14px;">Fixez un chiffre et une date. Le suivi se fait seul, à partir des vrais chiffres de la plateforme (comptes de test exclus).</div>
+                <div class="ph-card">
+                    <div class="ph-head"><b>Nouvel objectif</b></div>
+                    <div class="tk-form gl-form">
+                        <select id="goalMetric" aria-label="Indicateur"></select>
+                        <input type="number" id="goalTarget" min="1" step="any" placeholder="Valeur visée" aria-label="Valeur visée" onkeydown="if(event.key==='Enter')_goalAdd()">
+                        <input type="date" id="goalDeadline" aria-label="Date limite">
+                        <button type="button" class="neo-btn-yellow" style="grid-column:auto;" onclick="_goalAdd()"><i class="fas fa-plus mr-2"></i>Fixer</button>
+                    </div>
+                    <div id="goalMsg" style="font-size:12px;color:#f87171;margin-top:8px;"></div>
+                </div>
+                <div id="goalList" style="margin-top:14px;" aria-live="polite"></div>
+            </div>
+            <div id="assistantsSection" class="container mx-auto max-w-7xl" style="display: none;max-width:1100px;">
+                <h2 class="text-3xl font-black mb-2"><i class="fas fa-wand-magic-sparkles mr-3"></i>ASSISTANTS IA</h2>
+                <div style="font-size:13px;color:#aaa;line-height:1.6;margin-bottom:14px;">Un expert par service de l’entreprise. Chacun connaît votre situation réelle (totaux de la plateforme, objectifs, risques) et vous répond. Il conseille et rédige : vous relisez, vous décidez, vous envoyez.</div>
+                <div id="asNotice" class="ph-card" style="display:none;"></div>
+                <div id="asRoster" class="as-roster"></div>
+                <div id="asChat" class="ph-card" style="display:none;"></div>
+            </div>
             <div id="formationSection" class="container mx-auto max-w-7xl" style="display: none;max-width:896px;">
                 <h2 class="text-3xl font-black mb-2"><i class="fas fa-book-open-reader mr-3"></i>ME FORMER</h2>
                 <div style="font-size:13px;color:#aaa;line-height:1.6;margin-bottom:14px;">Le parcours complet d’un dirigeant, classé par domaine : de la stratégie à la technologie. Ces ressources aident à progresser ; aucune ne garantit un résultat. Cochez ce que vous avez compris : votre progression reste sur cet appareil.</div>
@@ -3248,6 +3302,10 @@
             if (tachesEl) tachesEl.style.display = 'none';
             var documentsEl = document.getElementById('documentsSection');
             if (documentsEl) documentsEl.style.display = 'none';
+            var objectifsEl = document.getElementById('objectifsSection');
+            if (objectifsEl) objectifsEl.style.display = 'none';
+            var assistantsEl = document.getElementById('assistantsSection');
+            if (assistantsEl) assistantsEl.style.display = 'none';
             if (supportEl) supportEl.style.display = 'none';
             if (prospectsEl) prospectsEl.style.display = 'none';
             if (campagnesEl) campagnesEl.style.display = 'none';
@@ -3296,6 +3354,12 @@
                 // loadModerationPanel est définie dans le <script> plus tardif du document (page
                 // atteignable par lien direct au chargement de showAdminPanel()).
                 _whenDefined('loadModerationPanel', function() { loadModerationPanel(); });
+            } else if (section === 'objectifs') {
+                if (objectifsEl) objectifsEl.style.display = 'block';
+                _loadGoals();
+            } else if (section === 'assistants') {
+                if (assistantsEl) assistantsEl.style.display = 'block';
+                _loadAssistants();
             } else if (section === 'documents') {
                 if (documentsEl) documentsEl.style.display = 'block';
                 _loadDocs();
@@ -4017,6 +4081,103 @@
               video: 'YouTube : « architecture web expliquée simplement », « dette technique expliquée »' }
         ];
         var FORMATION_FIRST = ['Faire valider par un avocat votre montage de paiement (GENESIS SAFE, portefeuilles, virements).', 'Faire évaluer l’incident du 22 décembre au regard de la notification CNIL (72 h).', 'Activer la double authentification sur tous vos comptes d’administration.'];
+        // Objectifs : /api/admin/goals (2026-12-23)
+        var _gl = { metrics: {}, goals: [], current: {} };
+        function _glFmt(metric, n) { var v = Number(n) || 0; return (metric === 'revenue' ? v.toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' €' : v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })); }
+        async function _glApi(method, body, id) {
+            var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+            var r = await fetch(API_BASE_URL + '/api/admin/goals' + (id ? '/' + encodeURIComponent(id) : ''), { method: method, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok }, body: body ? JSON.stringify(body) : undefined });
+            var d = await r.json().catch(function() { return {}; });
+            if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+            return d;
+        }
+        async function _loadGoals() {
+            try { var d = await _glApi('GET'); _gl.metrics = d.metrics || {}; _gl.goals = d.goals || []; _gl.current = d.current || {}; _glRender(); }
+            catch (e) { var l = document.getElementById('goalList'); if (l) l.innerHTML = '<p style="color:#f87171;">Chargement impossible : ' + _escHtml(e.message) + '</p>'; }
+        }
+        function _glCard(g, compact) {
+            var e = g.eval || {}, col = { done: '#34d399', on_track: '#34d399', behind: '#f87171', overdue: '#f87171', early: '#fbbf24' }[e.status] || '#fbbf24', m = g.metric;
+            var meta = e.status === 'done' ? 'Objectif atteint.' : (e.needed_per_week != null ? 'Il reste ' + _glFmt(m, e.remaining) + ' à atteindre en ' + (Math.round(e.weeks_left * 10) / 10) + ' semaine(s) : ' + _glFmt(m, e.needed_per_week) + ' par semaine.' : 'La date limite est passée.')
+                + (e.pace_per_week != null ? ' Rythme actuel : ' + _glFmt(m, e.pace_per_week) + ' par semaine.' : ' Le rythme sera calculé après 7 jours.');
+            return '<div class="gl-card"><div class="gl-top"><div class="gl-title">' + _escHtml((_gl.metrics[m] || {}).label || m) + '</div><span class="ph-pill" style="color:' + col + ';border-color:' + col + ';">' + _escHtml(e.label || '') + '</span></div>'
+                + '<div class="gl-nums">' + _glFmt(m, e.current) + ' <small>sur ' + _glFmt(m, g.target) + ' · d’ici le ' + _escHtml(g.deadline.split('-').reverse().join('/')) + '</small></div>'
+                + '<div class="gl-bar"><div style="width:' + (e.percent || 0) + '%;background:' + col + ';"></div></div><div class="gl-meta">' + _escHtml(meta) + '</div>'
+                + (compact ? '' : '<div style="margin-top:8px;"><button type="button" class="todo-refresh" onclick="_glDel(\'' + g.id + '\')">Supprimer cet objectif</button></div>') + '</div>';
+        }
+        function _glRender() {
+            var sel = document.getElementById('goalMetric');
+            if (sel && !sel.options.length) Object.keys(_gl.metrics).forEach(function(k) { var o = document.createElement('option'); o.value = k; o.textContent = _gl.metrics[k].label; sel.appendChild(o); });
+            var h = '<div class="ph-card"><div class="ph-head"><b>Où vous en êtes</b></div><div class="ph-list">' + Object.keys(_gl.metrics).map(function(k) { return '<div class="ph-row"><div class="ph-body"><span>' + _escHtml(_gl.metrics[k].label) + '</span><b style="font-size:18px;">' + _glFmt(k, _gl.current[k]) + '</b></div></div>'; }).join('') + '</div></div>';
+            h += _gl.goals.length ? _gl.goals.map(function(g) { return _glCard(g, false); }).join('') : '<p style="color:#888;font-size:13px;">Aucun objectif fixé. Choisissez un indicateur, une valeur et une date.</p>';
+            var l = document.getElementById('goalList'); if (l) l.innerHTML = h;
+            var dd = document.getElementById('goalsDash');
+            if (dd) {
+                dd.style.display = _gl.goals.length ? 'block' : 'none';
+                dd.innerHTML = '<div class="ph-head"><b>Objectifs</b><span class="ph-sub"><a href="#" onclick="showSection(\'objectifs\');return false;" style="color:var(--genesis-yellow);">Tout voir</a></span></div>' + _gl.goals.slice(0, 3).map(function(g) { return _glCard(g, true); }).join('');
+            }
+        }
+        async function _goalAdd() {
+            var msg = document.getElementById('goalMsg'); msg.textContent = '';
+            try { await _glApi('POST', { metric: document.getElementById('goalMetric').value, target: document.getElementById('goalTarget').value, deadline: document.getElementById('goalDeadline').value }); document.getElementById('goalTarget').value = ''; _loadGoals(); }
+            catch (e) { msg.textContent = e.message; }
+        }
+        async function _glDel(id) { if (!confirm('Supprimer cet objectif ?')) return; try { await _glApi('DELETE', null, id); _loadGoals(); } catch (e) { alert('Suppression impossible : ' + e.message); } }
+        // Assistants IA : /api/admin/assistants (2026-12-23). Conversations gardées dans la page seulement (non enregistrées).
+        var _as = { list: [], api: true, dept: null, convos: {}, busy: false };
+        async function _loadAssistants() {
+            try {
+                var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+                var r = await fetch(API_BASE_URL + '/api/admin/assistants', { headers: { 'Authorization': 'Bearer ' + tok } });
+                var d = await r.json().catch(function() { return {}; }); if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                _as.list = d.assistants || []; _as.api = !!d.api_key; if (!_as.dept && _as.list.length) _as.dept = _as.list[0].dept;
+                _asRender();
+            } catch (e) { document.getElementById('asRoster').innerHTML = '<p style="color:#f87171;">Chargement impossible : ' + _escHtml(e.message) + '</p>'; }
+        }
+        function _asFormat(s) {
+            var lines = _escHtml(s).split('\n'), out = '', inList = false;
+            lines.forEach(function(l) {
+                var li = /^\s*[-•*]\s+(.*)$/.exec(l) || /^\s*\d+[.)]\s+(.*)$/.exec(l);
+                if (li) { if (!inList) { out += '<ul>'; inList = true; } out += '<li>' + li[1] + '</li>'; }
+                else { if (inList) { out += '</ul>'; inList = false; } if (l.trim()) out += '<p>' + l + '</p>'; }
+            });
+            if (inList) out += '</ul>';
+            return out.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+        }
+        function _asRender() {
+            var nt = document.getElementById('asNotice');
+            nt.style.display = _as.api ? 'none' : 'block';
+            nt.innerHTML = '<div class="ph-head"><b>Clé API Claude à configurer</b></div><p style="font-size:13px;color:#ccc;line-height:1.6;margin:8px 0 0;">Les assistants ne répondront qu’une fois la variable ANTHROPIC_API_KEY ajoutée sur Render, avec du crédit sur la console Claude (facturation à part de votre abonnement). Vous pouvez déjà parcourir les assistants et leurs questions types.</p>';
+            document.getElementById('asRoster').innerHTML = _as.list.map(function(a) {
+                return '<button type="button" class="as-card' + (a.dept === _as.dept ? ' on' : '') + '" onclick="_asPick(\'' + a.dept + '\')"><i class="fas ' + a.icon + '"></i><b>' + _escHtml(a.name) + '</b><span>' + _escHtml(a.tagline) + '</span></button>';
+            }).join('');
+            var a = _as.list.find(function(x) { return x.dept === _as.dept; }), box = document.getElementById('asChat');
+            if (!a) { box.style.display = 'none'; return; }
+            var conv = _as.convos[a.dept] || [];
+            box.style.display = 'block';
+            box.innerHTML = '<div class="ph-head"><b>' + _escHtml(a.name) + '</b><span class="ph-sub">' + _escHtml(a.label) + '</span>' + (conv.length ? '<button type="button" class="todo-refresh" style="margin-left:auto;" onclick="_asReset()">Nouvelle conversation</button>' : '') + '</div>'
+                + (conv.length ? '' : '<div class="trade-chips" style="margin:10px 0;">' + a.starters.map(function(s, i) { return '<button type="button" class="trade-chip" onclick="_asStarter(' + i + ')">' + _escHtml(s) + '</button>'; }).join('') + '</div>')
+                + '<div class="as-msgs" id="asMsgs">' + conv.map(function(m) { return '<div class="as-msg ' + m.role + '">' + (m.role === 'assistant' ? _asFormat(m.content) : _escHtml(m.content)) + '</div>'; }).join('') + (_as.busy ? '<div class="as-msg assistant" style="color:#999;">Réflexion en cours…</div>' : '') + '</div>'
+                + '<div class="as-input"><textarea id="asInput" rows="2" maxlength="4000" placeholder="Posez votre question à cet expert…" aria-label="Votre message" onkeydown="if(event.key===\'Enter\' && (event.ctrlKey || event.metaKey)){event.preventDefault();_asSend();}"></textarea><button type="button" class="neo-btn-yellow" id="asSendBtn"' + (_as.busy ? ' disabled' : '') + ' onclick="_asSend()"><i class="fas fa-paper-plane mr-2"></i>Envoyer</button></div>'
+                + '<div style="font-size:11px;color:#777;margin-top:8px;">Ctrl + Entrée pour envoyer. Les conversations ne sont pas enregistrées. Un assistant peut se tromper : vérifiez avant d’agir ou d’envoyer.</div>';
+            var m = document.getElementById('asMsgs'); if (m) m.scrollTop = m.scrollHeight;
+        }
+        function _asPick(d) { _as.dept = d; _asRender(); }
+        function _asReset() { _as.convos[_as.dept] = []; _asRender(); }
+        function _asStarter(i) { var a = _as.list.find(function(x) { return x.dept === _as.dept; }); if (a && a.starters[i]) { _asRender(); document.getElementById('asInput').value = a.starters[i]; _asSend(); } }
+        async function _asSend() {
+            var inp = document.getElementById('asInput'); if (!inp || _as.busy) return;
+            var text = inp.value.trim(); if (!text) return;
+            var dept = _as.dept, conv = _as.convos[dept] = _as.convos[dept] || [];
+            conv.push({ role: 'user', content: text }); _as.busy = true; _asRender();
+            try {
+                var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+                var r = await fetch(API_BASE_URL + '/api/admin/assistants/' + encodeURIComponent(dept) + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok }, body: JSON.stringify({ messages: conv.map(function(m) { return { role: m.role, content: m.content }; }) }) });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.message || d.error || ('HTTP ' + r.status));
+                conv.push({ role: 'assistant', content: d.reply });
+            } catch (e) { conv.push({ role: 'assistant', content: 'Réponse impossible : ' + e.message }); }
+            _as.busy = false; _asRender();
+        }
         // Documents du dirigeant : /api/admin/documents (2026-12-23)
         var _dc = { docs: [], depts: {}, cats: {}, dept: 'all', used: 0, limit: 0, maxFile: 0 };
         function _docSize(n) { n = n || 0; return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' Ko' : (Math.round(n / 104857.6) / 10) + ' Mo'; }
@@ -4228,6 +4389,7 @@
             _loadPlatformHealth();
             _loadForesight();
             try { _loadTasks(); } catch (e) {}
+            try { _loadGoals(); } catch (e) {}
             try { _updateDashHero(); } catch (e) {}
             _loadWeeklyBrief();
             if (!window._todoTimer) window._todoTimer = setInterval(function() { if (document.visibilityState !== 'hidden') loadAdminTodo(); }, 60000);

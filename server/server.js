@@ -11941,6 +11941,82 @@ app.delete('/api/admin/tasks/:id', function(req, res) {
     if (list.length === n) return res.status(404).json({ error: 'Tâche introuvable.' });
     _saveAdminTasks(list); res.json({ ok: true });
 });
+// ── Objectifs du dirigeant et assistants IA par service (2026-12-23) ──
+var Goals = require('./goals');
+var Assistants = require('./assistants');
+var ADMIN_GOALS_FILE = path.join(DATA_DIR, 'admin_goals.json');
+function _loadAdminGoals() { try { if (fs.existsSync(ADMIN_GOALS_FILE)) { var j = JSON.parse(fs.readFileSync(ADMIN_GOALS_FILE, 'utf8')); if (Array.isArray(j)) return j; } } catch (e) {} return []; }
+function _saveAdminGoals(list) {
+    try { fs.writeFileSync(ADMIN_GOALS_FILE, JSON.stringify(list), 'utf8'); } catch (e) { console.error('[GOALS] Écriture:', e.message); }
+    persistentStore.persistToCloud('admin_goals', list).catch(function() {});
+}
+function _goalsView() {
+    var cur = Goals.measure(_growthSource()), now = Date.now();
+    return { current: cur, metrics: Goals.METRICS, goals: _loadAdminGoals().map(function(g) { return Object.assign({}, g, { eval: Goals.evaluate(g, cur[g.metric], now) }); }) };
+}
+app.get('/api/admin/goals', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try { res.set('Cache-Control', 'no-store'); res.json(Object.assign({ ok: true }, _goalsView())); } catch (e) { console.error('[GOALS]', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+app.post('/api/admin/goals', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var list = _loadAdminGoals();
+        if (list.length >= 50) return res.status(400).json({ error: 'Trop d’objectifs : supprimez les anciens.' });
+        var r = Goals.normalize(req.body || {}, Goals.measure(_growthSource()), Date.now());
+        if (r.error) return res.status(400).json({ error: r.error });
+        r.goal.id = 'GOAL-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+        list.push(r.goal); _saveAdminGoals(list);
+        res.json({ ok: true, goal: r.goal });
+    } catch (e) { console.error('[GOALS]', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+app.delete('/api/admin/goals/:id', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var list = _loadAdminGoals(), n = list.length;
+    list = list.filter(function(g) { return g.id !== req.params.id; });
+    if (list.length === n) return res.status(404).json({ error: 'Objectif introuvable.' });
+    _saveAdminGoals(list); res.json({ ok: true });
+});
+// Point de situation donné aux assistants : TOTAUX seulement (aucun nom, e-mail ni identifiant).
+async function _assistantSnapshot() {
+    var lines = [], src = _growthSource(), eur = function(n) { return (Math.round(n * 100) / 100).toFixed(2).replace('.', ',') + ' €'; };
+    var cur = Goals.measure(src);
+    lines.push('Total : ' + cur.clients + ' client(s) inscrit(s), ' + cur.partners + ' prestataire(s) actif(s), ' + cur.orders + ' commande(s) payée(s), ' + eur(cur.revenue) + ' payés par les clients.');
+    try {
+        var m = await _briefMetrics(), c = m.current || {};
+        lines.push('7 derniers jours : ' + c.new_clients + ' nouveau(x) client(s), ' + c.new_partners + ' nouveau(x) prestataire(s), ' + c.orders_paid + ' commande(s) payée(s), ' + eur(c.revenue_eur || 0) + ', ' + c.quotes_requested + ' demande(s) de devis, ' + c.refunds + ' remboursement(s), ' + c.incidents_critical + ' incident(s) critique(s).');
+    } catch (e) {}
+    try { _goalsView().goals.forEach(function(g) { lines.push('Objectif « ' + Goals.METRICS[g.metric].label + ' » : ' + g.eval.current + ' sur ' + g.target + ' d’ici le ' + g.deadline + ' (' + g.eval.percent + ' %, ' + g.eval.label.toLowerCase() + ').'); }); } catch (e) {}
+    try {
+        var tasks = _loadAdminTasks().filter(function(x) { return x.status !== 'done'; }), today = new Date().toISOString().slice(0, 10);
+        lines.push('Tâches du dirigeant en cours : ' + tasks.length + ' (dont ' + tasks.filter(function(x) { return x.due && x.due < today; }).length + ' en retard).');
+    } catch (e) {}
+    try { var fr = _foresightReport().risks.slice(0, 5); if (fr.length) lines.push('Risques à anticiper : ' + fr.map(function(r) { return r.title; }).join(' ; ') + '.'); } catch (e) {}
+    try { var mo = _moneyReport(); lines.push('Argent dû aux prestataires : ' + eur(mo.owed_available + mo.owed_pending) + (mo.findings.length ? ' ; anomalies : ' + mo.findings.map(function(f) { return f.title; }).join(' ; ') : ' ; aucune anomalie') + '.'); } catch (e) {}
+    return { lines: lines };
+}
+app.get('/api/admin/assistants', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    res.json({ ok: true, assistants: Assistants.list(), api_key: !!process.env.ANTHROPIC_API_KEY });
+});
+var _assistantCalls = [];
+app.post('/api/admin/assistants/:dept/chat', async function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var dept = req.params.dept;
+    if (!Assistants.ROLES[dept]) return res.status(404).json({ error: 'Assistant inconnu.' });
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: 'no_api_key', message: 'La clé API Claude n’est pas configurée sur Render (variable ANTHROPIC_API_KEY).' });
+    var msgs = Assistants.cleanMessages((req.body || {}).messages);
+    if (!msgs) return res.status(400).json({ error: 'Écrivez un message.' });
+    var now = Date.now(); _assistantCalls = _assistantCalls.filter(function(t) { return now - t < 3600000; });
+    if (_assistantCalls.length >= 40) return res.status(429).json({ error: 'Limite atteinte : 40 messages par heure. Réessayez plus tard.' });
+    _assistantCalls.push(now);
+    try {
+        var snap = await _assistantSnapshot();
+        var r = await aiService.chatAssistant(Assistants.systemPrompt(dept, snap, now), msgs);
+        if (!r.success) return res.status(502).json({ error: r.error || 'Réponse impossible.' });
+        res.json({ ok: true, reply: r.text });
+    } catch (e) { console.error('[ASSISTANTS]', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
 var ADMIN_HEALTH_FILE = path.join(DATA_DIR, 'admin_health.json');
 function _loadHealthState() {
     try { if (fs.existsSync(ADMIN_HEALTH_FILE)) { var j = JSON.parse(fs.readFileSync(ADMIN_HEALTH_FILE, 'utf8')); var s = Array.isArray(j) ? j[0] : j; if (s && typeof s === 'object') return s; } } catch (e) {}

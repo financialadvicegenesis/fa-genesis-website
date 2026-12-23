@@ -269,6 +269,33 @@ function draftLinkedInMessage(systemPrompt, userContent) {
 }
 
 // ============================================================
+// ASSISTANTS DU DIRIGEANT (admin › Assistants IA, 2026-12-23) : conversation avec un expert par service.
+// Texte libre, plusieurs tours ; le point de situation (totaux seulement) est dans la consigne système.
+// ============================================================
+var ASSISTANT_MODEL = 'claude-opus-5-5';
+function chatAssistant(systemPrompt, messages) {
+    var client = _getAnthropicClient();
+    if (!client) return Promise.resolve({ success: false, unavailable: true, error: 'Clé API Claude absente (variable ANTHROPIC_API_KEY sur Render).' });
+    var params = { model: ASSISTANT_MODEL, max_tokens: 2500, output_config: { effort: 'medium' }, system: systemPrompt, messages: messages };
+    var opts = { timeout: 85000 };
+    return client.beta.messages.create(Object.assign({ betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, params), opts)
+    .catch(function(err) {
+        if (Anthropic && err instanceof Anthropic.BadRequestError) return client.messages.create(params, opts);
+        throw err;
+    }).then(function(response) {
+        if (response.stop_reason === 'refusal') return { success: false, error: 'Le modèle a refusé de répondre à cette demande.' };
+        var text = (response.content || []).filter(function(b) { return b.type === 'text'; }).map(function(b) { return b.text; }).join('').trim();
+        if (!text) return { success: false, error: 'Réponse vide, réessayez.' };
+        return { success: true, text: text, model: response.model };
+    }).catch(function(err) {
+        var label = '';
+        if (Anthropic && err instanceof Anthropic.RateLimitError) label = 'Limite de débit atteinte, réessayez dans un instant : ';
+        else if (Anthropic && err instanceof Anthropic.APIError && err.status) label = 'API ' + err.status + ' : ';
+        return { success: false, error: label + ((err && err.message) || String(err)) };
+    });
+}
+
+// ============================================================
 // VIGIE GENESIS (admin › Technique › Vigie, 2026-12-20) : explique UN incident technique
 // (données anonymisées par vigie.js). Diagnostic seulement, jamais d'action. Lancée en tâche de
 // fond (délai Cloudflare de 100 s) ; effort « medium », réflexion adaptative, sortie structurée.
@@ -315,5 +342,6 @@ module.exports = {
     draftContactReply: draftContactReply,
     analyzeGrowth: analyzeGrowth,
     draftLinkedInMessage: draftLinkedInMessage,
-    analyzeIncident: analyzeIncident
+    analyzeIncident: analyzeIncident,
+    chatAssistant: chatAssistant
 };

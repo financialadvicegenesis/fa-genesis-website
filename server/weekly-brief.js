@@ -111,4 +111,4 @@ function userContent(m) {
         '\n\nFais le bilan de la semaine pour le dirigeant.';
 }
 
-module.exports = { metrics: metrics, highlights: highlights, windowStats: windowStats, BRIEF_SCHEMA: BRIEF_SCHEMA, cleanBrief: cleanBrief, systemPrompt: systemPrompt, userContent: userContent };
+module.exports = { paid: _paid, amount: _amount, cancelled: _cancelled, metrics: metrics, highlights: highlights, windowStats: windowStats, BRIEF_SCHEMA: BRIEF_SCHEMA, cleanBrief: cleanBrief, systemPrompt: systemPrompt, userContent: userContent };

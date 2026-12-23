@@ -87,6 +87,8 @@ var COLLECTIONS = [
     'admin_tasks',
     // Documents du dirigeant (métadonnées ; les fichiers sont dans le bucket GridFS admin_documents)
     'admin_documents',
+    // Objectifs du dirigeant (admin)
+    'admin_goals',
     // Notifications programmées pour plus tard (avant : fichier local, perdues à chaque redéploiement)
     'scheduled_notifs',
     // Équivalences de métiers validées par l'admin (GENESIS DEMAND INTELLIGENCE, 2026-12-20)
