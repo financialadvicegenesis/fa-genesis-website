@@ -2397,6 +2397,7 @@
                     <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_relinkPreview(this)"><i class="fas fa-link mr-1"></i>Relier ce qui reste sur MongoDB aux prestataires</button>
                     <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_draftsPreview(this)"><i class="fas fa-tags mr-1"></i>Retrouver les prestations d’après les commandes</button>
                     <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_loadRestoredCategories(this)"><i class="fas fa-user-tag mr-1"></i>Classer particulier / entreprise</button>
+                    <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_apologyPreview(this)"><i class="fas fa-envelope mr-1"></i>Message d’excuses aux prestataires</button>
                     <div id="restoredOut" style="margin-top:12px;font-size:12px;color:#e0e0e0;"></div>
                 </div>
                 <div>
@@ -3438,6 +3439,31 @@
                 if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
                 out.innerHTML = '<p style="color:#34d399;"><b>' + d.services + ' prestation(s) créée(s)</b> pour ' + d.partners + ' prestataire(s), inactives jusqu’à vérification par le prestataire.</p>';
             } catch (e) { if (btn) btn.disabled = false; out.textContent = 'Création impossible : ' + e.message; }
+        }
+        async function _apologyPreview(btn) {
+            var out = document.getElementById('restoredOut');
+            if (!out) return;
+            out.textContent = 'Chargement…';
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/incident-apology');
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                var h = '<p style="margin:0 0 6px;"><b>' + d.to_send + ' prestataire(s) à prévenir</b> · ' + d.already_sent + ' déjà prévenu(s). Rien n’est envoyé tant que vous ne confirmez pas.</p>'
+                    + '<p style="margin:0 0 6px;color:#aaa;">E-mail : « ' + _escHtml(d.subject) + ' »<br>Notification : « ' + _escHtml(d.push.title) + ' — ' + _escHtml(d.push.body) + ' »</p>';
+                (d.recipients || []).forEach(function(a) { h += '<div style="padding:3px 0;border-top:1px solid #333;">' + _escHtml(a.name || '—') + ' · ' + _escHtml(a.email || '') + '</div>'; });
+                if (d.to_send) h += '<button type="button" class="neo-btn-yellow" style="margin-top:10px;padding:10px 18px;" onclick="_apologySend(this, ' + d.to_send + ')">Envoyer à ' + d.to_send + ' prestataire(s)</button>';
+                out.innerHTML = h;
+            } catch (e) { out.textContent = 'Impossible : ' + e.message; }
+        }
+        async function _apologySend(btn, n) {
+            if (!confirm('Envoyer maintenant l’e-mail d’excuses et la notification à ' + n + ' prestataire(s) ? Cette action est définitive.')) return;
+            btn.disabled = true;
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/incident-apology/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'OUI' }) });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                document.getElementById('restoredOut').innerHTML = '<p style="color:#34d399;"><b>' + d.sent + ' message(s) envoyé(s).</b>' + (d.failed ? ' ' + d.failed + ' échec(s) : relancez pour réessayer.' : '') + '</p>';
+            } catch (e) { btn.disabled = false; alert('Envoi impossible : ' + e.message); }
         }
         async function _loadRestoredCategories(btn) {
             var out = document.getElementById('restoredOut');

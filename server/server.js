@@ -11698,6 +11698,43 @@ app.post('/api/admin/partners/restored/categories', function(req, res) {
         res.json({ ok: true, updated: done });
     } catch (e) { console.error('[ADMIN] restored categories:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
 });
+// Excuses aux prestataires après l'incident de données (2026-12-22, texte validé). Aucun envoi automatique : l'admin
+// voit d'abord le texte et le nombre de destinataires, puis confirme. Un seul envoi par prestataire
+// (incident_apology_sent_at), marqué seulement après le succès de l'e-mail ; un échec peut être relancé.
+function _apologyRecipients() {
+    return loadPartners().filter(function(p) { return p && p.email && p.accountStatus !== 'deactivated' && !p.is_test && !p.deleted && !Showcase.isShowcasePartner(p); });
+}
+var APOLOGY_PUSH = { title: 'Toutes nos excuses', body: 'Nos serveurs ont buggé. Vos photos ont été perdues : remettez votre profil à jour dans l’app.' };
+app.get('/api/admin/partners/incident-apology', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var list = _apologyRecipients();
+    var todo = list.filter(function(p) { return !p.incident_apology_sent_at; });
+    res.json({ ok: true, total: list.length, already_sent: list.length - todo.length, to_send: todo.length,
+        push: APOLOGY_PUSH, subject: 'Toutes nos excuses : votre profil GENESIS est à compléter à nouveau',
+        recipients: todo.map(function(p) { return { id: p.id, name: ((p.prenom || '') + ' ' + (p.nom || '')).trim() || p.company || '', email: p.email }; }) });
+});
+var _apologyRunning = false;
+app.post('/api/admin/partners/incident-apology/send', async function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    if (!req.body || req.body.confirm !== 'OUI') return res.status(400).json({ error: 'Confirmation requise.' });
+    if (_apologyRunning) return res.status(409).json({ error: 'Un envoi est déjà en cours.' });
+    _apologyRunning = true;
+    var sent = 0, failed = 0;
+    try {
+        var todo = _apologyRecipients().filter(function(p) { return !p.incident_apology_sent_at; });
+        for (var i = 0; i < todo.length; i++) {
+            var pt = todo[i], r;
+            try { r = await emailService.sendPartnerIncidentApologyEmail(pt); } catch (e) { r = { success: false }; }
+            if (!r || r.success === false) { failed++; continue; }
+            var all = loadPartners(), px = all.find(function(x) { return x.id === pt.id; });
+            if (px) { px.incident_apology_sent_at = new Date().toISOString(); savePartners(all); }
+            notifyUser(pt.email, 'partner', 'incident_apology', APOLOGY_PUSH.title, APOLOGY_PUSH.body, '#partner:profil');
+            sent++;
+        }
+        res.json({ ok: true, sent: sent, failed: failed });
+    } catch (e) { console.error('[ADMIN] incident apology:', e.message); res.status(500).json({ error: 'Erreur serveur', sent: sent, failed: failed }); }
+    finally { _apologyRunning = false; }
+});
 app.post('/api/admin/partners/restored/mark-verified', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
     try {
@@ -28330,7 +28367,7 @@ async function processCommissionKeptNotice() {
     _keptRunning = true;
     var sent = 0;
     try {
-        var todo = loadPartners().filter(function(p) { return p && p.email && (p.contract_signed || p.accountStatus === 'active') && p.accountStatus !== 'deactivated' && !p.is_test && !p.deleted && !Showcase.isShowcasePartner(p) && !p.commission_kept_sent_at; });
+        var todo = loadPartners().filter(function(p) { return p && p.email && (p.contract_signed || p.accountStatus === 'active') && p.accountStatus !== 'deactivated' && !p.is_test && !p.deleted && !Showcase.isShowcasePartner(p) && !p.commission_kept_sent_at && (!p.restored_at || p.incident_apology_sent_at); });
         for (var i = 0; i < todo.length; i++) {
             var pt = todo[i], r;
             try { r = await emailService.sendPartnerCommissionKeptEmail(pt); } catch (e) { r = { success: false }; }

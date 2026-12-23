@@ -1949,6 +1949,26 @@ async function sendPartnerCommissionKeptEmail(partner) {
         + _reminderFooter();
     return _sendPartnerMail(partner, 'Votre commission GENESIS reste à 5 %', 'Votre commission reste à 5 %', content, 'Email commission maintenue');
 }
+// Excuses après l'incident de données du 2026-12-22 (texte validé par FA GENESIS, cause formulée sans chiffre ni détail technique).
+async function sendPartnerIncidentApologyEmail(partner) {
+    const frontUrl = process.env.FRONT_URL || 'https://fagenesis.com';
+    const p = 'margin: 0 0 18px 0; font-size: 16px; color: #333333; line-height: 1.6;';
+    const content = '<p style="' + p + '">Bonjour ' + escapeHtml(partner.prenom || '') + ',</p>'
+        + '<p style="' + p + '">Nous vous écrivons pour vous présenter nos excuses sincères.</p>'
+        + '<p style="' + p + '">Nos serveurs n’étaient pas dimensionnés pour la croissance de la plateforme et ils ont connu un bug. Nous avons dû passer sur de nouveaux serveurs, plus robustes. Malheureusement, l’ancien serveur n’a pas pu conserver les photos et les vidéos, notamment celles de votre profil, de vos prestations et de votre portfolio. Nous sommes vraiment désolés pour la gêne occasionnée.</p>'
+        + '<div style="background-color: #FFF9E6; border-left: 4px solid #FFD700; padding: 18px 20px; margin: 22px 0; border-radius: 8px;">'
+        + '<p style="margin: 0 0 12px 0; font-weight: 700; color: #000; font-size: 16px;">Ce que nous vous demandons :</p>'
+        + '<ul style="margin: 0; padding-left: 20px; font-size: 15px; color: #333333; line-height: 1.7;">'
+        + '<li>Ouvrez l’application GENESIS et connectez-vous (si votre mot de passe ne fonctionne pas, touchez « Mot de passe oublié »).</li>'
+        + '<li>Remettez votre profil à jour : photo de profil, numéro de téléphone, prestations, prix et photos de vos prestations, puis votre portfolio.</li>'
+        + '<li>Il se peut que nous vous demandions de signer à nouveau le contrat de partenariat.</li></ul></div>'
+        + '<p style="' + p + '"><strong>À savoir :</strong> les comptes de nos clients n’ont pas été touchés. 12 clients sont aujourd’hui inscrits sur la plateforme et attendent de découvrir votre profil. Plus il sera complet, plus vite ils pourront vous trouver.</p>'
+        + '<p style="' + p + '">Nous avons mis en place de meilleures protections, avec des sauvegardes régulières, pour que cela ne se reproduise pas.</p>'
+        + _reminderButton(frontUrl + '/app.html#partner:profil', 'Compléter mon profil')
+        + '<p style="' + p + '">Merci pour votre patience et votre confiance.<br>L’équipe FA GENESIS</p>'
+        + _reminderFooter();
+    return _sendPartnerMail(partner, 'Toutes nos excuses : votre profil GENESIS est à compléter à nouveau', 'Toutes nos excuses', content, 'Email excuses incident');
+}
 async function sendPartnerVerificationReminderEmail(partner, o) {
     o = o || {};
     const frontUrl = process.env.FRONT_URL || 'https://fagenesis.com';
@@ -3070,6 +3090,7 @@ module.exports = {
     sendPartnerVerificationReminderEmail,
     sendPartnerCommissionNoticeEmail,
     sendPartnerCommissionKeptEmail,
+    sendPartnerIncidentApologyEmail,
     sendPartnerProfileReminderEmail,
     sendPartnerImageRejectedEmail,
     htmlToText,
