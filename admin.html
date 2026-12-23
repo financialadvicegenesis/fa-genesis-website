@@ -426,19 +426,28 @@
         .gl-form { grid-template-columns: 1fr 160px 170px auto; }
         .gl-form button { grid-column: auto !important; }
         @media (max-width: 767px) { .gl-form { grid-template-columns: 1fr !important; } }
-        .as-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-bottom: 14px; }
-        .as-card { text-align: left; background: #0f0f0f; border: 1px solid #262626; border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; font: inherit; color: #e0e0e0; min-height: 44px; }
+        .as-fab { position: fixed; right: 20px; bottom: 20px; z-index: 60; display: flex; align-items: center; gap: 8px; background: var(--genesis-yellow); color: #000; border: 0; border-radius: 999px; padding: 0 18px; min-height: 48px; font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+        .as-panel { position: fixed; top: 57px; right: 0; bottom: 0; width: min(440px, 100vw); z-index: 90; background: #0b0b0b; border-left: 1px solid #2a2a2a; border-top-left-radius: 18px; display: flex; flex-direction: column; box-shadow: -12px 0 40px rgba(0,0,0,.5); }
+        .as-phead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px 12px 18px; border-bottom: 1px solid #1f1f1f; font-size: 14px; }
+        .as-pclose { width: 44px; height: 44px; border-radius: 12px; background: transparent; border: 1px solid #333; color: #ccc; cursor: pointer; }
+        .as-pclose:hover { border-color: rgba(255,215,0,.5); color: #fff; }
+        .as-notice { margin: 10px 14px 0; padding: 10px 12px; border: 1px solid #3a3a3a; border-radius: 12px; font-size: 12px; color: #ccc; line-height: 1.55; }
+        .as-roster { display: flex; gap: 6px; overflow-x: auto; padding: 10px 14px 0; flex: 0 0 auto; }
+        .as-roster:empty { display: none; }
+        .as-chat { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px 14px; display: flex; flex-direction: column; }
+        .as-card { flex: 0 0 auto; text-align: left; background: #0f0f0f; border: 1px solid #262626; border-radius: 12px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; color: #e0e0e0; min-height: 44px; white-space: nowrap; }
         .as-card:hover { border-color: rgba(255,215,0,.45); }
         .as-card.on { border-color: var(--genesis-yellow); background: color-mix(in srgb, var(--genesis-yellow) 9%, #0f0f0f); }
-        .as-card i { color: var(--genesis-yellow); font-size: 18px; }
-        .as-card b { display: block; font-size: 13px; line-height: 1.3; }
+        .as-card i { color: var(--genesis-yellow); font-size: 14px; }
+        .as-card b { font-size: 12px; }
         .as-card span { display: none; }
-        .as-msgs { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; max-height: 52vh; overflow-y: auto; padding-right: 4px; }
+        @media (max-width: 767px) { .as-panel { top: 0; width: 100vw; border-radius: 0; border-left: 0; z-index: 10050; } .as-fab { bottom: calc(76px + env(safe-area-inset-bottom)); right: 14px; } }
+        .as-msgs { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; flex: 1 0 auto; padding-right: 4px; }
         .as-msg { padding: 12px 14px; border-radius: 14px; font-size: 14px; line-height: 1.6; max-width: 92%; overflow-wrap: anywhere; }
         .as-msg.user { align-self: flex-end; background: #1c1c1c; border: 1px solid #333; color: #f2f2f2; white-space: pre-wrap; }
         .as-msg.assistant { align-self: flex-start; background: #121212; border: 1px solid #2a2a2a; color: #e6e6e6; }
         .as-msg.assistant p { margin: 0 0 8px; } .as-msg.assistant ul { margin: 0 0 8px; padding-left: 20px; } .as-msg.assistant li { margin: 2px 0; }
-        .as-input { display: flex; gap: 10px; align-items: flex-end; }
+        .as-input { display: flex; gap: 10px; align-items: flex-end; position: sticky; bottom: -14px; background: #0b0b0b; padding: 8px 0 4px; }
         .as-hist { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
         .as-hrow { display: flex; gap: 8px; align-items: center; }
         .as-hopen { flex: 1; min-width: 0; text-align: left; background: #0f0f0f; border: 1px solid #262626; border-radius: 12px; padding: 10px 12px; color: #ddd; font: inherit; font-size: 13px; cursor: pointer; min-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1525,9 +1534,6 @@
                 <button class="sidebar-btn" data-section="documents" onclick="showSection('documents')">
                     <i class="fas fa-folder-open"></i><span>Documents</span>
                 </button>
-                <button class="sidebar-btn" data-section="assistants" onclick="showSection('assistants')">
-                    <i class="fas fa-wand-magic-sparkles"></i><span>Assistants IA</span>
-                </button>
                 <button class="sidebar-btn" data-section="formation" onclick="showSection('formation')">
                     <i class="fas fa-book-open-reader"></i><span>Me former</span>
                 </button>
@@ -2470,13 +2476,6 @@
                 </div>
                 <div id="goalList" style="margin-top:14px;" aria-live="polite"></div>
             </div>
-            <div id="assistantsSection" class="container mx-auto max-w-7xl" style="display: none;max-width:1100px;">
-                <h2 class="text-3xl font-black mb-2"><i class="fas fa-wand-magic-sparkles mr-3"></i>ASSISTANTS IA</h2>
-                <div style="font-size:13px;color:#aaa;line-height:1.6;margin-bottom:14px;">Un expert par service de l’entreprise. Chacun connaît votre situation réelle (totaux de la plateforme, objectifs, risques) et vous répond. Il conseille et rédige : vous relisez, vous décidez, vous envoyez.</div>
-                <div id="asNotice" class="ph-card" style="display:none;"></div>
-                <div id="asRoster" class="as-roster"></div>
-                <div id="asChat" class="ph-card" style="display:none;"></div>
-            </div>
             <div id="formationSection" class="container mx-auto max-w-7xl" style="display: none;max-width:896px;">
                 <h2 class="text-3xl font-black mb-2"><i class="fas fa-book-open-reader mr-3"></i>ME FORMER</h2>
                 <div style="font-size:13px;color:#aaa;line-height:1.6;margin-bottom:14px;">Le parcours complet d’un dirigeant, classé par domaine : de la stratégie à la technologie. Ces ressources aident à progresser ; aucune ne garantit un résultat. Cochez ce que vous avez compris : votre progression reste sur cet appareil.</div>
@@ -2823,6 +2822,14 @@
         </div>
     </div>
 
+    <!-- Expert IA du service (intégré à chaque service, sans section dédiée) -->
+    <button type="button" id="asFab" class="as-fab" style="display:none;" onclick="_asOpenDock()" aria-label="Ouvrir l’expert IA de ce service"><i class="fas fa-wand-magic-sparkles"></i><span id="asFabLabel">Expert IA</span></button>
+    <aside id="asPanel" class="as-panel" style="display:none;" role="dialog" aria-label="Expert IA du service">
+        <div class="as-phead"><b id="asPTitle">Expert IA</b><button type="button" class="as-pclose" onclick="_asCloseDock()" aria-label="Fermer"><i class="fas fa-xmark"></i></button></div>
+        <div id="asNotice" class="as-notice" style="display:none;"></div>
+        <div id="asRoster" class="as-roster"></div>
+        <div id="asChat" class="as-chat"></div>
+    </aside>
     <!-- TOAST ACTUALITÉ -->
     <div id="actu-toast" style="position:fixed;bottom:28px;right:28px;z-index:9999;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;font-family:'Unbounded',cursive;font-size:12px;font-weight:900;letter-spacing:.5px;padding:14px 22px;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.5);display:flex;align-items:center;gap:10px;opacity:0;pointer-events:none;transition:opacity .4s;"><i class="fas fa-circle-check"></i> Actualité enregistrée !</div>
 
@@ -3318,8 +3325,6 @@
             if (documentsEl) documentsEl.style.display = 'none';
             var objectifsEl = document.getElementById('objectifsSection');
             if (objectifsEl) objectifsEl.style.display = 'none';
-            var assistantsEl = document.getElementById('assistantsSection');
-            if (assistantsEl) assistantsEl.style.display = 'none';
             if (supportEl) supportEl.style.display = 'none';
             if (prospectsEl) prospectsEl.style.display = 'none';
             if (campagnesEl) campagnesEl.style.display = 'none';
@@ -3371,9 +3376,6 @@
             } else if (section === 'objectifs') {
                 if (objectifsEl) objectifsEl.style.display = 'block';
                 _loadGoals();
-            } else if (section === 'assistants') {
-                if (assistantsEl) assistantsEl.style.display = 'block';
-                _loadAssistants();
             } else if (section === 'documents') {
                 if (documentsEl) documentsEl.style.display = 'block';
                 _loadDocs();
@@ -3412,6 +3414,7 @@
                 : ((section === 'ptn-particuliers' || section === 'ptn-entreprises') ? 'partenaires' : section);
             var activeSidebarBtn = document.querySelector('.sidebar-btn[data-section="' + _navKey + '"]');
             if (activeSidebarBtn) activeSidebarBtn.classList.add('sidebar-active');
+            try { _asDockUpdate(section, activeSidebarBtn); } catch (e) {}
         }
 
 
@@ -4092,7 +4095,37 @@
             { id: 'produit', track: 'technologie', icon: 'fa-cubes', title: 'Produit et technologie pour dirigeant', why: 'Vous n’avez pas à coder, mais à savoir poser les bonnes questions à ceux qui construisent, et à reconnaître une dette technique avant qu’elle coûte cher.',
               todo: ['Comprendre en gros l’architecture de GENESIS : site, application, serveur, base de données, paiements.', 'Savoir ce qu’est une dette technique et pourquoi elle ralentit les nouveautés.', 'Exiger un essai de restauration des sauvegardes et le suivre.', 'Distinguer ce qui doit être sur mesure de ce qu’un service tiers fait mieux.', 'Poser la question « que se passe-t-il si ce service tombe en panne ? » pour chaque dépendance.'],
               res: [['Inspired (Marty Cagan)', '', 'Livre : bâtir un produit que les clients veulent'], ['The Phoenix Project (Gene Kim et autres)', '', 'Roman : comprendre l’informatique d’une entreprise'], ['Designing Data-Intensive Applications (Martin Kleppmann)', '', 'Livre : comment fiabiliser les données (niveau avancé)']],
-              video: 'YouTube : « architecture web expliquée simplement », « dette technique expliquée »' }
+              video: 'YouTube : « architecture web expliquée simplement », « dette technique expliquée »' },
+            { id: 'rhetorique', track: 'batisseurs', icon: 'fa-microphone-lines', title: 'Rhétorique : parler pour convaincre', why: 'Un dirigeant vend en permanence : sa vision aux talents, sa plateforme aux investisseurs, ses règles aux prestataires. La parole se travaille comme un muscle.',
+              todo: ['Structurer toute prise de parole en quatre temps : accroche, enjeu, solution, appel à l’action. Tenir en trois minutes.', 'Maîtriser les trois leviers d’Aristote : la crédibilité (ethos), la logique (logos) et l’émotion (pathos).', 'Chaque semaine, enregistrer trois minutes de présentation de GENESIS, se réécouter, corriger un seul défaut à la fois (tics, rythme, silences).', 'Expliquer une idée complexe avec des mots simples, un exemple et deux ou trois idées répétées : observez comment Jensen Huang le fait dans ses présentations (tableau, exemples concrets).', 'Raconter une histoire vraie de client ou de prestataire (sans donnée personnelle) plutôt qu’aligner des fonctionnalités.', 'Rejoindre un club d’éloquence pour parler devant du public chaque mois.'],
+              res: [['Toastmasters International : clubs d’éloquence', 'https://www.toastmasters.org/', 'Organisation officielle'], ['Rhétorique (Aristote)', '', 'Livre fondateur : persuader par la crédibilité, la logique et l’émotion'], ['Talk Like TED (Carmine Gallo)', '', 'Livre : ce que font les grands orateurs'], ['Resonate (Nancy Duarte)', '', 'Livre : structurer une présentation comme une histoire'], ['Influence (Robert Cialdini)', '', 'Livre : les ressorts de la persuasion']],
+              video: 'YouTube : « Jensen Huang Stanford », « Steve Jobs keynote iPhone 2007 », « Simon Sinek start with why »',
+              coach: [['Pitch de 3 minutes à un investisseur sceptique', 'Entraîne-moi à pitcher GENESIS à un investisseur sceptique en 3 minutes. Joue l’investisseur, pose-moi des questions difficiles, puis note-moi.'], ['Discours d’accroche pour recruter des prestataires', 'Aide-moi à écrire et à répéter un discours de 2 minutes pour convaincre un prestataire talentueux de rejoindre GENESIS. Joue le prestataire hésitant.']] },
+            { id: 'negociation', track: 'batisseurs', icon: 'fa-handshake', title: 'Négociation', why: 'Chaque prestataire, partenaire, fournisseur et investisseur est une négociation. On négocie surtout avant la table : par la préparation et par la qualité de sa meilleure alternative.',
+              todo: ['Préparer chaque négociation par écrit : objectif, limite à ne pas franchir, meilleure alternative si l’accord échoue.', 'Poser la première offre quand vous maîtrisez les chiffres (ancrage), et justifier chaque concession par une contrepartie.', 'Poser des questions ouvertes (« comment », « qu’est-ce qui ») et reformuler la phrase de l’autre avant de répondre.', 'Chercher les intérêts de l’autre derrière sa position : un prestataire qui refuse 5 % demande peut-être de la visibilité, pas un prix.', 'Savoir partir : sans alternative crédible, aucune négociation n’est équilibrée.', 'Rester loyal : ne jamais mentir ni inventer une offre concurrente (risque juridique et perte de confiance).', 'S’entraîner en simulation chaque semaine, avec retours chiffrés.'],
+              res: [['Never Split the Difference (Chris Voss)', '', 'Livre : négocier comme un négociateur du FBI'], ['Getting to Yes (Roger Fisher, William Ury)', '', 'Livre : négocier sur les intérêts'], ['The Art of the Deal (Donald Trump, Tony Schwartz)', '', 'Livre : ancrage, levier, audace ; à lire avec esprit critique, ses affaires ont aussi connu des échecs et des procès'], ['Negotiation Genius (Deepak Malhotra, Max Bazerman)', '', 'Livre : préparation et pièges classiques'], ['Program on Negotiation, Harvard Law School', 'https://www.pon.harvard.edu/', 'Ressources et articles de référence']],
+              video: 'YouTube : « Chris Voss negotiation masterclass », « Harvard Program on Negotiation BATNA »',
+              coach: [['Un prestataire refuse la commission de 5 %', 'Simule une négociation : tu joues un prestataire talentueux qui refuse la commission de 5 % de GENESIS. Je négocie, tu me notes à la fin.'], ['Un client entreprise exige un gros rabais', 'Simule une négociation : tu joues le directeur achats d’une entreprise qui exige un rabais de 20 % sur une grosse commande. Je négocie, tu me notes à la fin.'], ['Un investisseur propose des conditions dures', 'Simule une négociation : tu joues un investisseur qui propose une valorisation basse et des clauses dures. Je négocie, tu me notes à la fin.']] },
+            { id: 'musk', track: 'batisseurs', icon: 'fa-rocket', title: 'Penser et exécuter : la méthode d’Elon Musk', why: 'Tesla, SpaceX et leurs fournisseurs ont fait baisser des coûts jugés incompressibles. Sa méthode est décrite dans plusieurs biographies ; ses excès aussi. Gardez la méthode, laissez l’excès.',
+              todo: ['Raisonner par premiers principes : partir de ce que coûte réellement chaque composant, pas du prix habituel du marché. Appliquez-le à vos coûts de paiement, d’hébergement et d’acquisition.', 'Appliquer son « algorithme » en cinq étapes, dans cet ordre : remettre en cause chaque exigence (et nommer son auteur), supprimer ce qui est inutile, simplifier, accélérer, puis automatiser.', 'Raccourcir les cycles : publier, mesurer, corriger chaque semaine plutôt que perfectionner chaque trimestre.', 'Fixer une mission claire qui attire des talents : elle compte plus que le salaire pour les meilleurs.', 'Aller au contact du produit et du terrain : tester vous-même le parcours client et prestataire chaque semaine.', 'Savoir ce qu’il ne faut pas copier : échéances annoncées puis manquées, conflits publics, litiges, rythme de travail destructeur.'],
+              res: [['Elon Musk (Walter Isaacson)', '', 'Livre : biographie récente, méthodes et erreurs'], ['Elon Musk (Ashlee Vance)', '', 'Livre : les débuts de Tesla et de SpaceX'], ['Principles (Ray Dalio)', '', 'Livre : comparer avec une autre école de décision']],
+              video: 'YouTube : « Elon Musk Starbase tour Everyday Astronaut » (explique l’algorithme en cinq étapes), « first principles thinking explained »',
+              coach: [['Appliquer l’algorithme à un de mes coûts', 'Applique l’algorithme en cinq étapes d’Elon Musk à l’un des coûts de GENESIS (paiements, hébergement, acquisition) : pose-moi les questions une à une.']] },
+            { id: 'huang', track: 'batisseurs', icon: 'fa-microchip', title: 'Construire sur le long terme : la méthode de Jensen Huang', why: 'NVIDIA est passée du jeu vidéo au calcul pour l’IA en misant des années sur une plateforme (CUDA) avant que le marché existe. L’histoire de GENESIS est plus modeste mais la logique est la même : bâtir l’écosystème, pas seulement l’outil.',
+              todo: ['Identifier votre équivalent de CUDA : l’outil ou l’écosystème qui rendrait GENESIS difficile à quitter pour un prestataire (portfolio, devis, facturation, réputation, clients).', 'Accepter un pari de long terme visible : décider ce que vous construirez pendant trois ans, même si cela ne rapporte pas tout de suite.', 'Pratiquer l’honnêteté intellectuelle : dire la vérité sur vos chiffres, y compris à vous-même, et corriger vite.', 'Garder une organisation légère : peu de niveaux, information partagée largement, décisions proches du terrain (décrit dans plusieurs portraits de NVIDIA ; à vérifier dans ses interventions).', 'Étudier son discours sur l’épreuve : il explique, dans ses interventions publiques, que les difficultés forgent le caractère ; notez ce que vous en retenez.', 'Expliquer vos choix de façon simple devant votre équipe, au tableau, à chaque décision structurante.'],
+              res: [['The Thinking Machine (Stephen Witt)', '', 'Livre : l’histoire de Jensen Huang et de NVIDIA'], ['The Nvidia Way (Tae Kim)', '', 'Livre : la culture et les décisions de NVIDIA'], ['Acquired : épisodes sur NVIDIA', 'https://www.acquired.fm/', 'Podcast : histoire détaillée de l’entreprise'], ['Platform Revolution (Parker, Van Alstyne, Choudary)', '', 'Livre : écosystèmes et effets de réseau']],
+              video: 'YouTube : « Jensen Huang Stanford », « Jensen Huang Caltech commencement », « Jensen Huang Computex keynote »',
+              coach: [['Trouver mon équivalent de CUDA', 'Aide-moi à trouver l’équivalent de CUDA pour GENESIS : quel écosystème d’outils rendrait la plateforme difficile à quitter pour les prestataires ? Pose-moi des questions puis propose trois options classées.']] },
+            { id: 'batisseurs', track: 'batisseurs', icon: 'fa-landmark', title: 'Les autres bâtisseurs à étudier', why: 'Chacun excelle sur un point précis. Étudier un bâtisseur par mois, en notant trois décisions et ce qui s’applique à GENESIS, vaut mieux que tous les lire en surface.',
+              todo: ['Jeff Bezos : écrire le communiqué de presse et la foire aux questions avant de construire (méthode « à rebours ») ; décisions rapides quand elles sont réversibles.', 'Warren Buffett : rester dans son cercle de compétence, patience, clarté des lettres aux actionnaires ; lire les lettres de Berkshire Hathaway.', 'Steve Jobs : concentration, savoir dire non, mise en scène d’un produit ; étudier ses présentations.', 'Aliko Dangote, Strive Masiyiwa, Iyinoluwa Aboyeji : construire en Afrique (intégration, résilience, plateformes de paiement et de talents) ; cherchez leurs interviews et leurs parcours, utiles pour votre ambition africaine.', 'Choisir un bâtisseur chaque mois et noter trois décisions précises, leur contexte, et une application à GENESIS.'],
+              res: [['Working Backwards (Colin Bryar, Bill Carr)', '', 'Livre : les méthodes d’Amazon'], ['Lettres de Berkshire Hathaway aux actionnaires', 'https://www.berkshirehathaway.com/letters/letters.html', 'Textes officiels, gratuits'], ['Steve Jobs (Walter Isaacson)', '', 'Livre : biographie'], ['Shoe Dog (Phil Knight)', '', 'Livre : construire une marque mondiale avec peu de moyens']],
+              video: 'YouTube : interviews de Strive Masiyiwa, Aliko Dangote, Iyinoluwa Aboyeji ; « Bezos Day 1 shareholder letter »',
+              coach: [['Choisir mon bâtisseur du mois', 'Choisis-moi le bâtisseur le plus utile à étudier ce mois-ci pour GENESIS, vu ma situation, et donne-moi trois questions à lui poser à travers ses écrits.']] },
+            { id: 'entrainement', track: 'batisseurs', icon: 'fa-dumbbell', title: 'Plan d’entraînement pour les égaler, puis les dépasser', why: 'Leur avantage n’est pas un don : ce sont des années de pratique, de retours et de paris. Ce qui vous différencie : votre terrain (la confiance entre clients et prestataires, de Montpellier à l’Afrique) et la régularité de votre entraînement.',
+              todo: ['Chaque lundi : une simulation de négociation avec le coach, notée sur 10.', 'Chaque mercredi : un pitch de trois minutes enregistré, une seule correction à appliquer.', 'Chaque vendredi : un chapitre lu et une décision de la semaine notée dans votre journal (contexte, options, choix, résultat attendu).', 'Chaque mois : un bâtisseur étudié (trois décisions, une application) et une revue de vos objectifs.', 'Demander trois retours francs par trimestre à des personnes qui n’ont pas peur de vous contredire.', 'Protéger votre énergie : sommeil, sport, pauses ; la performance durable en dépend plus que l’heure de travail supplémentaire.', 'Vous entourer : un mentor plus expérimenté, un pair qui bâtit aussi, un avocat et un expert-comptable de confiance.'],
+              res: [['Peak (Anders Ericsson, Robert Pool)', '', 'Livre : la pratique délibérée'], ['High Output Management (Andrew Grove)', '', 'Livre : l’efficacité d’un dirigeant'], ['Atomic Habits (James Clear)', '', 'Livre : installer des routines qui tiennent']],
+              video: 'YouTube : « deliberate practice expliquée », « Andy Grove High Output Management résumé »',
+              coach: [['Mon programme d’entraînement de 30 jours', 'Construis mon programme d’entraînement de 30 jours : rhétorique, négociation, leadership. Adapte-le à mon agenda de fondateur et fixe un indicateur de progrès par semaine.'], ['Faire le point sur mon niveau actuel', 'Évalue mon niveau actuel en rhétorique, négociation et leadership en me posant dix questions, puis dis-moi par où commencer.']] }
         ];
         var FORMATION_FIRST = ['Faire valider par un avocat votre montage de paiement (GENESIS SAFE, portefeuilles, virements).', 'Faire évaluer l’incident du 22 décembre au regard de la notification CNIL (72 h).', 'Activer la double authentification sur tous vos comptes d’administration.'];
         // Objectifs : /api/admin/goals (2026-12-23)
@@ -4137,20 +4170,50 @@
         }
         async function _glDel(id) { if (!confirm('Supprimer cet objectif ?')) return; try { await _glApi('DELETE', null, id); _loadGoals(); } catch (e) { alert('Suppression impossible : ' + e.message); } }
         // Assistants IA : /api/admin/assistants (2026-12-23). Conversations enregistrées côté serveur (admin seul) ; tâche créable depuis une réponse.
-        var _as = { list: [], api: true, dept: null, conv: {}, hist: {}, busy: false, taskFor: null, added: {} };
+        var _as = { list: [], api: true, dept: null, conv: {}, hist: {}, busy: false, taskFor: null, added: {}, group: [], key: null, label: '', loadErr: '' };
+        // Chaque service du menu a ses experts, dans un panneau à droite (aucune section dédiée).
+        var AS_GROUPS = { direction: ['direction', 'international', 'rh'], formation: ['coach', 'direction', 'international'], commercial: ['commercial'], croissance: ['marketing', 'produit'], communication: ['communication', 'marketing'], operations: ['operations'], litiges: ['operations', 'juridique'], finance: ['finance'], confiance: ['juridique', 'operations'], technique: ['technologie', 'produit'] };
+        var AS_SECTION = { dashboard: 'direction', objectifs: 'direction', taches: 'direction', documents: 'direction', formation: 'formation', clients: 'commercial', particuliers: 'commercial', entreprises: 'commercial', 'clients-etudiants': 'commercial', etudiants: 'commercial', niveaux: 'commercial', prospects: 'commercial', partenaires: 'commercial', 'ptn-particuliers': 'commercial', 'ptn-entreprises': 'commercial', croissance: 'croissance', communication: 'communication', messagerie: 'operations', commandes: 'operations', litiges: 'litiges', finance: 'finance', confiance: 'confiance', technique: 'technique' };
+        var _asLoading = null;
+        function _asEnsure() {
+            if (_as.list.length) return Promise.resolve();
+            if (!_asLoading) _asLoading = _asApi('GET', '/api/admin/assistants').then(function(d) { _as.list = d.assistants || []; _as.api = !!d.api_key; _as.loadErr = ''; }).catch(function(e) { _as.loadErr = e.message; }).then(function() { _asLoading = null; });
+            return _asLoading;
+        }
+        function _asFind(dept) { return _as.list.find(function(x) { return x.dept === dept; }); }
+        function _asPanelOpen() { var p = document.getElementById('asPanel'); return !!p && p.style.display !== 'none'; }
+        function _asDockUpdate(section, btn) {
+            var key = AS_SECTION[section], fab = document.getElementById('asFab'), panel = document.getElementById('asPanel');
+            if (!fab || !panel) return;
+            if (!key) { fab.style.display = 'none'; panel.style.display = 'none'; _as.key = null; return; }
+            _as.key = key; _as.group = AS_GROUPS[key];
+            var sp = btn && btn.querySelector('span'); _as.label = sp ? sp.textContent.trim() : '';
+            if (_as.group.indexOf(_as.dept) === -1) { _as.dept = _as.group[0]; _as.taskFor = null; }
+            if (_asPanelOpen()) { _asEnsure().then(function() { _asRender(); _asLoadHist(_as.dept); }); fab.style.display = 'none'; }
+            else fab.style.display = 'flex';
+            _asEnsure().then(function() { var a = _asFind(_as.group[0]), l = document.getElementById('asFabLabel'); if (a && l) l.textContent = a.name; });
+        }
+        function _asOpenDock() {
+            var panel = document.getElementById('asPanel'), fab = document.getElementById('asFab'); if (!panel) return;
+            panel.style.display = 'flex'; if (fab) fab.style.display = 'none';
+            _asEnsure().then(function() { _asRender(); _asLoadHist(_as.dept); });
+        }
+        function _asCloseDock() {
+            var panel = document.getElementById('asPanel'), fab = document.getElementById('asFab');
+            if (panel) panel.style.display = 'none'; if (fab && _as.key) fab.style.display = 'flex';
+        }
+        // Ouvre l’expert voulu avec une première question (entraînements de « Me former »).
+        function _asOpenWith(dept, text) {
+            if (_as.group.indexOf(dept) === -1) _as.group = [dept].concat(_as.group);
+            _as.dept = dept; _as.conv[dept] = null; _as.taskFor = null; _asOpenDock();
+            _asEnsure().then(function() { _asRender(); var i = document.getElementById('asInput'); if (i) { i.value = text; _asSend(); } });
+        }
         async function _asApi(method, url, body) {
             var tok = localStorage.getItem('fa_genesis_admin_token') || '';
             var r = await fetch(API_BASE_URL + url, { method: method, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok }, body: body ? JSON.stringify(body) : undefined });
             var d = await r.json().catch(function() { return {}; });
             if (!r.ok) throw new Error(d.message || d.error || ('HTTP ' + r.status));
             return d;
-        }
-        async function _loadAssistants() {
-            try {
-                var d = await _asApi('GET', '/api/admin/assistants');
-                _as.list = d.assistants || []; _as.api = !!d.api_key; if (!_as.dept && _as.list.length) _as.dept = _as.list[0].dept;
-                _asRender(); _asLoadHist(_as.dept);
-            } catch (e) { document.getElementById('asRoster').innerHTML = '<p style="color:#f87171;">Chargement impossible : ' + _escHtml(e.message) + '</p>'; }
         }
         async function _asLoadHist(dept) {
             if (!dept) return;
@@ -4181,11 +4244,12 @@
             var nt = document.getElementById('asNotice');
             nt.style.display = _as.api ? 'none' : 'block';
             nt.innerHTML = '<div class="ph-head"><b>Clé API Claude à configurer</b></div><p style="font-size:13px;color:#ccc;line-height:1.6;margin:8px 0 0;">Les assistants ne répondront qu’une fois la variable ANTHROPIC_API_KEY ajoutée sur Render, avec du crédit sur la console Claude (facturation à part de votre abonnement). Vous pouvez déjà parcourir les assistants et leurs questions types.</p>';
-            document.getElementById('asRoster').innerHTML = _as.list.map(function(a) {
+            document.getElementById('asPTitle').textContent = _as.label ? 'Expert IA · ' + _as.label : 'Expert IA';
+            document.getElementById('asRoster').innerHTML = _as.group.length < 2 ? '' : _as.group.map(_asFind).filter(Boolean).map(function(a) {
                 return '<button type="button" class="as-card' + (a.dept === _as.dept ? ' on' : '') + '" onclick="_asPick(\'' + a.dept + '\')"><i class="fas ' + a.icon + '"></i><b>' + _escHtml(a.name) + '</b><span>' + _escHtml(a.tagline) + '</span></button>';
             }).join('');
-            var a = _as.list.find(function(x) { return x.dept === _as.dept; }), box = document.getElementById('asChat');
-            if (!a) { box.style.display = 'none'; return; }
+            var a = _asFind(_as.dept), box = document.getElementById('asChat');
+            if (!a) { box.innerHTML = '<p style="color:#f87171;font-size:13px;">' + (_as.loadErr ? 'Chargement impossible : ' + _escHtml(_as.loadErr) : 'Chargement…') + '</p>'; return; }
             var keep = document.getElementById('asInput'), kv = keep ? keep.value : '';
             var cv = _as.conv[a.dept], conv = cv ? cv.messages : [], hist = _as.hist[a.dept] || [];
             box.style.display = 'block';
@@ -4213,9 +4277,9 @@
                 + '<div class="as-input"><textarea id="asInput" rows="2" maxlength="4000" placeholder="Posez votre question à cet expert…" aria-label="Votre message" onkeydown="if(event.key===\'Enter\' && (event.ctrlKey || event.metaKey)){event.preventDefault();_asSend();}"></textarea><button type="button" class="neo-btn-yellow" id="asSendBtn"' + (_as.busy ? ' disabled' : '') + ' onclick="_asSend()"><i class="fas fa-paper-plane mr-2"></i>Envoyer</button></div>'
                 + '<div style="font-size:11px;color:#777;margin-top:8px;">Ctrl + Entrée pour envoyer. Vos conversations sont enregistrées et visibles par vous seul. Un assistant peut se tromper : vérifiez avant d’agir ou d’envoyer.</div>';
             var ni = document.getElementById('asInput'); if (ni && kv) ni.value = kv;
-            var m = document.getElementById('asMsgs'); if (m && !_as.taskFor && conv.length) m.scrollTop = m.scrollHeight;
+            if (!_as.taskFor && conv.length) box.scrollTop = box.scrollHeight;
         }
-        function _asPick(d) { _as.dept = d; _as.taskFor = null; _asRender(); _asLoadHist(d); var c = document.getElementById('asChat'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+        function _asPick(d) { _as.dept = d; _as.taskFor = null; _asRender(); _asLoadHist(d); }
         function _asReset() { _as.conv[_as.dept] = null; _as.taskFor = null; _asRender(); _asLoadHist(_as.dept); }
         async function _asOpen(id) {
             try { var d = await _asApi('GET', '/api/admin/assistants/conversations/' + encodeURIComponent(id)); var c = d.conversation; _as.conv[c.dept] = { id: c.id, title: c.title, messages: (c.messages || []).map(function(m) { return { role: m.role, content: m.content }; }) }; _as.taskFor = null; _asRender(); }
@@ -4226,21 +4290,21 @@
             try { await _asApi('DELETE', '/api/admin/assistants/conversations/' + encodeURIComponent(id)); var c = _as.conv[_as.dept]; if (c && c.id === id) _as.conv[_as.dept] = null; _asLoadHist(_as.dept); _asRender(); }
             catch (e) { alert('Suppression impossible : ' + e.message); }
         }
-        function _asStarter(i) { var a = _as.list.find(function(x) { return x.dept === _as.dept; }); if (a && a.starters[i]) { _asRender(); document.getElementById('asInput').value = a.starters[i]; _asSend(); } }
+        function _asStarter(i) { var a = _asFind(_as.dept); if (a && a.starters[i]) { _asRender(); document.getElementById('asInput').value = a.starters[i]; _asSend(); } }
         async function _asSend() {
             var inp = document.getElementById('asInput'); if (!inp || _as.busy) return;
             var text = inp.value.trim(); if (!text) return;
             var dept = _as.dept, conv = _as.conv[dept] = _as.conv[dept] || { id: null, messages: [] };
             conv.messages.push({ role: 'user', content: text }); _as.busy = true; _as.taskFor = null; inp.value = ''; _asRender();
             try {
-                var d = await _asApi('POST', '/api/admin/assistants/' + encodeURIComponent(dept) + '/chat', { message: text, conversation_id: conv.id || undefined });
+                var d = await _asApi('POST', '/api/admin/assistants/' + encodeURIComponent(dept) + '/chat', { message: text, conversation_id: conv.id || undefined, context: _as.label || undefined });
                 conv.messages.push({ role: 'assistant', content: d.reply }); if (d.conversation_id) conv.id = d.conversation_id;
             } catch (e) { conv.messages.push({ role: 'assistant', content: 'Réponse impossible : ' + e.message, err: true }); }
             _as.busy = false; _asRender(); _asLoadHist(dept);
         }
         function _asTask(i) { _as.taskFor = _as.taskFor === i ? null : i; _asRender(); }
         async function _asAddTask(i, k) {
-            var a = _as.list.find(function(x) { return x.dept === _as.dept; }), cv = _as.conv[_as.dept]; if (!a || !cv) return;
+            var a = _asFind(_as.dept), cv = _as.conv[_as.dept]; if (!a || !cv) return;
             var title = k >= 0 ? _asActions(cv.messages[i].content)[k] : (document.getElementById('asTaskTitle').value || '').trim();
             if (!title) { alert('Écrivez le titre de la tâche.'); return; }
             try {
@@ -4390,8 +4454,9 @@
         async function _tkAddSuggestion(i) { var s = _tk.suggestions[i]; if (!s) return; try { await _tkApi('POST', '/api/admin/tasks', s); _loadTasks(); } catch (e) { alert('Ajout impossible : ' + e.message); } }
         async function _tkDone(id, on) { try { await _tkApi('PATCH', '/api/admin/tasks/' + encodeURIComponent(id), { status: on ? 'done' : 'todo' }); _loadTasks(); } catch (e) { alert('Mise à jour impossible : ' + e.message); _loadTasks(); } }
         async function _tkDel(id) { if (!confirm('Supprimer cette tâche ?')) return; try { await _tkApi('DELETE', '/api/admin/tasks/' + encodeURIComponent(id)); _loadTasks(); } catch (e) { alert('Suppression impossible : ' + e.message); } }
-        var FORMATION_TRACKS = [['all', 'Tout le parcours'], ['dirigeant', 'Dirigeant'], ['commercial', 'Commercial et marketing'], ['operations', 'Opérations'], ['finance', 'Finance'], ['juridique', 'Juridique et conformité'], ['technologie', 'Technologie']];
+        var FORMATION_TRACKS = [['all', 'Tout le parcours'], ['dirigeant', 'Dirigeant'], ['batisseurs', 'Niveau des grands bâtisseurs'], ['commercial', 'Commercial et marketing'], ['operations', 'Opérations'], ['finance', 'Finance'], ['juridique', 'Juridique et conformité'], ['technologie', 'Technologie']];
         var _formationTrack = 'all';
+        function _formationCoach(id, i) { var s = FORMATION.find(function(x) { return x.id === id; }); if (s && s.coach && s.coach[i]) _asOpenWith('coach', s.coach[i][1]); }
         function _formationSetTrack(k) { _formationTrack = k; _renderFormation(); }
         function _formationDone() { try { return JSON.parse(localStorage.getItem('fa_admin_formation') || '{}') || {}; } catch (e) { return {}; } }
         function _formationToggle(key, on) { var d = _formationDone(); if (on) d[key] = 1; else delete d[key]; try { localStorage.setItem('fa_admin_formation', JSON.stringify(d)); } catch (e) {} _renderFormation(); }
@@ -4405,6 +4470,7 @@
                 + '<div class="trade-chips" style="margin:14px 0 0;">' + FORMATION_TRACKS.map(function(x) { return '<button type="button" class="trade-chip' + (_formationTrack === x[0] ? ' on' : '') + '" onclick="_formationSetTrack(\'' + x[0] + '\')">' + _escHtml(x[1]) + '</button>'; }).join('') + '</div>'
                 + '<div class="ph-card" style="margin-top:14px;"><div class="ph-head"><b>À faire en premier</b></div><div class="ph-list">'
                 + FORMATION_FIRST.map(function(x) { return '<div class="ph-row"><span class="ph-dot ph-critical"></span><div class="ph-body"><span style="color:#e0e0e0;">' + _escHtml(x) + '</span></div></div>'; }).join('') + '</div></div>';
+            if (_formationTrack === 'batisseurs') h += '<div class="ph-card" style="margin-top:14px;"><div class="ph-head"><b>Les égaler, puis les dépasser</b></div><p style="font-size:13px;color:#aaa;line-height:1.6;margin:8px 0 0;">Étudiez leurs méthodes, entraînez-vous chaque semaine avec le coach (boutons « S’entraîner » ci-dessous), et choisissez le terrain où votre avantage s’accumule. Copiez les méthodes, pas les excès.</p></div>';
             FORMATION.filter(function(s) { return _formationTrack === 'all' || s.track === _formationTrack; }).forEach(function(s) {
                 var k = 0; s.todo.forEach(function(_, i) { if (done[s.id + ':' + i]) k++; });
                 h += '<details data-id="' + s.id + '" class="ph-card" style="margin-top:14px;"' + (open[s.id] ? ' open' : '') + '><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;font-weight:800;list-style:none;"><i class="fas ' + s.icon + '" style="color:var(--genesis-yellow);width:22px;text-align:center;"></i><span style="flex:1;">' + _escHtml(s.title) + '</span><span class="ph-pill ph-' + (k === s.todo.length ? 'ok' : 'warn') + '">' + k + ' / ' + s.todo.length + '</span></summary>'
@@ -4413,7 +4479,8 @@
                     + s.todo.map(function(x, i) { var key = s.id + ':' + i; return '<label style="display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid #333;font-size:13px;line-height:1.5;"><input type="checkbox" style="margin-top:3px;" ' + (done[key] ? 'checked ' : '') + 'onchange="_formationToggle(\'' + key + '\', this.checked)"><span style="' + (done[key] ? 'color:#777;text-decoration:line-through;' : 'color:#e0e0e0;') + '">' + _escHtml(x) + '</span></label>'; }).join('')
                     + '<div style="font-weight:800;font-size:13px;margin:14px 0 4px;">Pour apprendre</div>'
                     + s.res.map(function(r) { var inner = '<b>' + _escHtml(r[0]) + '</b> <span style="color:#888;">· ' + _escHtml(r[2]) + '</span>'; return '<div style="padding:5px 0;font-size:13px;">' + (r[1] ? '<a href="' + r[1] + '" target="_blank" rel="noopener noreferrer" style="color:var(--genesis-yellow);">' + inner + '</a>' : inner) + '</div>'; }).join('')
-                    + '<div style="padding:5px 0;font-size:13px;color:#aaa;"><i class="fas fa-circle-play mr-1"></i>' + _escHtml(s.video) + '</div></details>';
+                    + '<div style="padding:5px 0;font-size:13px;color:#aaa;"><i class="fas fa-circle-play mr-1"></i>' + _escHtml(s.video) + '</div>'
+                    + (s.coach ? '<div style="font-weight:800;font-size:13px;margin:14px 0 6px;">S’entraîner avec le coach</div><div class="trade-chips">' + s.coach.map(function(c, i) { return '<button type="button" class="trade-chip" onclick="_formationCoach(\'' + s.id + '\',' + i + ')">' + _escHtml(c[0]) + '</button>'; }).join('') + '</div>' : '') + '</details>';
             });
             h += '<p style="font-size:12px;color:#777;line-height:1.6;margin-top:16px;">Ces ressources sont une sélection de départ : je n’ai pas ouvert chaque lien et les pages officielles peuvent changer d’adresse. Rien ici ne remplace l’avis d’un avocat, notamment sur les paiements et les données personnelles.</p>';
             box.innerHTML = h;

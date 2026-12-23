@@ -12052,7 +12052,7 @@ app.post('/api/admin/assistants/:dept/chat', async function(req, res) {
     _assistantCalls.push(now);
     try {
         var snap = await _assistantSnapshot();
-        var r = await aiService.chatAssistant(Assistants.systemPrompt(dept, snap, now), msgs);
+        var r = await aiService.chatAssistant(Assistants.systemPrompt(dept, snap, now, typeof body.context === 'string' ? body.context : ''), msgs);
         if (!r.success) return res.status(502).json({ error: r.error || 'Réponse impossible.' });
         var out = { ok: true, reply: r.text };
         if (text !== null) {
