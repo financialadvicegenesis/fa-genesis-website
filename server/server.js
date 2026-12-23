@@ -29311,6 +29311,108 @@ app.post('/api/admin/prospects/files', function(req, res) {
     req.pipe(out);
 });
 
+// ── Documents du dirigeant (2026-12-23) : fichiers PRIVÉS (bucket GridFS « admin_documents »), classés par service et catégorie.
+// Jamais servis publiquement : lecture, ajout, modification et suppression réservés à l'admin.
+var AdminDocs = require('./admin-docs');
+const adminDocStore = MediaStore.create({ dataDir: DATA_DIR, getDb: function() { return persistentStore.getDb ? persistentStore.getDb() : null; }, bucket: 'admin_documents', subdir: 'admin_documents' });
+var ADMIN_DOCS_FILE = path.join(DATA_DIR, 'admin_documents.json');
+var ADMIN_DOC_ID_RE = /^ADOC-[a-f0-9]{24}$/;
+function _adminDocsMaxTotal() { var mb = parseInt(process.env.ADMIN_DOCS_MAX_TOTAL_MB, 10); return (mb > 0 ? mb : 500) * 1048576; }
+function _loadAdminDocs() { try { if (fs.existsSync(ADMIN_DOCS_FILE)) { var j = JSON.parse(fs.readFileSync(ADMIN_DOCS_FILE, 'utf8')); if (Array.isArray(j)) return j; } } catch (e) {} return []; }
+function _saveAdminDocs(list) {
+    try { fs.writeFileSync(ADMIN_DOCS_FILE, JSON.stringify(list), 'utf8'); } catch (e) { console.error('[DOCS] Écriture:', e.message); }
+    persistentStore.persistToCloud('admin_documents', list).catch(function() {});
+}
+function _adminDocsUsed(list) { return list.reduce(function(s, d) { return s + (d.size || 0); }, 0); }
+app.get('/api/admin/documents', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var list = _loadAdminDocs();
+    res.set('Cache-Control', 'no-store');
+    res.json({ ok: true, documents: list, used: _adminDocsUsed(list), limit: _adminDocsMaxTotal(), max_file: AdminDocs.MAX_BYTES, depts: AdminDocs.DEPTS, categories: AdminDocs.CATEGORIES });
+});
+app.post('/api/admin/documents', function(req, res) {
+    if (!_isAdminRequest(req)) { req.resume(); return res.status(403).json({ error: 'Accès refusé' }); }
+    function hdr(k) { try { return decodeURIComponent(String(req.headers[k] || '')); } catch (e) { return ''; } }
+    var name = hdr('x-file-name');
+    var mm = AdminDocs.normalizeMeta({ dept: hdr('x-doc-dept') || undefined, category: hdr('x-doc-category') || undefined, note: hdr('x-doc-note') });
+    if (mm.error) { req.resume(); return res.status(400).json({ error: mm.error }); }
+    var declared = parseInt(req.headers['content-length'], 10);
+    var pre = AdminDocs.classify(name, null, isNaN(declared) ? null : declared);
+    if (!pre.ok) { req.resume(); return res.status(/trop lourd/.test(pre.error) ? 413 : 400).json({ error: pre.error }); }
+    var existing = _loadAdminDocs();
+    if (_adminDocsUsed(existing) + (isNaN(declared) ? 0 : declared) > _adminDocsMaxTotal()) { req.resume(); return res.status(413).json({ error: 'Espace documents plein (' + Math.round(_adminDocsMaxTotal() / 1048576) + ' Mo). Supprimez d’anciens documents.' }); }
+    var id = 'ADOC-' + crypto.randomBytes(12).toString('hex');
+    var tmp = path.join(require('os').tmpdir(), 'fag-' + id + '.upload');
+    var out = fs.createWriteStream(tmp);
+    var size = 0, head = [], headLen = 0, done = false;
+    function cleanup() { fs.unlink(tmp, function() {}); }
+    function fail(status, msg) {
+        if (done) return;
+        done = true;
+        try { req.unpipe(out); } catch (e) {}
+        out.destroy(); cleanup(); req.resume();
+        res.status(status).json({ error: msg });
+    }
+    req.on('data', function(chunk) {
+        size += chunk.length;
+        if (headLen < 16) { head.push(chunk); headLen += chunk.length; }
+        if (size > AdminDocs.MAX_BYTES) fail(413, 'Fichier trop lourd (' + Math.round(AdminDocs.MAX_BYTES / 1048576) + ' Mo maximum).');
+    });
+    req.on('aborted', function() { if (!done) { done = true; out.destroy(); cleanup(); } });
+    req.on('error', function() { if (!done) { done = true; out.destroy(); cleanup(); } });
+    out.on('error', function() { fail(500, 'Enregistrement du fichier impossible. Réessayez.'); });
+    out.on('finish', function() {
+        if (done) return;
+        if (!size) return fail(400, 'Fichier vide.');
+        var cls = AdminDocs.classify(name, Buffer.concat(head), size);
+        if (!cls.ok) return fail(400, cls.error);
+        adminDocStore.put(id, tmp, { owner: 'admin', contentType: cls.mime, kind: 'document', name: cls.name, processed: true }).then(function() {
+            done = true; cleanup();
+            var list = _loadAdminDocs();
+            var doc = Object.assign({ id: id, name: cls.name, size: size, content_type: cls.mime, uploaded_at: new Date().toISOString() }, mm.meta);
+            list.push(doc); _saveAdminDocs(list);
+            res.json({ success: true, document: doc });
+        }).catch(function(e) {
+            console.error('[DOCS] Stockage impossible:', e && e.message);
+            fail(500, 'Enregistrement du fichier impossible. Réessayez.');
+        });
+    });
+    req.pipe(out);
+});
+app.get('/api/admin/documents/:id/file', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var id = req.params.id;
+    if (!ADMIN_DOC_ID_RE.test(id)) return res.status(404).json({ error: 'Document introuvable.' });
+    var doc = _loadAdminDocs().find(function(d) { return d.id === id; });
+    if (!doc) return res.status(404).json({ error: 'Document introuvable.' });
+    adminDocStore.info(id).then(function(inf) {
+        if (!inf || !inf.size) return res.status(404).json({ error: 'Le fichier est introuvable (peut-être perdu). Supprimez cette ligne et renvoyez-le.' });
+        var name = AdminDocs.cleanName(doc.name), ascii = name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '');
+        res.set({ 'Content-Type': doc.content_type || 'application/octet-stream', 'Content-Disposition': 'attachment; filename="' + ascii + '"; filename*=UTF-8\'\'' + encodeURIComponent(name),
+            'Content-Length': String(inf.size), 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' });
+        var st = adminDocStore.openStream(id, inf, 0, inf.size - 1);
+        st.on('error', function() { if (!res.headersSent) res.status(500).end(); else res.destroy(); });
+        st.pipe(res);
+    }).catch(function() { if (!res.headersSent) res.status(500).json({ error: 'Erreur serveur' }); });
+});
+app.patch('/api/admin/documents/:id', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var list = _loadAdminDocs(), i = list.findIndex(function(d) { return d.id === req.params.id; });
+    if (i === -1) return res.status(404).json({ error: 'Document introuvable.' });
+    var r = AdminDocs.normalizeMeta(req.body || {}, list[i]);
+    if (r.error) return res.status(400).json({ error: r.error });
+    list[i] = r.meta; _saveAdminDocs(list);
+    res.json({ ok: true, document: list[i] });
+});
+app.delete('/api/admin/documents/:id', async function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var id = req.params.id, list = _loadAdminDocs();
+    if (!ADMIN_DOC_ID_RE.test(id) || !list.some(function(d) { return d.id === id; })) return res.status(404).json({ error: 'Document introuvable.' });
+    try { await adminDocStore.remove(id); } catch (e) { console.error('[DOCS] Suppression du fichier:', e && e.message); }
+    _saveAdminDocs(list.filter(function(d) { return d.id !== id; }));
+    res.json({ ok: true });
+});
+
 // Lecture publique (liens des e-mails), par morceaux (vidéos sur iPhone).
 app.get('/api/prospects/files/:id', function(req, res) {
     var id = req.params.id;

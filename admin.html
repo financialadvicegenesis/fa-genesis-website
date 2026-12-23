@@ -1480,6 +1480,9 @@
                     <i class="fas fa-square-check"></i><span>Tâches</span>
                     <span id="tachesBadge" class="sidebar-badge" style="display:none;"></span>
                 </button>
+                <button class="sidebar-btn" data-section="documents" onclick="showSection('documents')">
+                    <i class="fas fa-folder-open"></i><span>Documents</span>
+                </button>
                 <button class="sidebar-btn" data-section="formation" onclick="showSection('formation')">
                     <i class="fas fa-book-open-reader"></i><span>Me former</span>
                 </button>
@@ -2388,6 +2391,24 @@
                 <div id="tkFilters" class="trade-chips" style="margin:14px 0;"></div>
                 <div id="tkList" aria-live="polite"></div>
             </div>
+            <div id="documentsSection" class="container mx-auto max-w-7xl" style="display: none;max-width:960px;">
+                <h2 class="text-3xl font-black mb-2"><i class="fas fa-folder-open mr-3"></i>DOCUMENTS</h2>
+                <div style="font-size:13px;color:#aaa;line-height:1.6;margin-bottom:14px;">Vos documents d’entreprise, classés par service. Ils sont privés : vous seul y accédez, et ils sont conservés dans la base sauvegardée.</div>
+                <div class="ph-card">
+                    <div class="ph-head"><b>Ajouter un document</b><span class="ph-sub" id="docSpace"></span></div>
+                    <div class="tk-form">
+                        <input type="file" id="docFile" accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.txt,.md,.csv" aria-label="Fichier" style="grid-column: 1 / 3;">
+                        <select id="docDept" aria-label="Service"></select>
+                        <select id="docCat" aria-label="Catégorie"></select>
+                        <input type="text" id="docNote" maxlength="500" placeholder="Note (facultatif) : version, date de signature…" aria-label="Note" style="grid-column: 1 / -1;">
+                        <button type="button" class="neo-btn-yellow" id="docAddBtn" onclick="_docUpload()"><i class="fas fa-upload mr-2"></i>Envoyer</button>
+                    </div>
+                    <div id="docMsg" style="font-size:12px;color:#aaa;margin-top:8px;"></div>
+                </div>
+                <div class="tk-form" style="grid-template-columns: 1fr; margin: 14px 0 0;"><input type="search" id="docSearch" placeholder="Rechercher un document…" aria-label="Rechercher" oninput="_docRender()"></div>
+                <div id="docFilters" class="trade-chips" style="margin:14px 0;"></div>
+                <div id="docList" aria-live="polite"></div>
+            </div>
             <div id="formationSection" class="container mx-auto max-w-7xl" style="display: none;max-width:896px;">
                 <h2 class="text-3xl font-black mb-2"><i class="fas fa-book-open-reader mr-3"></i>ME FORMER</h2>
                 <div style="font-size:13px;color:#aaa;line-height:1.6;margin-bottom:14px;">Le parcours complet d’un dirigeant, classé par domaine : de la stratégie à la technologie. Ces ressources aident à progresser ; aucune ne garantit un résultat. Cochez ce que vous avez compris : votre progression reste sur cet appareil.</div>
@@ -3225,6 +3246,8 @@
             if (formationEl) formationEl.style.display = 'none';
             var tachesEl = document.getElementById('tachesSection');
             if (tachesEl) tachesEl.style.display = 'none';
+            var documentsEl = document.getElementById('documentsSection');
+            if (documentsEl) documentsEl.style.display = 'none';
             if (supportEl) supportEl.style.display = 'none';
             if (prospectsEl) prospectsEl.style.display = 'none';
             if (campagnesEl) campagnesEl.style.display = 'none';
@@ -3273,6 +3296,9 @@
                 // loadModerationPanel est définie dans le <script> plus tardif du document (page
                 // atteignable par lien direct au chargement de showAdminPanel()).
                 _whenDefined('loadModerationPanel', function() { loadModerationPanel(); });
+            } else if (section === 'documents') {
+                if (documentsEl) documentsEl.style.display = 'block';
+                _loadDocs();
             } else if (section === 'taches') {
                 if (tachesEl) tachesEl.style.display = 'block';
                 _loadTasks();
@@ -3991,6 +4017,89 @@
               video: 'YouTube : « architecture web expliquée simplement », « dette technique expliquée »' }
         ];
         var FORMATION_FIRST = ['Faire valider par un avocat votre montage de paiement (GENESIS SAFE, portefeuilles, virements).', 'Faire évaluer l’incident du 22 décembre au regard de la notification CNIL (72 h).', 'Activer la double authentification sur tous vos comptes d’administration.'];
+        // Documents du dirigeant : /api/admin/documents (2026-12-23)
+        var _dc = { docs: [], depts: {}, cats: {}, dept: 'all', used: 0, limit: 0, maxFile: 0 };
+        function _docSize(n) { n = n || 0; return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' Ko' : (Math.round(n / 104857.6) / 10) + ' Mo'; }
+        async function _loadDocs() {
+            try {
+                var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+                var r = await fetch(API_BASE_URL + '/api/admin/documents', { headers: { 'Authorization': 'Bearer ' + tok } });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                _dc.docs = d.documents || []; _dc.depts = d.depts || {}; _dc.cats = d.categories || {}; _dc.used = d.used || 0; _dc.limit = d.limit || 0; _dc.maxFile = d.max_file || 0;
+                _docRender();
+            } catch (e) { var l = document.getElementById('docList'); if (l) l.innerHTML = '<p style="color:#f87171;">Chargement impossible : ' + _escHtml(e.message) + '</p>'; }
+        }
+        function _docRender() {
+            var ds = document.getElementById('docDept'), dcat = document.getElementById('docCat');
+            if (ds && !ds.options.length) Object.keys(_dc.depts).forEach(function(k) { var o = document.createElement('option'); o.value = k; o.textContent = _dc.depts[k]; ds.appendChild(o); });
+            if (dcat && !dcat.options.length) Object.keys(_dc.cats).forEach(function(k) { var o = document.createElement('option'); o.value = k; o.textContent = _dc.cats[k]; dcat.appendChild(o); });
+            var sp = document.getElementById('docSpace'); if (sp) sp.textContent = _docSize(_dc.used) + ' utilisés sur ' + _docSize(_dc.limit) + ' · fichier : ' + _docSize(_dc.maxFile) + ' maximum';
+            var f = '<button type="button" class="trade-chip' + (_dc.dept === 'all' ? ' on' : '') + '" onclick="_docDept(\'all\')">Tous les services <b>' + _dc.docs.length + '</b></button>';
+            Object.keys(_dc.depts).forEach(function(k) {
+                var n = _dc.docs.filter(function(x) { return x.dept === k; }).length;
+                f += '<button type="button" class="trade-chip' + (_dc.dept === k ? ' on' : '') + '" onclick="_docDept(\'' + k + '\')">' + _escHtml(_dc.depts[k]) + ' <b>' + n + '</b></button>';
+            });
+            document.getElementById('docFilters').innerHTML = f;
+            var q = (document.getElementById('docSearch').value || '').toLowerCase().trim();
+            var rows = _dc.docs.filter(function(x) { return (_dc.dept === 'all' || x.dept === _dc.dept) && (!q || (x.name + ' ' + (x.note || '')).toLowerCase().indexOf(q) !== -1); })
+                .sort(function(a, b) { return String(b.uploaded_at).localeCompare(String(a.uploaded_at)); });
+            var h = '<div class="ph-card"><div class="ph-head"><b>Documents</b><span class="ph-sub">' + rows.length + ' fichier(s)</span></div>';
+            if (!rows.length) h += '<p style="color:#888;font-size:13px;margin:10px 0 0;">' + (_dc.docs.length ? 'Aucun document ne correspond.' : 'Aucun document pour le moment.') + '</p>';
+            rows.forEach(function(x) {
+                var opts = Object.keys(_dc.depts).map(function(k) { return '<option value="' + k + '"' + (k === x.dept ? ' selected' : '') + '>' + _escHtml(_dc.depts[k]) + '</option>'; }).join('');
+                h += '<div class="tk-row"><div class="tk-main"><div class="tk-title">' + _escHtml(x.name) + '</div><div class="tk-meta"><span class="tk-tag">' + _escHtml(_dc.cats[x.category] || x.category) + '</span><span class="tk-tag">' + _docSize(x.size) + '</span><span class="tk-tag">' + _escHtml(new Date(x.uploaded_at).toLocaleDateString('fr-FR')) + '</span></div>'
+                    + (x.note ? '<div class="tk-notes">' + _escHtml(x.note) + '</div>' : '') + '</div>'
+                    + '<select aria-label="Changer de service" onchange="_docMove(\'' + x.id + '\', this.value)" style="background:#151515;color:#e0e0e0;border:1px solid #333;border-radius:10px;padding:8px;max-width:150px;">' + opts + '</select>'
+                    + '<button type="button" class="tk-del" title="Télécharger" aria-label="Télécharger" onclick="_docDownload(\'' + x.id + '\')"><i class="fas fa-download"></i></button>'
+                    + '<button type="button" class="tk-del" title="Supprimer" aria-label="Supprimer le document" onclick="_docDel(\'' + x.id + '\')"><i class="fas fa-trash"></i></button></div>';
+            });
+            document.getElementById('docList').innerHTML = h + '</div>';
+        }
+        function _docDept(k) { _dc.dept = k; _docRender(); }
+        async function _docUpload() {
+            var inp = document.getElementById('docFile'), msg = document.getElementById('docMsg'), btn = document.getElementById('docAddBtn');
+            var file = inp.files && inp.files[0];
+            if (!file) { msg.textContent = 'Choisissez un fichier.'; return; }
+            if (_dc.maxFile && file.size > _dc.maxFile) { msg.textContent = 'Fichier trop lourd (' + _docSize(_dc.maxFile) + ' maximum).'; return; }
+            btn.disabled = true; msg.style.color = '#aaa'; msg.textContent = 'Envoi en cours…';
+            try {
+                var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+                var r = await fetch(API_BASE_URL + '/api/admin/documents', { method: 'POST', headers: { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name), 'X-Doc-Dept': encodeURIComponent(document.getElementById('docDept').value), 'X-Doc-Category': encodeURIComponent(document.getElementById('docCat').value), 'X-Doc-Note': encodeURIComponent(document.getElementById('docNote').value) }, body: file });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                inp.value = ''; document.getElementById('docNote').value = ''; msg.style.color = '#34d399'; msg.textContent = 'Document ajouté.';
+                _loadDocs();
+            } catch (e) { msg.style.color = '#f87171'; msg.textContent = 'Envoi impossible : ' + e.message; }
+            btn.disabled = false;
+        }
+        async function _docDownload(id) {
+            var doc = _dc.docs.find(function(x) { return x.id === id; }); if (!doc) return;
+            try {
+                var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+                var r = await fetch(API_BASE_URL + '/api/admin/documents/' + encodeURIComponent(id) + '/file', { headers: { 'Authorization': 'Bearer ' + tok } });
+                if (!r.ok) { var d = await r.json().catch(function() { return {}; }); throw new Error(d.error || ('HTTP ' + r.status)); }
+                var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
+                a.href = url; a.download = doc.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function() { URL.revokeObjectURL(url); }, 10000);
+            } catch (e) { alert('Téléchargement impossible : ' + e.message); }
+        }
+        async function _docMove(id, dept) {
+            try {
+                var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+                var r = await fetch(API_BASE_URL + '/api/admin/documents/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok }, body: JSON.stringify({ dept: dept }) });
+                var d = await r.json().catch(function() { return {}; }); if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                _loadDocs();
+            } catch (e) { alert('Changement impossible : ' + e.message); _loadDocs(); }
+        }
+        async function _docDel(id) {
+            if (!confirm('Supprimer ce document définitivement ?')) return;
+            try {
+                var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+                var r = await fetch(API_BASE_URL + '/api/admin/documents/' + encodeURIComponent(id), { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + tok } });
+                var d = await r.json().catch(function() { return {}; }); if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                _loadDocs();
+            } catch (e) { alert('Suppression impossible : ' + e.message); }
+        }
         // Tâches du dirigeant : /api/admin/tasks (2026-12-23)
         var _tk = { tasks: [], depts: {}, suggestions: [], dept: 'all' };
         async function _tkApi(method, url, body) {
