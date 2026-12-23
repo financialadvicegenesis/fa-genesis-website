@@ -446,6 +446,9 @@
         .as-msg { padding: 12px 14px; border-radius: 14px; font-size: 14px; line-height: 1.6; max-width: 92%; overflow-wrap: anywhere; }
         .as-msg.user { align-self: flex-end; background: #1c1c1c; border: 1px solid #333; color: #f2f2f2; white-space: pre-wrap; }
         .as-msg.assistant { align-self: flex-start; background: #121212; border: 1px solid #2a2a2a; color: #e6e6e6; }
+        .as-msg.assistant h4 { margin: 12px 0 4px; font-size: 14px; font-weight: 800; color: #fff; }
+        .as-msg a { color: var(--genesis-yellow); text-decoration: underline; overflow-wrap: anywhere; }
+        .wd-row { padding: 8px 0; border-top: 1px solid #1f1f1f; font-size: 13px; color: #ddd; line-height: 1.45; }
         .as-msg.assistant p { margin: 0 0 8px; } .as-msg.assistant ul { margin: 0 0 8px; padding-left: 20px; } .as-msg.assistant li { margin: 2px 0; }
         .as-input { display: flex; gap: 10px; align-items: flex-end; position: sticky; bottom: -14px; background: #0b0b0b; padding: 8px 0 4px; }
         .as-acts { align-self: flex-start; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: -4px 0 2px; }
@@ -1635,6 +1638,7 @@
                 <!-- Santé de la plateforme : GET /api/admin/health-overview (2026-12-23) -->
                 <div id="platformHealth" class="ph-card" aria-live="polite"><div class="ph-head"><b>Santé de la plateforme</b><span class="ph-sub">Chargement…</span></div></div>
                 <div id="foresightDash" class="ph-card" aria-live="polite" style="display:none;"></div>
+                <div id="watchDash" class="ph-card" aria-live="polite"></div>
                 <!-- Bilan de la semaine : GET /api/admin/weekly-brief (2026-12-23) -->
                 <div id="weeklyBrief" class="ph-card wb-card"><div class="ph-head"><b>Bilan de la semaine</b><span class="ph-sub">Chargement…</span></div></div>
                 <h2 class="dash-title"><i class="fas fa-sitemap"></i>Vue d’ensemble</h2>
@@ -4183,7 +4187,7 @@
         // Assistants IA : /api/admin/assistants (2026-12-23). Conversations enregistrées côté serveur (admin seul) ; tâche créable depuis une réponse.
         var _as = { list: [], api: true, dept: null, conv: {}, hist: {}, busy: false, taskFor: null, added: {}, group: [], key: null, label: '', loadErr: '', mem: [], memOpen: false, deep: false };
         // Chaque service du menu a ses experts, dans un panneau à droite (aucune section dédiée).
-        var AS_GROUPS = { direction: ['direction', 'international', 'rh'], formation: ['mentor', 'coach', 'direction', 'international'], commercial: ['commercial'], croissance: ['marketing', 'produit'], communication: ['communication', 'marketing'], operations: ['operations'], litiges: ['operations', 'juridique'], finance: ['finance'], confiance: ['juridique', 'operations'], technique: ['technologie', 'produit'] };
+        var AS_GROUPS = { direction: ['direction', 'international', 'rh', 'veille'], formation: ['mentor', 'coach', 'direction', 'international', 'veille'], commercial: ['commercial'], croissance: ['marketing', 'produit', 'veille'], communication: ['communication', 'marketing'], operations: ['operations'], litiges: ['operations', 'juridique'], finance: ['finance', 'veille'], confiance: ['juridique', 'operations'], technique: ['technologie', 'produit', 'veille'] };
         var AS_SECTION = { dashboard: 'direction', objectifs: 'direction', taches: 'direction', documents: 'direction', formation: 'formation', clients: 'commercial', particuliers: 'commercial', entreprises: 'commercial', 'clients-etudiants': 'commercial', etudiants: 'commercial', niveaux: 'commercial', prospects: 'commercial', partenaires: 'commercial', 'ptn-particuliers': 'commercial', 'ptn-entreprises': 'commercial', croissance: 'croissance', communication: 'communication', messagerie: 'operations', commandes: 'operations', litiges: 'litiges', finance: 'finance', confiance: 'confiance', technique: 'technique' };
         var _asLoading = null;
         function _asEnsure() {
@@ -4247,12 +4251,14 @@
         function _asFormat(s) {
             var lines = _escHtml(s).split('\n'), out = '', inList = false;
             lines.forEach(function(l) {
+                var hd = /^\s*#{2,3}\s+(.*)$/.exec(l);
+                if (hd) { if (inList) { out += '</ul>'; inList = false; } out += '<h4>' + hd[1] + '</h4>'; return; }
                 var li = /^\s*[-•*]\s+(.*)$/.exec(l) || /^\s*\d+[.)]\s+(.*)$/.exec(l);
                 if (li) { if (!inList) { out += '<ul>'; inList = true; } out += '<li>' + li[1] + '</li>'; }
                 else { if (inList) { out += '</ul>'; inList = false; } if (l.trim()) out += '<p>' + l + '</p>'; }
             });
             if (inList) out += '</ul>';
-            return out.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+            return out.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
         }
         function _asClean(s) { return String(s).replace(/\*\*/g, '').replace(/\s+/g, ' ').trim().slice(0, 200); }
         function _asActions(text) {
@@ -4554,7 +4560,39 @@
                 }
             } catch (e) { if (box) box.innerHTML = '<div class="ph-head"><b>À anticiper</b><span class="ph-sub">Indisponible : ' + _escHtml(e.message) + '</span></div>'; }
         }
+        // Veille mondiale : /api/admin/watch (briefing généré en tâche de fond avec la recherche web)
+        var _wd = { timer: null, data: null, err: '' };
+        async function _wdLoad() {
+            var box = document.getElementById('watchDash'); if (!box) return;
+            var before = JSON.stringify(_wd.data) + _wd.err;
+            try { _wd.data = await _asApi('GET', '/api/admin/watch'); _wd.err = ''; } catch (e) { _wd.err = e.message; }
+            if (JSON.stringify(_wd.data) + _wd.err !== before) _wdRender();
+            clearTimeout(_wd.timer);
+            if (_wd.data && _wd.data.running) _wd.timer = setTimeout(_wdLoad, 6000);
+        }
+        function _wdRender() {
+            var box = document.getElementById('watchDash'); if (!box) return;
+            var d = _wd.data, h = '<div class="ph-head"><b>Veille mondiale</b>';
+            if (!d) { box.innerHTML = h + '<span class="ph-sub">' + (_wd.err ? 'Indisponible : ' + _escHtml(_wd.err) : 'Chargement…') + '</span></div>'; return; }
+            var L = d.latest;
+            h += L ? '<span class="ph-sub">Briefing du ' + _escHtml(new Date(L.finished_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })) + '</span></div>' : '<span class="ph-sub">Aucun briefing</span></div>';
+            if (d.running) h += '<p style="font-size:13px;color:#fbbf24;margin:8px 0;"><i class="fas fa-spinner fa-spin mr-2"></i>Recherche en cours : comptez deux à cinq minutes. Vous pouvez quitter cette page.</p>';
+            else if (d.last && d.last.status === 'error') h += '<p style="font-size:13px;color:#f87171;margin:8px 0;">' + _escHtml(d.last.error || 'Le dernier briefing a échoué.') + '</p>';
+            if (L) {
+                h += '<div style="margin-top:6px;">' + (L.headlines || []).slice(0, 6).map(function(x) { return '<div class="wd-row">' + _escHtml(x) + '</div>'; }).join('') + '</div>'
+                    + '<details style="margin-top:10px;"><summary style="cursor:pointer;font-weight:800;font-size:13px;">Lire le briefing complet</summary><div class="as-msg assistant" style="max-width:100%;margin-top:10px;">' + _asFormat(L.text || '') + '</div></details>';
+            } else if (!d.running) h += '<p style="font-size:13px;color:#999;line-height:1.6;margin:8px 0;">Technologie, économie, finance, Europe, États-Unis, Afrique : l’analyste cherche l’actualité de la semaine et dit ce que vous pouvez en faire pour FA GENESIS, Jérémie et vous.</p>';
+            h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">'
+                + '<button type="button" class="neo-btn-yellow" onclick="_wdGenerate()"' + (d.running || !d.api_key ? ' disabled' : '') + '><i class="fas fa-satellite-dish mr-2"></i>' + (L ? 'Actualiser la veille' : 'Lancer la veille') + '</button>'
+                + '<button type="button" class="todo-refresh" onclick="_as.dept=\'veille\';_asOpenDock()">Poser une question à l’analyste</button></div>'
+                + (d.api_key ? '' : '<p style="font-size:12px;color:#f87171;margin:8px 0 0;">Clé API Claude absente sur Render.</p>');
+            box.innerHTML = h;
+        }
+        async function _wdGenerate() {
+            try { await _asApi('POST', '/api/admin/watch/generate'); _wdLoad(); } catch (e) { alert('Lancement impossible : ' + e.message); }
+        }
         async function loadAdminTodo() {
+            try { _wdLoad(); } catch (e) {}
             _loadPlatformHealth();
             _loadForesight();
             try { _loadTasks(); } catch (e) {}

@@ -11997,6 +11997,7 @@ async function _assistantSnapshot() {
         var ks = Object.keys(pc).sort(function(a, b) { return pc[b] - pc[a]; }).slice(0, 8);
         if (ks.length) lines.push('Prestataires actifs par métier : ' + ks.map(function(k) { return k + ' ' + pc[k]; }).join(', ') + '.');
     } catch (e) {}
+    try { var wv = _latestWatch(); if (wv && wv.headlines && wv.headlines.length) lines.push('Veille mondiale du ' + new Date(wv.finished_at).toLocaleDateString('fr-FR') + ' (titres) : ' + wv.headlines.slice(0, 8).join(' ; ') + '.'); } catch (e) {}
     try { var fr = _foresightReport().risks.slice(0, 5); if (fr.length) lines.push('Risques à anticiper : ' + fr.map(function(r) { return r.title; }).join(' ; ') + '.'); } catch (e) {}
     try { var mo = _moneyReport(); lines.push('Argent dû aux prestataires : ' + eur(mo.owed_available + mo.owed_pending) + (mo.findings.length ? ' ; anomalies : ' + mo.findings.map(function(f) { return f.title; }).join(' ; ') : ' ; aucune anomalie') + '.'); } catch (e) {}
     return { lines: lines };
@@ -12033,6 +12034,49 @@ app.delete('/api/admin/assistants/conversations/:id', function(req, res) {
     list = list.filter(function(x) { return x.id !== req.params.id; });
     if (list.length === n) return res.status(404).json({ error: 'Conversation introuvable.' });
     _saveAdminConvs(list); res.json({ ok: true });
+});
+// ── Veille mondiale (technologie, économie, finance) : briefing généré en tâche de fond avec la recherche web ──
+var ADMIN_WATCH_FILE = path.join(DATA_DIR, 'admin_watch.json');
+function _loadWatch() { try { if (fs.existsSync(ADMIN_WATCH_FILE)) { var j = JSON.parse(fs.readFileSync(ADMIN_WATCH_FILE, 'utf8')); if (Array.isArray(j)) return j; } } catch (e) {} return []; }
+function _saveWatch(list) {
+    list = list.slice(-30);
+    try { fs.writeFileSync(ADMIN_WATCH_FILE, JSON.stringify(list), 'utf8'); } catch (e) { console.error('[VEILLE] Écriture:', e.message); }
+    persistentStore.persistToCloud('admin_watch', list).catch(function() {});
+}
+function _latestWatch() { var l = _loadWatch().filter(function(x) { return x.status === 'done'; }); return l.length ? l[l.length - 1] : null; }
+function _watchView(w) { return w ? { id: w.id, status: w.status, created_at: w.created_at, finished_at: w.finished_at || null, error: w.error || null, text: w.text || null, headlines: w.headlines || [], sources: w.sources || [] } : null; }
+app.get('/api/admin/watch', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var list = _loadWatch(), now = Date.now(), changed = false;
+    list.forEach(function(w) { if (w.status === 'running' && now - Date.parse(w.created_at) > 12 * 60000) { w.status = 'error'; w.error = 'Le briefing a été interrompu (redémarrage du serveur ou délai dépassé). Relancez-le.'; w.finished_at = new Date().toISOString(); changed = true; } });
+    if (changed) _saveWatch(list);
+    var running = list.filter(function(w) { return w.status === 'running'; })[0] || null, last = list.length ? list[list.length - 1] : null;
+    res.set('Cache-Control', 'no-store');
+    res.json({ ok: true, api_key: !!process.env.ANTHROPIC_API_KEY, running: !!running, latest: _watchView(_latestWatch()), last: _watchView(last), today: list.filter(function(w) { return now - Date.parse(w.created_at) < 86400000; }).length });
+});
+app.post('/api/admin/watch/generate', async function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: 'no_api_key', message: 'La clé API Claude n’est pas configurée sur Render (variable ANTHROPIC_API_KEY).' });
+    var list = _loadWatch(), now = Date.now();
+    if (list.some(function(w) { return w.status === 'running' && now - Date.parse(w.created_at) < 12 * 60000; })) return res.status(409).json({ error: 'Un briefing est déjà en cours, attendez sa fin.' });
+    if (list.filter(function(w) { return now - Date.parse(w.created_at) < 86400000; }).length >= 4) return res.status(429).json({ error: 'Limite atteinte : 4 briefings par 24 h (chaque briefing lance de nombreuses recherches payantes).' });
+    var w = { id: 'WATCH-' + crypto.randomBytes(4).toString('hex').toUpperCase(), status: 'running', created_at: new Date(now).toISOString() };
+    list.push(w); _saveWatch(list);
+    res.status(202).json({ ok: true, watch: _watchView(w) });
+    try {
+        var snap = await _assistantSnapshot();
+        var lines = snap.lines.filter(function(l) { return !/^Veille mondiale/.test(l); }).slice(0, 4);
+        var out = await aiService.watchBriefing(Assistants.watchSystemPrompt(now), Assistants.watchUserContent(lines));
+        var cur = _loadWatch(), i = cur.findIndex(function(x) { return x.id === w.id; }); if (i === -1) return;
+        cur[i].finished_at = new Date().toISOString();
+        if (out && out.success) { cur[i].status = 'done'; cur[i].text = String(out.text).slice(0, 30000); cur[i].headlines = Assistants.watchHeadlines(out.text); cur[i].sources = (out.sources || []).slice(0, 40); cur[i].usage = out.usage || null; }
+        else { cur[i].status = 'error'; cur[i].error = (out && out.error) || 'Réponse impossible, relancez.'; }
+        _saveWatch(cur);
+    } catch (e) {
+        console.error('[VEILLE]', e.message);
+        var c2 = _loadWatch(), j = c2.findIndex(function(x) { return x.id === w.id; });
+        if (j !== -1) { c2[j].status = 'error'; c2[j].error = 'Erreur : ' + e.message; c2[j].finished_at = new Date().toISOString(); _saveWatch(c2); }
+    }
 });
 // Mémoire partagée des experts (notes durables : décisions, contraintes, vision). 100 notes au plus, visibles et supprimables par le fondateur.
 var ADMIN_MEMORY_FILE = path.join(DATA_DIR, 'admin_memory.json');
@@ -12115,10 +12159,10 @@ app.post('/api/admin/assistants/:dept/chat', async function(req, res) {
     try {
         var snap = await _assistantSnapshot();
         var deep = body.deep === true;
-        var r = await aiService.chatAssistant(Assistants.systemPrompt(dept, snap, now, typeof body.context === 'string' ? body.context : '', { memory: _loadAdminMemory().slice(-40), feedback: _recentFeedback(8), deep: deep }), msgs, { deep: deep });
+        var r = await aiService.chatAssistant(Assistants.systemPrompt(dept, snap, now, typeof body.context === 'string' ? body.context : '', { memory: _loadAdminMemory().slice(-40), feedback: _recentFeedback(8), deep: deep }), msgs, { deep: deep, web: !!Assistants.ROLES[dept].web });
         if (!r.success) return res.status(502).json({ error: r.error || 'Réponse impossible.' });
         var pm = Assistants.parseMemory(r.text); r.text = pm.text || r.text;
-        var out = { ok: true, reply: r.text, memorized: _addMemoryNotes(pm.notes, dept).map(function(n) { return n.text; }) };
+        var out = { ok: true, sources: (r.sources || []).slice(0, 12), reply: r.text, memorized: _addMemoryNotes(pm.notes, dept).map(function(n) { return n.text; }) };
         if (text !== null) {
             // Relecture juste avant l'écriture : une autre requête a pu modifier la liste pendant l'appel à l'IA.
             convs = _loadAdminConvs(); var iso = new Date(now).toISOString();

@@ -273,26 +273,76 @@ function draftLinkedInMessage(systemPrompt, userContent) {
 // Texte libre, plusieurs tours ; le point de situation (totaux seulement) est dans la consigne système.
 // ============================================================
 var ASSISTANT_MODEL = 'claude-opus-5-5';
+// Appel avec l'outil de recherche web d'Anthropic (exécuté côté Anthropic). Reprend les tours « pause_turn »
+// jusqu'à la réponse finale. Renvoie { resp, sources }. Nécessite que la recherche web soit activée dans la console Anthropic.
+async function _createWeb(client, params, timeoutMs, maxUses) {
+    var started = Date.now(), msgs = params.messages.slice(), kinds = ['web_search_20260209', 'web_search_20250305'], k = 0, resp = null, sources = [], seen = {};
+    for (var i = 0; i < 6; i++) {
+        var left = timeoutMs - (Date.now() - started);
+        if (left < 5000) throw new Error('La recherche a pris trop de temps, réessayez avec une question plus précise.');
+        var p = Object.assign({}, params, { messages: msgs, tools: [{ type: kinds[k], name: 'web_search', max_uses: maxUses }] });
+        try { resp = await client.messages.create(p, { timeout: left }); }
+        catch (e) {
+            if (k === 0 && Anthropic && e instanceof Anthropic.BadRequestError && !/web.?search/i.test((e && e.message) || '')) { k = 1; i--; continue; }
+            throw e;
+        }
+        (resp.content || []).forEach(function(b) {
+            if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) b.content.forEach(function(r) { if (r && r.url && !seen[r.url]) { seen[r.url] = 1; sources.push({ title: String(r.title || r.url).slice(0, 160), url: r.url }); } });
+        });
+        if (resp.stop_reason !== 'pause_turn') break;
+        msgs = msgs.concat([{ role: 'assistant', content: resp.content }]);
+    }
+    return { resp: resp, sources: sources };
+}
+function _webErrorLabel(err) {
+    var m = (err && err.message) || String(err);
+    if (/web.?search/i.test(m) && /(not|disabled|enabled|permission|organization)/i.test(m)) return 'La recherche web n’est pas activée pour votre organisation Anthropic : activez-la dans la console (Paramètres › Confidentialité › recherche web). Détail : ' + m;
+    return m;
+}
 function chatAssistant(systemPrompt, messages, opts) {
     var client = _getAnthropicClient();
     if (!client) return Promise.resolve({ success: false, unavailable: true, error: 'Clé API Claude absente (variable ANTHROPIC_API_KEY sur Render).' });
-    var deep = !!(opts && opts.deep);
+    var deep = !!(opts && opts.deep), web = !!(opts && opts.web);
     var params = { model: ASSISTANT_MODEL, max_tokens: deep ? 6000 : 4000, thinking: { type: 'adaptive' }, output_config: { effort: deep ? 'high' : 'medium' }, system: systemPrompt, messages: messages };
-    var opts = { timeout: 85000 };
-    return client.beta.messages.create(Object.assign({ betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, params), opts)
-    .catch(function(err) {
-        if (Anthropic && err instanceof Anthropic.BadRequestError) return client.messages.create(params, opts);
-        throw err;
-    }).then(function(response) {
+    var reqOpts = { timeout: 85000 }, sources = [];
+    var call = web
+        ? _createWeb(client, params, 88000, 5).then(function(r) { sources = r.sources; return r.resp; })
+        : client.beta.messages.create(Object.assign({ betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, params), reqOpts)
+            .catch(function(err) {
+                if (Anthropic && err instanceof Anthropic.BadRequestError) return client.messages.create(params, reqOpts);
+                throw err;
+            });
+    return call.then(function(response) {
         if (response.stop_reason === 'refusal') return { success: false, error: 'Le modèle a refusé de répondre à cette demande.' };
         var text = (response.content || []).filter(function(b) { return b.type === 'text'; }).map(function(b) { return b.text; }).join('').trim();
         if (!text) return { success: false, error: 'Réponse vide, réessayez.' };
-        return { success: true, text: text, model: response.model };
+        return { success: true, text: text, model: response.model, sources: sources };
     }).catch(function(err) {
         var label = '';
         if (Anthropic && err instanceof Anthropic.RateLimitError) label = 'Limite de débit atteinte, réessayez dans un instant : ';
         else if (Anthropic && err instanceof Anthropic.APIError && err.status) label = 'API ' + err.status + ' : ';
-        return { success: false, error: label + ((err && err.message) || String(err)) };
+        return { success: false, error: label + _webErrorLabel(err) };
+    });
+}
+
+// Briefing de veille mondiale (technologie, économie, finance), lancé en tâche de fond par le serveur : plusieurs
+// recherches web, donc plus long que le délai d'une requête HTTP (100 s). Aucune donnée personnelle dans la requête.
+function watchBriefing(systemPrompt, userText) {
+    var client = _getAnthropicClient();
+    if (!client) return Promise.resolve({ success: false, unavailable: true, error: 'Clé API Claude absente (variable ANTHROPIC_API_KEY sur Render).' });
+    var params = { model: ASSISTANT_MODEL, max_tokens: 9000, thinking: { type: 'adaptive' }, output_config: { effort: 'medium' }, system: systemPrompt, messages: [{ role: 'user', content: userText }] };
+    return _createWeb(client, params, 300000, 14).then(function(r) {
+        var resp = r.resp;
+        if (!resp || resp.stop_reason === 'refusal') return { success: false, error: 'Le modèle a refusé de répondre à cette demande.' };
+        var text = (resp.content || []).filter(function(b) { return b.type === 'text'; }).map(function(b) { return b.text; }).join('').trim();
+        if (!text) return { success: false, error: 'Réponse vide, relancez.' };
+        var u = resp.usage || {};
+        return { success: true, text: text, sources: r.sources, model: resp.model, usage: { input_tokens: u.input_tokens || 0, output_tokens: u.output_tokens || 0 } };
+    }).catch(function(err) {
+        var label = '';
+        if (Anthropic && err instanceof Anthropic.RateLimitError) label = 'Limite de débit atteinte, réessayez dans un instant : ';
+        else if (Anthropic && err instanceof Anthropic.APIError && err.status) label = 'API ' + err.status + ' : ';
+        return { success: false, error: label + _webErrorLabel(err) };
     });
 }
 
@@ -344,5 +394,6 @@ module.exports = {
     analyzeGrowth: analyzeGrowth,
     draftLinkedInMessage: draftLinkedInMessage,
     analyzeIncident: analyzeIncident,
-    chatAssistant: chatAssistant
+    chatAssistant: chatAssistant,
+    watchBriefing: watchBriefing
 };

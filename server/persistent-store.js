@@ -91,6 +91,7 @@ var COLLECTIONS = [
     'admin_goals',
     'admin_conversations',
     'admin_memory',
+    'admin_watch',
     // Notifications programmées pour plus tard (avant : fichier local, perdues à chaque redéploiement)
     'scheduled_notifs',
     // Équivalences de métiers validées par l'admin (GENESIS DEMAND INTELLIGENCE, 2026-12-20)
