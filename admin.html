@@ -489,6 +489,10 @@
             #adminPanel img, #adminPanel video, #adminPanel canvas, #adminPanel iframe { max-width: 100%; height: auto; }
             #adminPanel .flex > div { min-width: 0; }
             #adminPanel .client-row, #adminPanel .ph-body, #adminPanel .mx-panel { overflow-wrap: anywhere; word-break: break-word; }
+            #formationSection label { min-height: 44px; align-items: center !important; }
+            #formationSection input[type=checkbox] { width: 22px; height: 22px; flex: none; margin: 0 !important; }
+            #formationSection summary { min-height: 44px; }
+            #formationSection a { display: block; padding: 10px 0; }
             #adminPanel pre, #adminPanel code { white-space: pre-wrap; word-break: break-word; }
             #adminPanel table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
             /* iOS zoome la page dès qu'un champ a une police inférieure à 16 px */
@@ -1486,6 +1490,11 @@
                 <button class="sidebar-btn" data-section="technique" onclick="showSection('technique')">
                     <i class="fas fa-screwdriver-wrench"></i><span>Technique</span>
                 </button>
+                <div class="sidebar-divider"></div>
+                <div class="sidebar-group-label"><i class="fas fa-graduation-cap"></i>Dirigeant</div>
+                <button class="sidebar-btn" data-section="formation" onclick="showSection('formation')">
+                    <i class="fas fa-book-open-reader"></i><span>Me former</span>
+                </button>
             </nav>
         </aside>
 
@@ -2316,6 +2325,11 @@
             </div>
 
             <!-- ===== SECTION TECHNIQUE (2026-12-05) : erreurs de l'app, destinataires Wise, réparations ===== -->
+            <div id="formationSection" class="container mx-auto max-w-7xl" style="display: none;max-width:896px;">
+                <h2 class="text-3xl font-black mb-2"><i class="fas fa-book-open-reader mr-3"></i>ME FORMER</h2>
+                <div style="font-size:13px;color:#aaa;line-height:1.6;margin-bottom:14px;">Ce qu’un dirigeant de plateforme doit maîtriser pour ne pas être pris au dépourvu. Cochez ce que vous avez compris : votre progression reste sur cet appareil.</div>
+                <div id="formationBody" aria-live="polite"></div>
+            </div>
             <div id="techniqueSection" class="container mx-auto max-w-7xl" style="display: none;">
                 <h2 class="text-3xl font-black mb-6">
                     <i class="fas fa-screwdriver-wrench mr-3"></i>TECHNIQUE
@@ -3144,6 +3158,8 @@
             if (litigesEl) litigesEl.style.display = 'none';
             if (confianceEl) confianceEl.style.display = 'none';
             if (techniqueEl) techniqueEl.style.display = 'none';
+            var formationEl = document.getElementById('formationSection');
+            if (formationEl) formationEl.style.display = 'none';
             if (supportEl) supportEl.style.display = 'none';
             if (prospectsEl) prospectsEl.style.display = 'none';
             if (campagnesEl) campagnesEl.style.display = 'none';
@@ -3192,6 +3208,9 @@
                 // loadModerationPanel est définie dans le <script> plus tardif du document (page
                 // atteignable par lien direct au chargement de showAdminPanel()).
                 _whenDefined('loadModerationPanel', function() { loadModerationPanel(); });
+            } else if (section === 'formation') {
+                if (formationEl) formationEl.style.display = 'block';
+                _renderFormation();
             } else if (section === 'technique') {
                 if (techniqueEl) techniqueEl.style.display = 'block';
                 setTechniqueTab(_mxTab || _tqCurrent);
@@ -3850,6 +3869,59 @@
                 if (box) box.innerHTML = msg; if (full) full.innerHTML = msg;
                 setDots('critical');
             }
+        }
+        // « Me former » : parcours statique pour le dirigeant. Seules des sources officielles ou des ouvrages connus y figurent ;
+        // les vidéos sont indiquées par mot-clé de recherche (aucun titre de vidéo n’est cité de mémoire).
+        var FORMATION = [
+            { id: 'juridique', icon: 'fa-scale-balanced', title: 'Votre responsabilité juridique', why: 'Une plateforme met en relation : savoir où s’arrête votre responsabilité, et ce que vous promettez par écrit, évite la plupart des litiges.',
+              todo: ['Distinguer intermédiaire (vous mettez en relation) et vendeur (vous fournissez la prestation) : ce que vos CGU disent doit être ce que vous faites réellement.', 'Relire les CGU, les CGV et le contrat de partenariat chaque fois qu’une règle change (commission, remboursement, délais).', 'Savoir qu’un consommateur doit pouvoir recourir gratuitement à un médiateur de la consommation.', 'Souscrire une assurance responsabilité civile professionnelle adaptée à une plateforme.', 'Faire relire vos documents par un avocat spécialisé en droit du numérique.'],
+              res: [['Légifrance : les textes de loi', 'https://www.legifrance.gouv.fr/', 'Site officiel'], ['Entreprendre.service-public.fr : fiches pratiques', 'https://entreprendre.service-public.fr/', 'Site officiel'], ['DGCCRF : règles de la consommation en ligne', 'https://www.economie.gouv.fr/dgccrf', 'Site officiel']],
+              video: 'Chaîne YouTube de la CCI ou de Bpifrance : « responsabilité d’une marketplace », « CGU CGV plateforme »' },
+            { id: 'argent', icon: 'fa-vault', title: 'L’argent des prestataires', why: 'Garder de l’argent qui n’est pas le vôtre pour le reverser plus tard peut relever des services de paiement, une activité réglementée.',
+              todo: ['Comprendre qui détient réellement l’argent à chaque étape (Stripe, PayPal, Wise, vos portefeuilles internes) et sous quel statut.', 'Faire confirmer par un avocat ou par l’ACPR que votre montage (autorisation puis capture, portefeuilles, virements) est conforme.', 'Comparer chaque semaine le total dû aux prestataires (Technique › Santé) aux soldes réels de Stripe, PayPal et Wise.', 'Connaître le parcours d’un remboursement et d’une contestation de paiement (litige bancaire).', 'Connaître vos obligations de lutte contre le blanchiment (identité des prestataires, signalement).'],
+              res: [['ACPR (Banque de France) : agrément des services de paiement', 'https://acpr.banque-france.fr/', 'Autorité de contrôle'], ['Stripe : documentation Connect (plateformes et marketplaces)', 'https://docs.stripe.com/connect', 'Documentation officielle'], ['Stripe : bloquer un montant sur une carte avant de le capturer', 'https://docs.stripe.com/payments/place-a-hold-on-a-payment-method', 'Documentation officielle'], ['Tracfin : lutte contre le blanchiment', 'https://www.economie.gouv.fr/tracfin', 'Site officiel'], ['Platform Revolution (Parker, Van Alstyne, Choudary)', '', 'Livre : comment fonctionnent les plateformes']],
+              video: 'YouTube : « Stripe Connect explained », « marketplace payments escrow »' },
+            { id: 'rgpd', icon: 'fa-user-lock', title: 'Données personnelles (RGPD)', why: 'Vous détenez les identités, e-mails, pièces d’identité et coordonnées de vos utilisateurs : une perte ou une fuite engage votre responsabilité.',
+              todo: ['Tenir un registre des traitements : quelles données, pourquoi, combien de temps.', 'Savoir qu’une violation de données (perte, fuite, destruction) doit être notifiée à la CNIL sous 72 heures lorsqu’elle présente un risque pour les personnes.', 'Faire évaluer l’incident du 22 décembre 2026 (perte de photos et de données de profil) au regard de cette obligation, auprès de la CNIL ou d’un avocat.', 'Connaître les droits des personnes : accès, rectification, effacement, opposition.', 'Vérifier que chaque sous-traitant (Render, MongoDB Atlas, Brevo, Stripe, Wise) a un contrat de traitement des données.'],
+              res: [['CNIL : RGPD, par où commencer', 'https://www.cnil.fr/fr/rgpd-par-ou-commencer', 'Site officiel'], ['CNIL : rubrique violations de données (cherchez « violation de données »)', 'https://www.cnil.fr/', 'Site officiel'], ['MOOC gratuit « L’atelier RGPD » de la CNIL', 'https://www.cnil.fr/', 'Formation en ligne : cherchez « atelier RGPD »']],
+              video: 'YouTube : chaîne de la CNIL, « RGPD pour les startups »' },
+            { id: 'securite', icon: 'fa-shield-halved', title: 'Sécurité informatique', why: 'Un seul compte volé (GitHub, Render, MongoDB, Stripe, messagerie) suffit à compromettre toute la plateforme.',
+              todo: ['Activer la double authentification sur tous les comptes d’administration : GitHub, Render, MongoDB Atlas, Stripe, PayPal, Wise, Brevo, Netlify, registrar du domaine, messagerie.', 'Utiliser un gestionnaire de mots de passe, un mot de passe unique par service.', 'Ne jamais coller une clé secrète dans un message, un code ou une capture ; en cas de doute, la régénérer.', 'Donner à chaque personne ou outil le minimum d’accès nécessaire.', 'Connaître les dix failles les plus courantes d’un site web et demander comment chacune est couverte.', 'Écrire une page « que faire en cas d’incident » : qui prévenir, quoi couper, qui parle aux utilisateurs.'],
+              res: [['OWASP Top 10 : les failles web les plus courantes', 'https://owasp.org/www-project-top-ten/', 'Référence mondiale'], ['ANSSI : guides et bonnes pratiques', 'https://cyber.gouv.fr/', 'Site officiel'], ['Cybermalveillance.gouv.fr : prévenir et réagir', 'https://www.cybermalveillance.gouv.fr/', 'Site officiel'], ['MOOC gratuit SecNumacadémie de l’ANSSI', 'https://cyber.gouv.fr/', 'Formation en ligne : cherchez « SecNumacadémie »']],
+              video: 'YouTube : « OWASP Top 10 expliqué », « double authentification expliquée »' },
+            { id: 'fiabilite', icon: 'fa-server', title: 'Fiabilité et sauvegardes', why: 'L’incident du 22 décembre venait d’une base sans sauvegarde. Une sauvegarde qui n’a jamais été restaurée n’est qu’une hypothèse.',
+              todo: ['Savoir où vivent vos données (MongoDB Atlas) et vérifier que les sauvegardes automatiques sont actives.', 'Télécharger une sauvegarde depuis l’admin chaque semaine et la ranger hors de votre ordinateur de travail.', 'Faire au moins une fois l’essai d’une restauration, avant d’en avoir besoin.', 'Lire les voyants de la page Santé : mémoire, place de la base, dernière sauvegarde.', 'Prévoir à l’avance le changement d’offre (Render, Atlas) quand la plateforme grandit.'],
+              res: [['Atlas : sauvegarde cloud (documentation MongoDB)', 'https://www.mongodb.com/docs/atlas/backup/cloud-backup/overview/', 'Documentation officielle'], ['Site Reliability Engineering (Google), gratuit en ligne', 'https://sre.google/books/', 'Livre : exploiter un service fiable'], ['Release It! (Michael T. Nygard)', '', 'Livre : concevoir pour résister aux pannes']],
+              video: 'YouTube : « sauvegarde 3-2-1 expliquée », « MongoDB Atlas backup restore »' },
+            { id: 'pilotage', icon: 'fa-chart-line', title: 'Piloter une plateforme à deux faces', why: 'Clients et prestataires doivent tous deux y trouver leur compte : si l’un décroche, l’autre part.',
+              todo: ['Suivre le taux de devis qui reçoivent une réponse et le délai de réponse (carte « À anticiper »).', 'Savoir pourquoi un prestataire inactif ou un client sans réponse est un signal d’alerte.', 'Préparer à l’avance un message de crise : reconnaître, expliquer, dire quoi faire (comme les excuses du 22 décembre).', 'Lire le bilan de la semaine chaque dimanche et décider d’une action.'],
+              res: [['Platform Revolution (Parker, Van Alstyne, Choudary)', '', 'Livre : plateformes et effets de réseau'], ['The Hard Thing About Hard Things (Ben Horowitz)', '', 'Livre : décider quand tout va mal'], ['The Lean Startup (Eric Ries)', '', 'Livre : mesurer avant de grandir']],
+              video: 'YouTube : « marketplace chicken and egg », « startup crisis communication »' }
+        ];
+        var FORMATION_FIRST = ['Faire valider par un avocat votre montage de paiement (GENESIS SAFE, portefeuilles, virements).', 'Faire évaluer l’incident du 22 décembre au regard de la notification CNIL (72 h).', 'Activer la double authentification sur tous vos comptes d’administration.'];
+        function _formationDone() { try { return JSON.parse(localStorage.getItem('fa_admin_formation') || '{}') || {}; } catch (e) { return {}; } }
+        function _formationToggle(key, on) { var d = _formationDone(); if (on) d[key] = 1; else delete d[key]; try { localStorage.setItem('fa_admin_formation', JSON.stringify(d)); } catch (e) {} _renderFormation(); }
+        function _renderFormation() {
+            var box = document.getElementById('formationBody'); if (!box) return;
+            var done = _formationDone(), total = 0, n = 0, open = {};
+            Array.prototype.forEach.call(box.querySelectorAll('details[open]'), function(x) { open[x.getAttribute('data-id')] = 1; });
+            FORMATION.forEach(function(s) { s.todo.forEach(function(_, i) { total++; if (done[s.id + ':' + i]) n++; }); });
+            var h = '<div class="ph-card"><div class="ph-head"><b>Progression</b><span class="ph-pill ph-' + (n === total ? 'ok' : 'warn') + '">' + n + ' / ' + total + '</span></div>'
+                + '<div style="height:8px;background:#222;border-radius:8px;overflow:hidden;margin-top:8px;"><div style="height:100%;width:' + Math.round(n / total * 100) + '%;background:var(--genesis-yellow);"></div></div></div>'
+                + '<div class="ph-card" style="margin-top:14px;"><div class="ph-head"><b>À faire en premier</b></div><div class="ph-list">'
+                + FORMATION_FIRST.map(function(x) { return '<div class="ph-row"><span class="ph-dot ph-critical"></span><div class="ph-body"><span style="color:#e0e0e0;">' + _escHtml(x) + '</span></div></div>'; }).join('') + '</div></div>';
+            FORMATION.forEach(function(s) {
+                var k = 0; s.todo.forEach(function(_, i) { if (done[s.id + ':' + i]) k++; });
+                h += '<details data-id="' + s.id + '" class="ph-card" style="margin-top:14px;"' + (open[s.id] ? ' open' : '') + '><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;font-weight:800;list-style:none;"><i class="fas ' + s.icon + '" style="color:var(--genesis-yellow);width:22px;text-align:center;"></i><span style="flex:1;">' + _escHtml(s.title) + '</span><span class="ph-pill ph-' + (k === s.todo.length ? 'ok' : 'warn') + '">' + k + ' / ' + s.todo.length + '</span></summary>'
+                    + '<p style="font-size:13px;color:#aaa;line-height:1.6;margin:10px 0;">' + _escHtml(s.why) + '</p>'
+                    + '<div style="font-weight:800;font-size:13px;margin:10px 0 4px;">À maîtriser</div>'
+                    + s.todo.map(function(x, i) { var key = s.id + ':' + i; return '<label style="display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid #333;font-size:13px;line-height:1.5;"><input type="checkbox" style="margin-top:3px;" ' + (done[key] ? 'checked ' : '') + 'onchange="_formationToggle(\'' + key + '\', this.checked)"><span style="' + (done[key] ? 'color:#777;text-decoration:line-through;' : 'color:#e0e0e0;') + '">' + _escHtml(x) + '</span></label>'; }).join('')
+                    + '<div style="font-weight:800;font-size:13px;margin:14px 0 4px;">Pour apprendre</div>'
+                    + s.res.map(function(r) { var inner = '<b>' + _escHtml(r[0]) + '</b> <span style="color:#888;">· ' + _escHtml(r[2]) + '</span>'; return '<div style="padding:5px 0;font-size:13px;">' + (r[1] ? '<a href="' + r[1] + '" target="_blank" rel="noopener noreferrer" style="color:var(--genesis-yellow);">' + inner + '</a>' : inner) + '</div>'; }).join('')
+                    + '<div style="padding:5px 0;font-size:13px;color:#aaa;"><i class="fas fa-circle-play mr-1"></i>' + _escHtml(s.video) + '</div></details>';
+            });
+            h += '<p style="font-size:12px;color:#777;line-height:1.6;margin-top:16px;">Ces ressources sont une sélection de départ : je n’ai pas ouvert chaque lien et les pages officielles peuvent changer d’adresse. Rien ici ne remplace l’avis d’un avocat, notamment sur les paiements et les données personnelles.</p>';
+            box.innerHTML = h;
         }
         async function _loadForesight() {
             var box = document.getElementById('foresightBox'); if (!box) return;
