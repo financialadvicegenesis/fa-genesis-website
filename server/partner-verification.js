@@ -156,9 +156,16 @@ function nameStrongMatch(check, person) {
     return padded.indexOf(' ' + first + ' ') !== -1 && last.every(function(w) { return padded.indexOf(' ' + w + ' ') !== -1; });
 }
 
+function _isIndependent(v) {
+    if (!v) return false;
+    var k = v.business_kind || (v.legal_profile === 'company' ? 'company' : (v.legal_profile ? 'independent' : ''));
+    return k === 'independent';
+}
 // Niveau de badge obtenu une fois le dossier validé.
 function levelFor(v) {
     if (!v) return null;
+    // Un indépendant / particulier n'a jamais le badge « Entreprise vérifiée » (2026-12-23) : seule une entreprise l'obtient.
+    if (_isIndependent(v)) return 'identity';
     if (v.legal_profile === 'foreign' && !v.registered) return 'identity';
     return 'business';
 }
@@ -289,7 +296,7 @@ function isHiddenForVerification(p, nowMs) {
 function publicLevel(p) {
     var v = p && p.verification;
     if (!v || v.status !== 'verified') return null;
-    return v.level || levelFor(v);
+    return _isIndependent(v) ? 'identity' : (v.level || levelFor(v));
 }
 
 // Vue du dossier renvoyée au prestataire lui-même (jamais les identifiants de fichiers).

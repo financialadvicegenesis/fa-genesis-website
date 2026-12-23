@@ -570,3 +570,5 @@ PRESTATAIRES VITRINE (2026-12-21) : `Showcase.PARTNER_ACCOUNTS` (indépendant `v
 - Cours « Me former » : programme dans server/courses.js (12 parcours, 70 cours + « actualité de la semaine » issu du dernier briefing de veille) ; rédaction à la demande en tâche de fond via aiService.analyzeGrowth (JSON schema), collection admin_lessons, progression (terminé, score du quiz) lue par le mentor. Ajouter un cours = une ligne dans courses.js (l’id est la clé de stockage : ne jamais le renommer).
 
 - Contrôle de l'argent (`_moneyReport`) et anticipation : ignorent les comptes `is_test`, les ORD-DEMO et les commandes d'avant `FINANCE_REAL_START` ; un portefeuille sans compte ni commande réelle = reste d'essai (compté dans `ignored`, jamais supprimé). Un prestataire perdu avec commandes réelles reste signalé.
+
+- Badge de vérification : un indépendant/particulier (`business_kind` independent) = « Identité vérifiée », jamais « Entreprise vérifiée » (`PartnerVerif.levelFor/publicLevel`). Fiche admin d'un prestataire : bloc « Nom affiché aux clients » (comptes reconstruits sans nom).

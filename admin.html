@@ -6792,6 +6792,21 @@
             else _metiersEditSel.push(t);
             renderMetiersChips();
         }
+        async function savePartnerName(partnerId) {
+            var pr = ((document.getElementById('pnEditPrenom') || {}).value || '').trim(), nm = ((document.getElementById('pnEditNom') || {}).value || '').trim();
+            if (!pr || !nm) { alert('Renseignez le prénom et le nom.'); return; }
+            try {
+                var response = await fetch(API_BASE_URL + '/api/admin/partners/' + encodeURIComponent(partnerId), {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prenom: pr, nom: nm })
+                });
+                var result = await response.json();
+                if (result.success) { alert('Nom mis à jour'); loadPartnersList(); openPartnerModal(partnerId); }
+                else alert('Erreur: ' + (result.error || 'Erreur inconnue'));
+            } catch (error) { alert('Erreur de connexion'); }
+        }
+
         async function savePartnerMetiers(partnerId) {
             var primary = (document.getElementById('metiersPrimary') || {}).value || '';
             if (!primary) { alert('Choisissez un métier principal.'); return; }
@@ -7499,6 +7514,14 @@
                     '<button onclick="deletePartner(' + "'" + partner.id + "'" + ')" class="btn-danger-ghost px-4 py-2 text-sm"><i class="fas fa-trash mr-1"></i>Supprimer</button>' +
                 '</div>' +
                 (partner.accountStatus === 'pending' ? '<div id="partnerApprovalBox" style="border:1.5px solid #fbbf24;border-radius:12px;padding:14px 16px;margin-bottom:20px;color:#ccc;font-size:13px;">Compte en attente : lecture du dossier…</div>' : '') +
+                '<div id="partnerNameEditor" style="border:3px solid black;padding:16px;margin-bottom:20px;">' +
+                    '<p class="text-sm font-bold uppercase opacity-70 mb-2">Nom affiché aux clients' + ((partner.prenom || partner.nom) ? '' : ' <span style="color:#f87171;">(vide : à renseigner)</span>') + '</p>' +
+                    '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+                        '<input type="text" id="pnEditPrenom" maxlength="60" placeholder="Prénom" value="' + _escHtml(partner.prenom || '') + '" style="flex:1;min-width:140px;border:1px solid #444;border-radius:12px;padding:8px 12px;background:#111;color:#fff;">' +
+                        '<input type="text" id="pnEditNom" maxlength="60" placeholder="Nom" value="' + _escHtml(partner.nom || '') + '" style="flex:1;min-width:140px;border:1px solid #444;border-radius:12px;padding:8px 12px;background:#111;color:#fff;">' +
+                        '<button onclick="savePartnerName(\'' + _studEsc(partner.id) + '\')" class="neo-btn-yellow px-5 py-2 text-sm"><i class="fas fa-save mr-1"></i>Enregistrer</button>' +
+                    '</div>' +
+                '</div>' +
                 '<div class="grid md:grid-cols-2 gap-6 mb-8">' +
                     '<div>' +
                         '<p class="text-sm font-bold uppercase opacity-70 mb-1">Email</p>' +
