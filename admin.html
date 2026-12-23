@@ -426,19 +426,33 @@
         .gl-form { grid-template-columns: 1fr 160px 170px auto; }
         .gl-form button { grid-column: auto !important; }
         @media (max-width: 767px) { .gl-form { grid-template-columns: 1fr !important; } }
-        .as-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px; }
-        .as-card { text-align: left; background: #0f0f0f; border: 1px solid #262626; border-radius: 16px; padding: 14px 16px; cursor: pointer; font: inherit; color: #e0e0e0; min-height: 44px; }
+        .as-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-bottom: 14px; }
+        .as-card { text-align: left; background: #0f0f0f; border: 1px solid #262626; border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; font: inherit; color: #e0e0e0; min-height: 44px; }
         .as-card:hover { border-color: rgba(255,215,0,.45); }
         .as-card.on { border-color: var(--genesis-yellow); background: color-mix(in srgb, var(--genesis-yellow) 9%, #0f0f0f); }
         .as-card i { color: var(--genesis-yellow); font-size: 18px; }
-        .as-card b { display: block; margin-top: 8px; font-size: 14px; }
-        .as-card span { display: block; margin-top: 4px; font-size: 12px; color: #999; line-height: 1.45; }
+        .as-card b { display: block; font-size: 13px; line-height: 1.3; }
+        .as-card span { display: none; }
         .as-msgs { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; max-height: 52vh; overflow-y: auto; padding-right: 4px; }
         .as-msg { padding: 12px 14px; border-radius: 14px; font-size: 14px; line-height: 1.6; max-width: 92%; overflow-wrap: anywhere; }
         .as-msg.user { align-self: flex-end; background: #1c1c1c; border: 1px solid #333; color: #f2f2f2; white-space: pre-wrap; }
         .as-msg.assistant { align-self: flex-start; background: #121212; border: 1px solid #2a2a2a; color: #e6e6e6; }
         .as-msg.assistant p { margin: 0 0 8px; } .as-msg.assistant ul { margin: 0 0 8px; padding-left: 20px; } .as-msg.assistant li { margin: 2px 0; }
         .as-input { display: flex; gap: 10px; align-items: flex-end; }
+        .as-hist { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+        .as-hrow { display: flex; gap: 8px; align-items: center; }
+        .as-hopen { flex: 1; min-width: 0; text-align: left; background: #0f0f0f; border: 1px solid #262626; border-radius: 12px; padding: 10px 12px; color: #ddd; font: inherit; font-size: 13px; cursor: pointer; min-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .as-hopen:hover { border-color: rgba(255,215,0,.45); }
+        .as-hopen small { color: #777; margin-left: 8px; }
+        .as-hdel { background: transparent; border: 1px solid #2a2a2a; color: #888; border-radius: 12px; width: 44px; min-height: 44px; cursor: pointer; }
+        .as-hdel:hover { color: #f87171; border-color: #f8717155; }
+        .as-hlabel { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #777; margin-top: 12px; }
+        .as-act { align-self: flex-start; margin: -4px 0 2px; }
+        .as-tasks { align-self: flex-start; background: #0f0f0f; border: 1px solid #2a2a2a; border-radius: 14px; padding: 10px 12px; width: 92%; max-width: 92%; box-sizing: border-box; }
+        .as-trow { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid #1d1d1d; font-size: 13px; color: #ddd; }
+        .as-trow span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.45; }
+        .as-tnew { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+        .as-tnew input { flex: 1; min-width: 0; background: #151515; color: #e0e0e0; border: 1px solid #333; border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 13px; min-height: 44px; }
         .as-input textarea { flex: 1; min-width: 0; background: #151515; color: #e0e0e0; border: 1px solid #333; border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 14px; resize: vertical; min-height: 44px; }
         .gl-card { background: #0f0f0f; border: 1px solid #262626; border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; }
         .gl-top { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
@@ -4122,16 +4136,25 @@
             catch (e) { msg.textContent = e.message; }
         }
         async function _glDel(id) { if (!confirm('Supprimer cet objectif ?')) return; try { await _glApi('DELETE', null, id); _loadGoals(); } catch (e) { alert('Suppression impossible : ' + e.message); } }
-        // Assistants IA : /api/admin/assistants (2026-12-23). Conversations gardées dans la page seulement (non enregistrées).
-        var _as = { list: [], api: true, dept: null, convos: {}, busy: false };
+        // Assistants IA : /api/admin/assistants (2026-12-23). Conversations enregistrées côté serveur (admin seul) ; tâche créable depuis une réponse.
+        var _as = { list: [], api: true, dept: null, conv: {}, hist: {}, busy: false, taskFor: null, added: {} };
+        async function _asApi(method, url, body) {
+            var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+            var r = await fetch(API_BASE_URL + url, { method: method, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok }, body: body ? JSON.stringify(body) : undefined });
+            var d = await r.json().catch(function() { return {}; });
+            if (!r.ok) throw new Error(d.message || d.error || ('HTTP ' + r.status));
+            return d;
+        }
         async function _loadAssistants() {
             try {
-                var tok = localStorage.getItem('fa_genesis_admin_token') || '';
-                var r = await fetch(API_BASE_URL + '/api/admin/assistants', { headers: { 'Authorization': 'Bearer ' + tok } });
-                var d = await r.json().catch(function() { return {}; }); if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                var d = await _asApi('GET', '/api/admin/assistants');
                 _as.list = d.assistants || []; _as.api = !!d.api_key; if (!_as.dept && _as.list.length) _as.dept = _as.list[0].dept;
-                _asRender();
+                _asRender(); _asLoadHist(_as.dept);
             } catch (e) { document.getElementById('asRoster').innerHTML = '<p style="color:#f87171;">Chargement impossible : ' + _escHtml(e.message) + '</p>'; }
+        }
+        async function _asLoadHist(dept) {
+            if (!dept) return;
+            try { var d = await _asApi('GET', '/api/admin/assistants/conversations?dept=' + encodeURIComponent(dept)); _as.hist[dept] = d.conversations || []; if (dept === _as.dept) _asRender(); } catch (e) {}
         }
         function _asFormat(s) {
             var lines = _escHtml(s).split('\n'), out = '', inList = false;
@@ -4143,6 +4166,17 @@
             if (inList) out += '</ul>';
             return out.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
         }
+        function _asClean(s) { return String(s).replace(/\*\*/g, '').replace(/\s+/g, ' ').trim().slice(0, 200); }
+        function _asActions(text) {
+            var out = [];
+            String(text).split('\n').forEach(function(l) { var m = /^\s*(?:\d+[.)]|[-•*])\s+(.*)$/.exec(l); if (m && _asClean(m[1]).length > 3) out.push(_asClean(m[1])); });
+            return out.slice(0, 8);
+        }
+        function _asVerdict(text) {
+            var m = /Verdict\s*:?\**\s*(.+)/i.exec(String(text)); var v = m ? m[1] : String(text).split('\n')[0];
+            return _asClean(v);
+        }
+        function _asDate(iso) { try { return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }); } catch (e) { return ''; } }
         function _asRender() {
             var nt = document.getElementById('asNotice');
             nt.style.display = _as.api ? 'none' : 'block';
@@ -4152,31 +4186,68 @@
             }).join('');
             var a = _as.list.find(function(x) { return x.dept === _as.dept; }), box = document.getElementById('asChat');
             if (!a) { box.style.display = 'none'; return; }
-            var conv = _as.convos[a.dept] || [];
+            var keep = document.getElementById('asInput'), kv = keep ? keep.value : '';
+            var cv = _as.conv[a.dept], conv = cv ? cv.messages : [], hist = _as.hist[a.dept] || [];
             box.style.display = 'block';
+            var msgs = conv.map(function(m, i) {
+                var h = '<div class="as-msg ' + m.role + '">' + (m.role === 'assistant' ? _asFormat(m.content) : _escHtml(m.content)) + '</div>';
+                if (m.role === 'assistant' && !m.err) {
+                    h += '<button type="button" class="todo-refresh as-act" onclick="_asTask(' + i + ')"><i class="fas fa-list-check mr-2"></i>Créer une tâche</button>';
+                    if (_as.taskFor === i) {
+                        var acts = _asActions(m.content);
+                        h += '<div class="as-tasks">' + acts.map(function(x, k) {
+                            var done = _as.added[i + ':' + k];
+                            return '<div class="as-trow"><span>' + _escHtml(x) + '</span>' + (done ? '<b style="color:#4ade80;font-size:12px;">Ajoutée</b>' : '<button type="button" class="todo-refresh" onclick="_asAddTask(' + i + ',' + k + ')">Ajouter</button>') + '</div>';
+                        }).join('') + '<div class="as-tnew"><input type="text" id="asTaskTitle" maxlength="200" aria-label="Titre de la tâche" value="' + _escHtml(acts.length ? '' : _asVerdict(m.content)) + '" placeholder="' + (acts.length ? 'Ou écrivez votre propre tâche' : 'Titre de la tâche') + '"><button type="button" class="todo-refresh" onclick="_asAddTask(' + i + ',-1)">Ajouter</button></div></div>';
+                    }
+                }
+                return h;
+            }).join('');
             box.innerHTML = '<div class="ph-head"><b>' + _escHtml(a.name) + '</b><span class="ph-sub">' + _escHtml(a.label) + '</span>' + (conv.length ? '<button type="button" class="todo-refresh" style="margin-left:auto;" onclick="_asReset()">Nouvelle conversation</button>' : '') + '</div>'
+                + '<div style="font-size:12px;color:#999;margin-top:6px;">' + _escHtml(a.tagline) + '</div>'
                 + (conv.length ? '' : '<div class="trade-chips" style="margin:10px 0;">' + a.starters.map(function(s, i) { return '<button type="button" class="trade-chip" onclick="_asStarter(' + i + ')">' + _escHtml(s) + '</button>'; }).join('') + '</div>')
-                + '<div class="as-msgs" id="asMsgs">' + conv.map(function(m) { return '<div class="as-msg ' + m.role + '">' + (m.role === 'assistant' ? _asFormat(m.content) : _escHtml(m.content)) + '</div>'; }).join('') + (_as.busy ? '<div class="as-msg assistant" style="color:#999;">Réflexion en cours…</div>' : '') + '</div>'
+                + (conv.length || !hist.length ? '' : '<div class="as-hlabel">Conversations précédentes</div><div class="as-hist">' + hist.map(function(h) {
+                    return '<div class="as-hrow"><button type="button" class="as-hopen" onclick="_asOpen(\'' + h.id + '\')">' + _escHtml(h.title) + '<small>' + _escHtml(_asDate(h.updated_at)) + '</small></button><button type="button" class="as-hdel" aria-label="Supprimer cette conversation" onclick="_asDelConv(\'' + h.id + '\')"><i class="fas fa-trash"></i></button></div>';
+                }).join('') + '</div>')
+                + '<div class="as-msgs" id="asMsgs">' + msgs + (_as.busy ? '<div class="as-msg assistant" style="color:#999;">Réflexion en cours…</div>' : '') + '</div>'
                 + '<div class="as-input"><textarea id="asInput" rows="2" maxlength="4000" placeholder="Posez votre question à cet expert…" aria-label="Votre message" onkeydown="if(event.key===\'Enter\' && (event.ctrlKey || event.metaKey)){event.preventDefault();_asSend();}"></textarea><button type="button" class="neo-btn-yellow" id="asSendBtn"' + (_as.busy ? ' disabled' : '') + ' onclick="_asSend()"><i class="fas fa-paper-plane mr-2"></i>Envoyer</button></div>'
-                + '<div style="font-size:11px;color:#777;margin-top:8px;">Ctrl + Entrée pour envoyer. Les conversations ne sont pas enregistrées. Un assistant peut se tromper : vérifiez avant d’agir ou d’envoyer.</div>';
-            var m = document.getElementById('asMsgs'); if (m) m.scrollTop = m.scrollHeight;
+                + '<div style="font-size:11px;color:#777;margin-top:8px;">Ctrl + Entrée pour envoyer. Vos conversations sont enregistrées et visibles par vous seul. Un assistant peut se tromper : vérifiez avant d’agir ou d’envoyer.</div>';
+            var ni = document.getElementById('asInput'); if (ni && kv) ni.value = kv;
+            var m = document.getElementById('asMsgs'); if (m && !_as.taskFor && conv.length) m.scrollTop = m.scrollHeight;
         }
-        function _asPick(d) { _as.dept = d; _asRender(); }
-        function _asReset() { _as.convos[_as.dept] = []; _asRender(); }
+        function _asPick(d) { _as.dept = d; _as.taskFor = null; _asRender(); _asLoadHist(d); var c = document.getElementById('asChat'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+        function _asReset() { _as.conv[_as.dept] = null; _as.taskFor = null; _asRender(); _asLoadHist(_as.dept); }
+        async function _asOpen(id) {
+            try { var d = await _asApi('GET', '/api/admin/assistants/conversations/' + encodeURIComponent(id)); var c = d.conversation; _as.conv[c.dept] = { id: c.id, title: c.title, messages: (c.messages || []).map(function(m) { return { role: m.role, content: m.content }; }) }; _as.taskFor = null; _asRender(); }
+            catch (e) { alert('Ouverture impossible : ' + e.message); }
+        }
+        async function _asDelConv(id) {
+            if (!confirm('Supprimer cette conversation ?')) return;
+            try { await _asApi('DELETE', '/api/admin/assistants/conversations/' + encodeURIComponent(id)); var c = _as.conv[_as.dept]; if (c && c.id === id) _as.conv[_as.dept] = null; _asLoadHist(_as.dept); _asRender(); }
+            catch (e) { alert('Suppression impossible : ' + e.message); }
+        }
         function _asStarter(i) { var a = _as.list.find(function(x) { return x.dept === _as.dept; }); if (a && a.starters[i]) { _asRender(); document.getElementById('asInput').value = a.starters[i]; _asSend(); } }
         async function _asSend() {
             var inp = document.getElementById('asInput'); if (!inp || _as.busy) return;
             var text = inp.value.trim(); if (!text) return;
-            var dept = _as.dept, conv = _as.convos[dept] = _as.convos[dept] || [];
-            conv.push({ role: 'user', content: text }); _as.busy = true; _asRender();
+            var dept = _as.dept, conv = _as.conv[dept] = _as.conv[dept] || { id: null, messages: [] };
+            conv.messages.push({ role: 'user', content: text }); _as.busy = true; _as.taskFor = null; inp.value = ''; _asRender();
             try {
-                var tok = localStorage.getItem('fa_genesis_admin_token') || '';
-                var r = await fetch(API_BASE_URL + '/api/admin/assistants/' + encodeURIComponent(dept) + '/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok }, body: JSON.stringify({ messages: conv.map(function(m) { return { role: m.role, content: m.content }; }) }) });
-                var d = await r.json().catch(function() { return {}; });
-                if (!r.ok) throw new Error(d.message || d.error || ('HTTP ' + r.status));
-                conv.push({ role: 'assistant', content: d.reply });
-            } catch (e) { conv.push({ role: 'assistant', content: 'Réponse impossible : ' + e.message }); }
-            _as.busy = false; _asRender();
+                var d = await _asApi('POST', '/api/admin/assistants/' + encodeURIComponent(dept) + '/chat', { message: text, conversation_id: conv.id || undefined });
+                conv.messages.push({ role: 'assistant', content: d.reply }); if (d.conversation_id) conv.id = d.conversation_id;
+            } catch (e) { conv.messages.push({ role: 'assistant', content: 'Réponse impossible : ' + e.message, err: true }); }
+            _as.busy = false; _asRender(); _asLoadHist(dept);
+        }
+        function _asTask(i) { _as.taskFor = _as.taskFor === i ? null : i; _asRender(); }
+        async function _asAddTask(i, k) {
+            var a = _as.list.find(function(x) { return x.dept === _as.dept; }), cv = _as.conv[_as.dept]; if (!a || !cv) return;
+            var title = k >= 0 ? _asActions(cv.messages[i].content)[k] : (document.getElementById('asTaskTitle').value || '').trim();
+            if (!title) { alert('Écrivez le titre de la tâche.'); return; }
+            try {
+                await _tkApi('POST', '/api/admin/tasks', { title: title, dept: a.task_dept || 'direction', notes: 'Suggérée par « ' + a.name + ' ».' });
+                _as.added[i + ':' + (k >= 0 ? k : 'x' + Date.now())] = true; if (k < 0) { var f = document.getElementById('asTaskTitle'); if (f) f.value = ''; }
+                _asRender();
+            } catch (e) { alert('Ajout impossible : ' + e.message); }
         }
         // Documents du dirigeant : /api/admin/documents (2026-12-23)
         var _dc = { docs: [], depts: {}, cats: {}, dept: 'all', used: 0, limit: 0, maxFile: 0 };

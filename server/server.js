@@ -12000,12 +12000,52 @@ app.get('/api/admin/assistants', function(req, res) {
     res.json({ ok: true, assistants: Assistants.list(), api_key: !!process.env.ANTHROPIC_API_KEY });
 });
 var _assistantCalls = [];
+// Conversations avec les assistants : enregistrées (privées, réservées à l'admin), 200 au plus, 80 messages chacune.
+var ADMIN_CONVS_FILE = path.join(DATA_DIR, 'admin_conversations.json');
+function _loadAdminConvs() { try { if (fs.existsSync(ADMIN_CONVS_FILE)) { var j = JSON.parse(fs.readFileSync(ADMIN_CONVS_FILE, 'utf8')); if (Array.isArray(j)) return j; } } catch (e) {} return []; }
+function _saveAdminConvs(list) {
+    try { fs.writeFileSync(ADMIN_CONVS_FILE, JSON.stringify(list), 'utf8'); } catch (e) { console.error('[ASSISTANTS] Écriture:', e.message); }
+    persistentStore.persistToCloud('admin_conversations', list).catch(function() {});
+}
+app.get('/api/admin/assistants/conversations', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var dept = String(req.query.dept || '');
+    var out = _loadAdminConvs().filter(function(c) { return !dept || c.dept === dept; })
+        .sort(function(a, b) { return String(b.updated_at).localeCompare(String(a.updated_at)); }).slice(0, 50)
+        .map(function(c) { return { id: c.id, dept: c.dept, title: c.title, updated_at: c.updated_at, count: (c.messages || []).length }; });
+    res.set('Cache-Control', 'no-store'); res.json({ ok: true, conversations: out });
+});
+app.get('/api/admin/assistants/conversations/:id', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var c = _loadAdminConvs().find(function(x) { return x.id === req.params.id; });
+    if (!c) return res.status(404).json({ error: 'Conversation introuvable.' });
+    res.set('Cache-Control', 'no-store'); res.json({ ok: true, conversation: c });
+});
+app.delete('/api/admin/assistants/conversations/:id', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var list = _loadAdminConvs(), n = list.length;
+    list = list.filter(function(x) { return x.id !== req.params.id; });
+    if (list.length === n) return res.status(404).json({ error: 'Conversation introuvable.' });
+    _saveAdminConvs(list); res.json({ ok: true });
+});
 app.post('/api/admin/assistants/:dept/chat', async function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
     var dept = req.params.dept;
     if (!Assistants.ROLES[dept]) return res.status(404).json({ error: 'Assistant inconnu.' });
     if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: 'no_api_key', message: 'La clé API Claude n’est pas configurée sur Render (variable ANTHROPIC_API_KEY).' });
-    var msgs = Assistants.cleanMessages((req.body || {}).messages);
+    var body = req.body || {}, convs = null, conv = null, text = null, history;
+    if (typeof body.message === 'string') {
+        // Mode enregistré : l'historique vient du serveur, le navigateur n'envoie que le nouveau message.
+        text = body.message.trim().slice(0, 4000);
+        if (!text) return res.status(400).json({ error: 'Écrivez un message.' });
+        convs = _loadAdminConvs();
+        if (body.conversation_id) {
+            conv = convs.find(function(x) { return x.id === body.conversation_id; });
+            if (!conv || conv.dept !== dept) return res.status(404).json({ error: 'Conversation introuvable.' });
+        }
+        history = ((conv && conv.messages) || []).map(function(m) { return { role: m.role, content: m.content }; }).concat([{ role: 'user', content: text }]);
+    } else history = body.messages;
+    var msgs = Assistants.cleanMessages(history);
     if (!msgs) return res.status(400).json({ error: 'Écrivez un message.' });
     var now = Date.now(); _assistantCalls = _assistantCalls.filter(function(t) { return now - t < 3600000; });
     if (_assistantCalls.length >= 40) return res.status(429).json({ error: 'Limite atteinte : 40 messages par heure. Réessayez plus tard.' });
@@ -12014,7 +12054,18 @@ app.post('/api/admin/assistants/:dept/chat', async function(req, res) {
         var snap = await _assistantSnapshot();
         var r = await aiService.chatAssistant(Assistants.systemPrompt(dept, snap, now), msgs);
         if (!r.success) return res.status(502).json({ error: r.error || 'Réponse impossible.' });
-        res.json({ ok: true, reply: r.text });
+        var out = { ok: true, reply: r.text };
+        if (text !== null) {
+            // Relecture juste avant l'écriture : une autre requête a pu modifier la liste pendant l'appel à l'IA.
+            convs = _loadAdminConvs(); var iso = new Date(now).toISOString();
+            conv = body.conversation_id ? convs.find(function(x) { return x.id === body.conversation_id; }) : null;
+            if (!conv) { conv = { id: 'CONV-' + crypto.randomBytes(4).toString('hex').toUpperCase(), dept: dept, title: Assistants.convTitle(text), created_at: iso, messages: [] }; convs.push(conv); }
+            conv.messages = (conv.messages || []).concat([{ role: 'user', content: text, at: iso }, { role: 'assistant', content: String(r.text).slice(0, 12000), at: new Date().toISOString() }]).slice(-80);
+            conv.updated_at = new Date().toISOString();
+            if (convs.length > 200) { convs.sort(function(a, b) { return String(b.updated_at).localeCompare(String(a.updated_at)); }); convs = convs.slice(0, 200); }
+            _saveAdminConvs(convs); out.conversation_id = conv.id; out.title = conv.title;
+        }
+        res.json(out);
     } catch (e) { console.error('[ASSISTANTS]', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
 });
 var ADMIN_HEALTH_FILE = path.join(DATA_DIR, 'admin_health.json');

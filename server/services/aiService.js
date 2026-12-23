@@ -276,7 +276,7 @@ var ASSISTANT_MODEL = 'claude-opus-5-5';
 function chatAssistant(systemPrompt, messages) {
     var client = _getAnthropicClient();
     if (!client) return Promise.resolve({ success: false, unavailable: true, error: 'Clé API Claude absente (variable ANTHROPIC_API_KEY sur Render).' });
-    var params = { model: ASSISTANT_MODEL, max_tokens: 2500, output_config: { effort: 'medium' }, system: systemPrompt, messages: messages };
+    var params = { model: ASSISTANT_MODEL, max_tokens: 3500, output_config: { effort: 'medium' }, system: systemPrompt, messages: messages };
     var opts = { timeout: 85000 };
     return client.beta.messages.create(Object.assign({ betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, params), opts)
     .catch(function(err) {
