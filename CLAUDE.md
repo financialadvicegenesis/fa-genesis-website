@@ -560,3 +560,4 @@ PRESTATAIRES VITRINE (2026-12-21) : `Showcase.PARTNER_ACCOUNTS` (indépendant `v
 - Argent des prestataires : `server/money-watch.js` (pur) alimente la ligne « Argent des prestataires » de Santé et l’alerte Vigie `money_alert` ; il avertit, ne corrige jamais.
 - Anticipation : `server/foresight.js` (pur) = risques côté clients/prestataires (carte « À anticiper » dans Technique › Santé + alerte Vigie `foresight_alert`) ; serveur = platform-health, argent = money-watch : ne pas dupliquer.
 - « Me former » (menu Dirigeant) : parcours statique FORMATION dans admin.html ; sources officielles ou ouvrages connus seulement, vidéos par mot-clé (jamais de titre cité de mémoire) ; progression en localStorage.
+- Tableau de bord admin (2026-12-23) : en-tête (salut + état + à traiter), indicateurs .kpi, puis À traiter → État de la plateforme (+ À anticiper) → Bilan → Vue d’ensemble. Titres = .dash-title (spécificité alignée sur la règle des h2 de section).

@@ -407,6 +407,23 @@
         .todo-item .todo-go { color: #FFD700; font-size: 13px; }
         .todo-empty { display: flex; align-items: center; gap: 10px; padding: 14px; color: #bbb; font-size: 14px; }
         .todo-empty i { color: #22c55e; font-size: 20px; }
+        /* Tableau de bord de direction (2026-12-23) */
+        .dh { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin: 4px 0 22px; }
+        .dh-hello { font-size: 28px; font-weight: 800; line-height: 1.15; color: #fff; }
+        .dh-date { font-size: 13px; color: #8a8a8a; margin-top: 4px; }
+        .dh-status { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 16px; border-radius: 999px; background: #121212; border: 1px solid #2a2a2a; font-size: 13px; font-weight: 700; color: #e0e0e0; cursor: pointer; }
+        .dh-status .ph-dot { margin: 0; }
+        .dh-status.ph-critical { border-color: rgba(239,68,68,.55); } .dh-status.ph-warn { border-color: rgba(251,191,36,.5); } .dh-status.ph-ok { border-color: rgba(52,211,153,.4); }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 26px; }
+        .kpi { position: relative; background: #0f0f0f; border: 1px solid #262626; border-radius: 16px; padding: 14px 16px; min-width: 0; }
+        .kpi-l { font-size: 12px; font-weight: 700; color: #8a8a8a; letter-spacing: .3px; }
+        .kpi-v { font-size: 30px; font-weight: 800; line-height: 1.1; margin-top: 6px; color: #fff; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+        .kpi-v.is-gold { color: var(--genesis-yellow); }
+        .kpi-reset { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-radius: 10px; background: transparent; border: 1px solid #2a2a2a; color: #777; cursor: pointer; }
+        .dash-title, #adminPanel .admin-content-wrap > #dashboardSection > h2.dash-title, #adminPanel h3.dash-title { font-size: 20px !important; font-weight: 800; font-style: normal !important; text-transform: none !important; letter-spacing: 0 !important; line-height: 1.25; color: #fff; margin: 0 0 14px; display: flex; align-items: center; gap: 10px; }
+        .dash-title i { color: var(--genesis-yellow); font-size: 16px; }
+        .dash-title .dash-count { font-size: 12px; font-weight: 800; padding: 2px 10px; border-radius: 999px; background: rgba(255,215,0,.12); color: var(--genesis-yellow); }
+        @media (max-width: 767px) { .dh-hello { font-size: 22px; } .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi-v { font-size: 24px; } }
         .dash-sub { font-size: 12px; font-weight: 900; letter-spacing: 1.2px; text-transform: uppercase; color: #8a8a8a; margin: 4px 0 14px; }
         .mx-tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid #262626; margin-bottom: 20px; }
         .mx-tab { display: inline-flex; align-items: center; gap: 8px; background: transparent; border: none; border-bottom: 3px solid transparent; color: #9a9a9a; padding: 10px 14px; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; margin-bottom: -1px; }
@@ -1501,14 +1518,12 @@
         <div class="pt-28 pb-20 px-6 admin-content-wrap">
             <!-- SECTION DASHBOARD -->
             <div id="dashboardSection" class="container mx-auto max-w-7xl">
-                <!-- Santé de la plateforme : GET /api/admin/health-overview (2026-12-23) -->
-                <div id="platformHealth" class="ph-card" aria-live="polite"><div class="ph-head"><b>Santé de la plateforme</b><span class="ph-sub">Chargement…</span></div></div>
-                <!-- Bilan de la semaine : GET /api/admin/weekly-brief (2026-12-23) -->
-                <div id="weeklyBrief" class="ph-card wb-card"><div class="ph-head"><b>Bilan de la semaine</b><span class="ph-sub">Chargement…</span></div></div>
-                <h2 class="text-5xl font-black italic uppercase mb-12 text-[var(--genesis-yellow)]">
-                    <i class="fas fa-list-check mr-4"></i>À TRAITER
-                </h2>
-
+                <div class="dh">
+                    <div><div class="dh-hello" id="dhHello">Bonjour</div><div class="dh-date" id="dhDate"></div></div>
+                    <button type="button" class="dh-status" id="dhStatus" onclick="showSection('technique','sante')" aria-label="État de la plateforme"><span class="ph-dot ph-ok"></span><span id="dhStatusText">Vérification…</span></button>
+                </div>
+                <div class="kpi-grid" id="statsContainer"></div>
+                <h2 class="dash-title"><i class="fas fa-list-check"></i>À traiter<span class="dash-count" id="dhTodoCount" style="display:none;"></span></h2>
                 <!-- Tout ce qui attend une action, une seule source : GET /api/admin/todo (2026-12-05) -->
                 <div class="todo-card" id="todoCard">
                     <div class="todo-head">
@@ -1518,18 +1533,20 @@
                     <div class="todo-list" id="todoList"></div>
                 </div>
 
-                <div class="dash-sub">Vue d’ensemble</div>
+                <h2 class="dash-title"><i class="fas fa-heart-pulse"></i>État de la plateforme</h2>
+                <!-- Santé de la plateforme : GET /api/admin/health-overview (2026-12-23) -->
+                <div id="platformHealth" class="ph-card" aria-live="polite"><div class="ph-head"><b>Santé de la plateforme</b><span class="ph-sub">Chargement…</span></div></div>
+                <div id="foresightDash" class="ph-card" aria-live="polite" style="display:none;"></div>
+                <!-- Bilan de la semaine : GET /api/admin/weekly-brief (2026-12-23) -->
+                <div id="weeklyBrief" class="ph-card wb-card"><div class="ph-head"><b>Bilan de la semaine</b><span class="ph-sub">Chargement…</span></div></div>
+                <h2 class="dash-title"><i class="fas fa-sitemap"></i>Vue d’ensemble</h2>
 
                 <!-- Répartition clients / prestataires (2026-11-11) -->
                 <div class="admin-card neo-shadow mb-8" id="classificationCard">
-                    <h3 class="text-2xl font-black italic uppercase mb-6"><i class="fas fa-sitemap mr-2" style="color:var(--genesis-yellow);"></i>Répartition</h3>
+                    <h3 class="dash-title"><i class="fas fa-sitemap"></i>Répartition</h3>
                     <div class="cls-split" id="classificationSplit"><p class="opacity-50 font-bold">Chargement…</p></div>
                 </div>
 
-                <!-- Statistiques -->
-                <div class="grid md:grid-cols-5 gap-6 mb-12" id="statsContainer">
-                    <!-- Les statistiques seront générées ici -->
-                </div>
 
                 <!-- Dates a confirmer -->
                 <div class="admin-card neo-shadow mb-12" id="pendingSchedulesCard" style="display: none;">
@@ -1542,9 +1559,7 @@
 
                 <!-- Aperçu récent -->
                 <div class="admin-card neo-shadow mb-12">
-                    <h3 class="text-2xl font-black italic uppercase mb-6">
-                        <i class="fas fa-clock mr-2"></i>Derniers clients inscrits
-                    </h3>
+                    <h3 class="dash-title"><i class="fas fa-clock"></i>Derniers clients inscrits</h3>
                     <div id="recentClients"></div>
                 </div>
 
@@ -1552,9 +1567,7 @@
 
                 <!-- Derniers prestataires inscrits -->
                 <div class="admin-card neo-shadow mb-12">
-                    <h3 class="text-2xl font-black italic uppercase mb-6">
-                        <i class="fas fa-handshake mr-2"></i>Derniers prestataires inscrits
-                    </h3>
+                    <h3 class="dash-title"><i class="fas fa-handshake"></i>Derniers prestataires inscrits</h3>
                     <div id="recentPartners"></div>
                 </div>
             </div>
@@ -3847,7 +3860,7 @@
             var box = document.getElementById('platformHealth'), full = document.getElementById('platformHealthFull'), dot = document.getElementById('healthDot'), tdot = document.getElementById('santeDot');
             if (!box && !full) return;
             function rowHtml(c) { return '<div class="ph-row"><span class="ph-dot ph-' + c.level + '"></span><div class="ph-body"><b>' + _escHtml(c.label) + '</b><span>' + _escHtml(c.detail || '') + '</span>' + (c.hint ? '<em>' + _escHtml(c.hint) + '</em>' : '') + '</div></div>'; }
-            function setDots(level) { [dot, tdot].forEach(function(x) { if (!x) return; x.style.display = level === 'ok' ? 'none' : 'inline-block'; x.className = 'ph-dot ph-' + level; if (x.id === 'santeDot') x.style.marginLeft = '6px'; }); }
+            function setDots(level) { window._phOverall = level; try { _updateDashHero(); } catch (e) {} [dot, tdot].forEach(function(x) { if (!x) return; x.style.display = level === 'ok' ? 'none' : 'inline-block'; x.className = 'ph-dot ph-' + level; if (x.id === 'santeDot') x.style.marginLeft = '6px'; }); }
             try {
                 var tok = localStorage.getItem('fa_genesis_admin_token') || '';
                 var r = await fetch(API_BASE_URL + '/api/admin/health-overview', { headers: { 'Authorization': 'Bearer ' + tok } });
@@ -3923,8 +3936,20 @@
             h += '<p style="font-size:12px;color:#777;line-height:1.6;margin-top:16px;">Ces ressources sont une sélection de départ : je n’ai pas ouvert chaque lien et les pages officielles peuvent changer d’adresse. Rien ici ne remplace l’avis d’un avocat, notamment sur les paiements et les données personnelles.</p>';
             box.innerHTML = h;
         }
+        function _updateDashHero() {
+            var h = document.getElementById('dhHello'); if (!h) return;
+            var hr = new Date().getHours();
+            h.textContent = hr < 5 || hr >= 18 ? 'Bonsoir' : 'Bonjour';
+            var d = document.getElementById('dhDate'); if (d) { var ds = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); d.textContent = ds.charAt(0).toUpperCase() + ds.slice(1); }
+            var lv = window._phOverall || 'unknown', st = document.getElementById('dhStatus'), tx = document.getElementById('dhStatusText'), n = window._todoTotal || 0;
+            var L = { ok: 'Tout va bien', warn: 'À surveiller', critical: 'Action requise', unknown: 'Vérification…' };
+            if (st) { st.className = 'dh-status ph-' + (lv === 'unknown' ? 'ok' : lv); var dot = st.querySelector('.ph-dot'); if (dot) dot.className = 'ph-dot ph-' + (lv === 'unknown' ? 'ok' : lv); }
+            if (tx) tx.textContent = L[lv] + (n ? ' · ' + n + ' à traiter' : '');
+            var c = document.getElementById('dhTodoCount'); if (c) { c.style.display = n ? 'inline-block' : 'none'; c.textContent = n; }
+        }
         async function _loadForesight() {
-            var box = document.getElementById('foresightBox'); if (!box) return;
+            var box = document.getElementById('foresightBox'), dash = document.getElementById('foresightDash');
+            if (!box && !dash) return;
             try {
                 var tok = localStorage.getItem('fa_genesis_admin_token') || '';
                 var r = await fetch(API_BASE_URL + '/api/admin/foresight', { headers: { 'Authorization': 'Bearer ' + tok } });
@@ -3939,12 +3964,20 @@
                         return '<div class="ph-row"><span class="ph-dot ph-' + (x.severity === 'high' ? 'critical' : 'warn') + '"></span><div class="ph-body"><b>' + _escHtml(x.title) + '</b><span>' + _escHtml(x.detail) + (x.action ? ' → ' + _escHtml(x.action) + '.' : '') + '</span></div></div>';
                     }).join('') + '</div>';
                 });
-                box.innerHTML = h;
-            } catch (e) { box.innerHTML = '<div class="ph-head"><b>À anticiper</b><span class="ph-sub">Indisponible : ' + _escHtml(e.message) + '</span></div>'; }
+                if (box) box.innerHTML = h;
+                if (dash) {
+                    var top = d.risks.slice(0, 3);
+                    dash.style.display = top.length ? 'block' : 'none';
+                    dash.innerHTML = '<div class="ph-head"><b>À anticiper</b><span class="ph-pill ph-' + (d.ok ? 'warn' : 'critical') + '">' + d.risks.length + ' risque(s)</span></div><div class="ph-list">' + top.map(function(x) {
+                        return '<div class="ph-row"><span class="ph-dot ph-' + (x.severity === 'high' ? 'critical' : 'warn') + '"></span><div class="ph-body"><b>' + _escHtml(x.title) + '</b><span>' + _escHtml(x.detail) + '</span></div></div>';
+                    }).join('') + '</div>' + (d.risks.length > 3 ? '<div style="margin-top:10px;"><button type="button" class="todo-refresh" onclick="showSection(\'technique\',\'sante\')">Voir les ' + d.risks.length + ' risques</button></div>' : '');
+                }
+            } catch (e) { if (box) box.innerHTML = '<div class="ph-head"><b>À anticiper</b><span class="ph-sub">Indisponible : ' + _escHtml(e.message) + '</span></div>'; }
         }
         async function loadAdminTodo() {
             _loadPlatformHealth();
             _loadForesight();
+            try { _updateDashHero(); } catch (e) {}
             _loadWeeklyBrief();
             if (!window._todoTimer) window._todoTimer = setInterval(function() { if (document.visibilityState !== 'hidden') loadAdminTodo(); }, 60000);
             var list = document.getElementById('todoList'), sum = document.getElementById('todoSum');
@@ -3958,6 +3991,7 @@
                 var n = function(k) { return (it[k] && it[k].count) || 0; };
                 // Compteurs du menu : mêmes règles que les sections
                 _setBadge('todoBadge', data.total || 0);
+                window._todoTotal = data.total || 0; try { _updateDashHero(); } catch (e) {}
                 _setBadge('bnavTodoBadge', data.total || 0);
                 _setBadge('messagerieBadge', n('app_messages') + n('site_messages') + n('support'));
                 _setBadge('bnavMsgBadge', n('app_messages') + n('site_messages') + n('support'));
@@ -4031,29 +4065,12 @@
                 allPartners = allPartnersData;
                 try { renderClassificationSplit(users, allPartnersData); } catch (e) { console.error('[ADMIN] Répartition:', e); }
 
-                const statsHTML = `
-                    <div class="stat-card">
-                        <div class="text-4xl font-black text-[var(--genesis-yellow)] mb-2">${stats.totalClients}</div>
-                        <div class="text-sm font-bold uppercase">Total Clients</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="text-4xl font-black text-[#51cf66] mb-2">${stats.depositPaid}</div>
-                        <div class="text-sm font-bold uppercase">Commandes Payées</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="text-4xl font-black text-[#4dabf7] mb-2">${stats.fullyPaid}</div>
-                        <div class="text-sm font-bold uppercase">Missions Terminées</div>
-                    </div>
-                    <div class="stat-card" style="position:relative;">
-                        <div class="text-4xl font-black text-[var(--genesis-yellow)] mb-2">${stats.totalRevenue}€</div>
-                        <div class="text-sm font-bold uppercase">Revenu Total</div>
-                        <button onclick="confirmResetRevenue()" title="Réinitialiser le revenu total" style="position:absolute;top:10px;right:10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.3);color:white;border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer;" onmouseover="this.style.background='rgba(255,100,100,0.3)'" onmouseout="this.style.background='rgba(255,255,255,0.1)'">↺ Reset</button>
-                    </div>
-                    <div class="stat-card">
-                        <div class="text-4xl font-black text-[#845ef7] mb-2">${stats.totalPartners}</div>
-                        <div class="text-sm font-bold uppercase">Prestataires</div>
-                    </div>
-                `;
+                const statsHTML = '<div class="kpi"><div class="kpi-l">Clients</div><div class="kpi-v">' + stats.totalClients + '</div></div>'
+                    + '<div class="kpi"><div class="kpi-l">Prestataires</div><div class="kpi-v">' + stats.totalPartners + '</div></div>'
+                    + '<div class="kpi"><div class="kpi-l">Commandes payées</div><div class="kpi-v">' + stats.depositPaid + '</div></div>'
+                    + '<div class="kpi"><div class="kpi-l">Missions terminées</div><div class="kpi-v">' + stats.fullyPaid + '</div></div>'
+                    + '<div class="kpi"><div class="kpi-l">Revenu total</div><div class="kpi-v is-gold">' + stats.totalRevenue + ' €</div>'
+                    + '<button type="button" class="kpi-reset" onclick="confirmResetRevenue()" title="Réinitialiser le revenu total" aria-label="Réinitialiser le revenu total"><i class="fas fa-rotate-left"></i></button></div>';
 
                 document.getElementById('statsContainer').innerHTML = statsHTML;
 
