@@ -850,6 +850,12 @@
         #msgBulkBar input[type="checkbox"] { accent-color: var(--c-gold) !important; }
 
         /* 12 ── Modals : contenu interne */
+        /* Fiches détaillées : titres sobres, comme le reste de l'admin (2026-12-23) */
+        .modal-content h2 { font-style: normal !important; text-transform: none !important; font-size: clamp(18px, 2.4vw, 24px) !important; font-weight: 800 !important; line-height: 1.25 !important; letter-spacing: 0 !important; color: #fff !important; padding-right: 44px; }
+        .modal-content { overflow-wrap: anywhere; }
+        .modal-content h2 > i:first-child { color: var(--genesis-yellow, #FFD700); }
+        .modal-content h3 { font-style: normal !important; font-size: 15px !important; font-weight: 800 !important; letter-spacing: .6px; line-height: 1.3; color: #f2f2f2 !important; }
+        .modal-content h3 > i:first-child { color: var(--genesis-yellow, #FFD700); }
         .modal-content .bg-white { background: #1a1a1a !important; }
         .modal-content table { background: #111 !important; color: #e0e0e0 !important; }
         .modal-content th { background: #1a1a1a !important; color: #FFD700 !important; }
@@ -1504,12 +1510,10 @@
                     <i class="fas fa-bullhorn"></i><span>Communication</span>
                 </button>
                 <div class="sidebar-divider"></div>
-                <div class="sidebar-group-label"><i class="fas fa-screwdriver-wrench"></i>Maintenance</div>
+                <div class="sidebar-group-label"><i class="fas fa-compass"></i>Direction</div>
                 <button class="sidebar-btn" data-section="technique" onclick="showSection('technique')">
                     <i class="fas fa-screwdriver-wrench"></i><span>Technique</span>
                 </button>
-                <div class="sidebar-divider"></div>
-                <div class="sidebar-group-label"><i class="fas fa-graduation-cap"></i>Dirigeant</div>
                 <button class="sidebar-btn" data-section="formation" onclick="showSection('formation')">
                     <i class="fas fa-book-open-reader"></i><span>Me former</span>
                 </button>
