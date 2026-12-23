@@ -11883,12 +11883,39 @@ app.post('/api/admin/partners/restored/create-from-id', async function(req, res)
 var PlatformHealth = require('./platform-health');
 var MoneyWatch = require('./money-watch');
 var Foresight = require('./foresight');
-function _foresightReport() { return Foresight.scan({ now: Date.now(), requests: loadPartnerRequests(), dispatches: loadDispatches(), partners: loadPartners(), payouts: loadPayouts(), withdrawals: loadWithdrawals() }); }
+function _foresightReport() { return Foresight.scan({ now: Date.now(), requests: loadPartnerRequests(), dispatches: loadDispatches(), partners: loadPartners().filter(function(p) { return p && !p.is_test; }), payouts: loadPayouts(), withdrawals: loadWithdrawals() }); }
 app.get('/api/admin/foresight', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
     try { res.set('Cache-Control', 'no-store'); res.json(_foresightReport()); } catch (e) { console.error('[ADMIN] foresight:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
 });
-function _moneyReport() { return MoneyWatch.check({ now: Date.now(), partners: loadPartners(), wallets: loadWallets(), withdrawals: loadWithdrawals(), orders: loadOrders() }); }
+// Argent réel seulement (2026-12-23) : ni comptes de test (is_test), ni commandes de démonstration, ni essais d'avant
+// FINANCE_REAL_START. Un portefeuille / retrait dont l'identifiant n'apparaît dans AUCUNE commande réelle et n'a plus de
+// compte est considéré comme un reste d'essai (compté dans `ignored`, jamais supprimé). Un prestataire perdu qui a des
+// commandes réelles reste signalé.
+function _moneyReport() {
+    var partners = loadPartners(), orders = loadOrders();
+    var testIds = {}, testEmails = {};
+    partners.forEach(function(p) { if (p && p.is_test) { testIds[p.id] = true; testEmails[String(p.email || '').toLowerCase()] = true; } });
+    loadUsers().forEach(function(u) { if (u && u.is_test) testEmails[String(u.email || '').toLowerCase()] = true; });
+    var realOrders = orders.filter(function(o) {
+        if (!o || /^ORD-DEMO-/.test(String(o.id || ''))) return false;
+        var t = Date.parse(o.created_at || o.createdAt || '');
+        if (isNaN(t) || t < FINANCE_REAL_START) return false;
+        if (testIds[o.partner_id]) return false;
+        var em = String((o.client_info && o.client_info.email) || o.client_email || o.email || o.user_email || '').toLowerCase();
+        return !(em && testEmails[em]);
+    });
+    var known = {}, realRef = {};
+    partners.forEach(function(p) { if (p && p.id) known[p.id] = true; });
+    realOrders.forEach(function(o) { if (o.partner_id) realRef[o.partner_id] = true; });
+    var keep = function(id) { return !testIds[id] && (known[id] || realRef[id]); };
+    var wallets = loadWallets(), withdrawals = loadWithdrawals();
+    var w2 = wallets.filter(function(w) { return w && keep(w.partner_id); });
+    var wd2 = withdrawals.filter(function(w) { return w && (!w.partner_id || keep(w.partner_id)); });
+    var r = MoneyWatch.check({ now: Date.now(), partners: partners.filter(function(p) { return p && !p.is_test; }), wallets: w2, withdrawals: wd2, orders: realOrders });
+    r.ignored = { wallets: wallets.length - w2.length, withdrawals: withdrawals.length - wd2.length, orders: orders.length - realOrders.length };
+    return r;
+}
 function _moneyCheck(m) {
     var crit = m.findings.some(function(f) { return f.severity === 'critical'; }), high = m.findings.some(function(f) { return f.severity === 'high'; });
     var eur = function(n) { return (Math.round(n * 100) / 100).toFixed(2).replace('.', ',') + ' €'; };
