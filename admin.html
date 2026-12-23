@@ -79,6 +79,7 @@
             cursor: pointer;
             transition: opacity .15s, transform .1s;
         }
+        :where(.neo-btn-yellow) { padding: 10px 18px; font-size: 13px; }
         .neo-btn-yellow:active { transform: scale(.97); opacity: .88; }
 
         .nav-btn {
@@ -446,7 +447,7 @@
         }
         .admin-content-wrap > [id$="Section"] > h2 { margin-bottom: 20px !important; }
         /* Sous-titres de cartes : même gabarit partout, plus d'italique (2026-12-23) */
-        #adminPanel h3.italic, #adminPanel h3.uppercase { font-style: normal !important; font-size: 15px !important; font-weight: 800 !important; letter-spacing: .6px; line-height: 1.3; color: #f2f2f2; margin-bottom: 14px !important; }
+        #adminPanel h3.italic, #adminPanel h3.uppercase { text-transform: none !important; font-style: normal !important; font-size: 15px !important; font-weight: 800 !important; letter-spacing: .6px; line-height: 1.3; color: #f2f2f2; margin-bottom: 14px !important; }
         #adminPanel .admin-card h3 > i:first-child { color: var(--genesis-yellow, #FFD700); }
         .admin-content-wrap > [id$="Section"] > div:first-child:has(> h2) { margin-bottom: 20px !important; }
         .admin-content-wrap > [id$="Section"] > div:first-child > h2 { margin-bottom: 0 !important; }
@@ -854,7 +855,7 @@
         .modal-content h2 { font-style: normal !important; text-transform: none !important; font-size: clamp(18px, 2.4vw, 24px) !important; font-weight: 800 !important; line-height: 1.25 !important; letter-spacing: 0 !important; color: #fff !important; padding-right: 44px; }
         .modal-content { overflow-wrap: anywhere; }
         .modal-content h2 > i:first-child { color: var(--genesis-yellow, #FFD700); }
-        .modal-content h3 { font-style: normal !important; font-size: 15px !important; font-weight: 800 !important; letter-spacing: .6px; line-height: 1.3; color: #f2f2f2 !important; }
+        .modal-content h3 { text-transform: none !important; font-style: normal !important; font-size: 15px !important; font-weight: 800 !important; letter-spacing: .6px; line-height: 1.3; color: #f2f2f2 !important; }
         .modal-content h3 > i:first-child { color: var(--genesis-yellow, #FFD700); }
         .modal-content .bg-white { background: #1a1a1a !important; }
         .modal-content table { background: #111 !important; color: #e0e0e0 !important; }
@@ -1755,7 +1756,7 @@
                 <!-- Formulaire creation partenaire (cache par defaut) -->
                 <div id="createPartnerFormContainer" class="admin-card neo-shadow mb-8" style="display: none;">
                     <h3 class="text-2xl font-black italic uppercase mb-6">
-                        <i class="fas fa-user-plus mr-2"></i>NOUVEAU PRESTATAIRE
+                        <i class="fas fa-user-plus mr-2"></i>Nouveau prestataire
                     </h3>
                     <form id="createPartnerForm">
                         <div class="grid md:grid-cols-2 gap-4 mb-4">
@@ -1961,7 +1962,7 @@
                 <!-- Formulaire creation/edition evenement (cache par defaut) -->
                 <div id="createEventFormContainer" class="admin-card neo-shadow mb-8" style="display: none;">
                     <h3 class="text-2xl font-black italic uppercase mb-6" id="eventFormTitle">
-                        <i class="fas fa-plus mr-2"></i>NOUVEL ÉVÉNEMENT
+                        <i class="fas fa-plus mr-2"></i>Nouvel événement
                     </h3>
                     <form id="createEventForm">
                         <input type="hidden" id="eventId" value="">
@@ -2196,7 +2197,7 @@
                 </div>
 
                 <div id="fxVersementsPanel" class="mx-panel" style="display:none;">
-                    <h3 style="font-size:16px;font-weight:900;color:#22c55e;margin:0 0 16px;"><i class="fas fa-money-bill-transfer" style="margin-right:8px;"></i>VERSEMENTS À ENVOYER</h3>
+                    <h3 style="font-size:16px;font-weight:900;color:#22c55e;margin:0 0 16px;"><i class="fas fa-money-bill-transfer" style="margin-right:8px;"></i>Versements à envoyer</h3>
                 <div id="pendingPayoutsList" class="space-y-4" style="color:#e0e0e0;">
                     <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
                 </div>
@@ -2204,7 +2205,7 @@
                 <!-- ── Retraits prestataires (Wise/SEPA/PayPal) ── -->
                 <div style="margin-top:32px;">
                     <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
-                        <h3 style="font-size:16px;font-weight:900;color:#00B9FF;margin:0;"><i class="fas fa-hand-holding-dollar" style="margin-right:8px;"></i>RETRAITS PRESTATAIRES</h3>
+                        <h3 style="font-size:16px;font-weight:900;color:#00B9FF;margin:0;"><i class="fas fa-hand-holding-dollar" style="margin-right:8px;"></i>Retraits prestataires</h3>
                         <span id="partnerWithdrawalsBadge" style="display:none;background:#ef4444;color:#fff;border-radius:50px;padding:2px 8px;font-size:11px;font-weight:800;"></span>
                     </div>
                     <div id="wiseBalanceStatus" style="margin-bottom:16px;"></div>
@@ -2217,7 +2218,7 @@
                 <!-- ── Retraits GENESIS SAFE™ clients (virements manuels) ── -->
                 <div style="margin-top:32px;">
                     <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
-                        <h3 style="font-size:16px;font-weight:900;color:#FFD700;margin:0;"><i class="fas fa-shield-halved" style="margin-right:8px;"></i>RETRAITS GENESIS SAFE™ — VIREMENTS CLIENTS</h3>
+                        <h3 style="font-size:16px;font-weight:900;color:#FFD700;margin:0;"><i class="fas fa-shield-halved" style="margin-right:8px;"></i>Retraits GENESIS SAFE™ — virements clients</h3>
                         <span id="clientWithdrawalsBadge" style="display:none;background:#ef4444;color:#fff;border-radius:50px;padding:2px 8px;font-size:11px;font-weight:800;"></span>
                     </div>
                     <div id="clientWithdrawalsList" style="color:#e0e0e0;">
@@ -2318,7 +2319,7 @@
                 <div id="tsContournementPanel" class="mx-panel" style="display:none;">
                     <div class="mx-intro">Détection automatique des tentatives de partage de coordonnées personnelles (téléphone, email, réseaux sociaux) en messagerie avant signature du contrat. Escalade : avertissement aux tentatives 1 et 2, messagerie suspendue à partir de la 3e.</div>
                 <div style="margin-bottom:32px;">
-                    <h3 style="font-size:16px;font-weight:900;color:#ef4444;margin:0 0 14px;"><i class="fas fa-user-lock mr-2"></i>COMPTES AVERTIS / SUSPENDUS</h3>
+                    <h3 style="font-size:16px;font-weight:900;color:#ef4444;margin:0 0 14px;"><i class="fas fa-user-lock mr-2"></i>Comptes avertis / suspendus</h3>
                     <div id="moderationAccountsList" style="color:#e0e0e0;">
                         <p style="color:#aaa;opacity:0.6;font-weight:bold;">Chargement...</p>
                     </div>
@@ -2385,7 +2386,7 @@
                 <!-- ── Wise IBAN Management ── -->
                 <div style="background:#0d0d0d;border:1.5px solid #00B9FF44;border-radius:14px;padding:20px;">
                     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
-                        <h3 style="font-size:16px;font-weight:900;color:#00B9FF;margin:0;"><i class="fas fa-building-columns" style="margin-right:8px;"></i>WISE — RÉCIPIENDAIRES IBAN</h3>
+                        <h3 style="font-size:16px;font-weight:900;color:#00B9FF;margin:0;"><i class="fas fa-building-columns" style="margin-right:8px;"></i>Wise — récipiendaires IBAN</h3>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;">
                             <button onclick="_adminWiseIbanStatus()" style="background:#1a2a3a;color:#00B9FF;border:1.5px solid #00B9FF44;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:800;cursor:pointer;"><i class="fas fa-magnifying-glass" style="margin-right:6px;"></i>VOIR STATUT</button>
                             <button onclick="_adminWiseRetryAll()" style="background:#0d1a10;color:#4ade80;border:1.5px solid #1a6e3a;border-radius:8px;padding:8px 14px;font-size:12px;font-weight:800;cursor:pointer;"><i class="fas fa-rotate" style="margin-right:6px;"></i>RETRY TOUS</button>
@@ -6783,16 +6784,16 @@
                     '</div>' +
                 '</div>' +
                 '<hr class="border-2 border-black my-6">' +
-                '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-layer-group mr-2"></i>MÉTIERS</h3>' +
+                '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-layer-group mr-2"></i>Métiers</h3>' +
                 renderPartnerMetiersEditor(partner) +
                 '<hr class="border-2 border-black my-6">' +
-                '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-users mr-2"></i>CLIENTS</h3>' +
+                '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-users mr-2"></i>Clients</h3>' +
                 renderPartnerAudienceExtraEditor(partner) +
                 '<hr class="border-2 border-black my-6">' +
-                '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-bolt mr-2"></i>PRESTATIONS</h3>' +
+                '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-bolt mr-2"></i>Prestations</h3>' +
                 partnerServicesAdminHtml(Object.assign({}, (allPartners || []).find(function(x) { return x.id === partner.id; }) || {}, partner)) +
                 '<hr class="border-2 border-black my-6">' +
-                '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-sack-dollar mr-2"></i>REVENUS & COMMISSION GENESIS</h3>' +
+                '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-sack-dollar mr-2"></i>Revenus & commission GENESIS</h3>' +
                 (financials ?
                     '<div class="grid md:grid-cols-3 gap-4 mb-8">' +
                         '<div class="border-4 border-black p-4">' +
@@ -6812,10 +6813,10 @@
                     : '<p class="text-sm opacity-70 mb-8">Données financières indisponibles.</p>'
                 ) +
                 '<hr class="border-2 border-black my-6">' +
-                '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-id-card mr-2"></i>VÉRIFICATION</h3>' +
+                '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-id-card mr-2"></i>Vérification</h3>' +
                 '<div id="partnerVerifSection" style="color:#ccc;font-size:13px;">Chargement du dossier…</div>' +
                 '<hr class="border-2 border-black my-6">' +
-                '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-cog mr-2"></i>ACTIONS</h3>' +
+                '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-cog mr-2"></i>Actions</h3>' +
                 '<div class="flex gap-3 flex-wrap">';
 
             if (partner.accountStatus === 'pending') {
