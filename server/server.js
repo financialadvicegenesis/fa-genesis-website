@@ -11997,6 +11997,7 @@ async function _assistantSnapshot() {
         var ks = Object.keys(pc).sort(function(a, b) { return pc[b] - pc[a]; }).slice(0, 8);
         if (ks.length) lines.push('Prestataires actifs par métier : ' + ks.map(function(k) { return k + ' ' + pc[k]; }).join(', ') + '.');
     } catch (e) {}
+    try { var ls = _loadLessons(), dn = ls.filter(function(r) { return r.done; }); lines.push('Formation (Me former) : ' + dn.length + ' cours terminé(s) sur ' + Courses.order().length + (dn.length ? ' ; dernier : ' + Courses.find(dn[dn.length - 1].id).title : '') + '.'); } catch (e) {}
     try { var wv = _latestWatch(); if (wv && wv.headlines && wv.headlines.length) lines.push('Veille mondiale du ' + new Date(wv.finished_at).toLocaleDateString('fr-FR') + ' (titres) : ' + wv.headlines.slice(0, 8).join(' ; ') + '.'); } catch (e) {}
     try { var fr = _foresightReport().risks.slice(0, 5); if (fr.length) lines.push('Risques à anticiper : ' + fr.map(function(r) { return r.title; }).join(' ; ') + '.'); } catch (e) {}
     try { var mo = _moneyReport(); lines.push('Argent dû aux prestataires : ' + eur(mo.owed_available + mo.owed_pending) + (mo.findings.length ? ' ; anomalies : ' + mo.findings.map(function(f) { return f.title; }).join(' ; ') : ' ; aucune anomalie') + '.'); } catch (e) {}
@@ -12077,6 +12078,83 @@ app.post('/api/admin/watch/generate', async function(req, res) {
         var c2 = _loadWatch(), j = c2.findIndex(function(x) { return x.id === w.id; });
         if (j !== -1) { c2[j].status = 'error'; c2[j].error = 'Erreur : ' + e.message; c2[j].finished_at = new Date().toISOString(); _saveWatch(c2); }
     }
+});
+// ── Cours de « Me former » : rédigés à la demande par l'IA (tâche de fond), enregistrés, suivis (terminé, score du quiz) ──
+var Courses = require('./courses');
+var ADMIN_LESSONS_FILE = path.join(DATA_DIR, 'admin_lessons.json');
+function _loadLessons() { try { if (fs.existsSync(ADMIN_LESSONS_FILE)) { var j = JSON.parse(fs.readFileSync(ADMIN_LESSONS_FILE, 'utf8')); if (Array.isArray(j)) return j; } } catch (e) {} return []; }
+function _saveLessons(list) {
+    try { fs.writeFileSync(ADMIN_LESSONS_FILE, JSON.stringify(list), 'utf8'); } catch (e) { console.error('[COURS] Écriture:', e.message); }
+    persistentStore.persistToCloud('admin_lessons', list).catch(function() {});
+}
+function _lessonsFixStale(list) {
+    var now = Date.now(), ch = false;
+    list.forEach(function(r) { if (r.status === 'running' && now - Date.parse(r.started_at) > 15 * 60000) { r.status = r.content ? 'done' : 'error'; r.error = 'La rédaction a été interrompue (redémarrage du serveur ou délai dépassé). Relancez-la.'; ch = true; } });
+    if (ch) _saveLessons(list);
+    return list;
+}
+function _lessonView(def, rec, full) {
+    var v = { id: def.id, title: def.title, goal: def.goal, track: def.track, status: rec ? rec.status : 'none', has_content: !!(rec && rec.content), done: !!(rec && rec.done), score: rec && rec.score != null ? rec.score : null, finished_at: rec ? rec.finished_at || null : null, error: rec && rec.status === 'error' ? rec.error || null : null };
+    if (full && rec && rec.content) v.content = rec.content;
+    return v;
+}
+var _lessonCalls = [];
+app.get('/api/admin/courses', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var list = _lessonsFixStale(_loadLessons()), by = {}; list.forEach(function(r) { by[r.id] = r; });
+    var tracks = Courses.TRACKS.map(function(t) { return { id: t.id, title: t.title, icon: t.icon, blurb: t.blurb, lessons: t.lessons.map(function(l) { return _lessonView(l, by[l.id], false); }) }; });
+    var all = Courses.order(), doneN = all.filter(function(id) { return by[id] && by[id].done; }).length;
+    var next = all.filter(function(id) { return !(by[id] && by[id].done); })[0] || null;
+    res.set('Cache-Control', 'no-store');
+    res.json({ ok: true, api_key: !!process.env.ANTHROPIC_API_KEY, tracks: tracks, actu: _lessonView(Courses.find(Courses.ACTU.id), by[Courses.ACTU.id], false), briefing_available: !!_latestWatch(), stats: { total: all.length, written: all.filter(function(id) { return by[id] && by[id].content; }).length, completed: doneN }, next: next, running: list.some(function(r) { return r.status === 'running'; }) });
+});
+app.get('/api/admin/courses/lessons/:id', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var def = Courses.find(req.params.id); if (!def) return res.status(404).json({ error: 'Cours introuvable.' });
+    var rec = _lessonsFixStale(_loadLessons()).find(function(r) { return r.id === def.id; });
+    res.set('Cache-Control', 'no-store'); res.json({ ok: true, lesson: _lessonView(def, rec, true) });
+});
+app.post('/api/admin/courses/lessons/:id/generate', async function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var def = Courses.find(req.params.id); if (!def) return res.status(404).json({ error: 'Cours introuvable.' });
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: 'no_api_key', message: 'La clé API Claude n’est pas configurée sur Render (variable ANTHROPIC_API_KEY).' });
+    var briefing = null;
+    if (def.id === Courses.ACTU.id) { var wv = _latestWatch(); if (!wv || !wv.text) return res.status(409).json({ error: 'Lancez d’abord la veille mondiale (tableau de bord) : ce cours s’appuie sur le dernier briefing.' }); briefing = wv.text; }
+    var list = _lessonsFixStale(_loadLessons()), now = Date.now();
+    if (list.filter(function(r) { return r.status === 'running'; }).length >= 2) return res.status(409).json({ error: 'Deux cours sont déjà en cours de rédaction, attendez leur fin.' });
+    _lessonCalls = _lessonCalls.filter(function(t) { return now - t < 86400000; });
+    if (_lessonCalls.length >= 30) return res.status(429).json({ error: 'Limite atteinte : 30 cours rédigés par 24 h.' });
+    var rec = list.find(function(r) { return r.id === def.id; });
+    if (rec && rec.status === 'running') return res.status(409).json({ error: 'Ce cours est déjà en cours de rédaction.' });
+    if (!rec) { rec = { id: def.id, created_at: new Date(now).toISOString(), done: false, score: null }; list.push(rec); }
+    rec.status = 'running'; rec.started_at = new Date(now).toISOString(); rec.error = null; _saveLessons(list); _lessonCalls.push(now);
+    res.status(202).json({ ok: true, lesson: _lessonView(def, rec, false) });
+    try {
+        var snap = await _assistantSnapshot();
+        var doneT = list.filter(function(r) { return r.done && Courses.find(r.id); }).slice(-10).map(function(r) { return Courses.find(r.id).title; });
+        var ctx = { lines: snap.lines.slice(0, 8), memory: _loadAdminMemory().slice(-20), done: doneT, briefing: briefing };
+        var out = await aiService.analyzeGrowth(Courses.systemPrompt(def, ctx, now), Courses.userContent(def, ctx), Courses.LESSON_SCHEMA, 'medium');
+        var cur = _loadLessons(), r2 = cur.find(function(r) { return r.id === def.id; }); if (!r2) return;
+        var clean = out && out.success ? Courses.cleanLesson(out.result) : null;
+        r2.finished_at = new Date().toISOString();
+        if (clean) { r2.status = 'done'; r2.content = clean; r2.error = null; r2.model = out.model || null; r2.written_at = r2.finished_at; }
+        else { r2.status = r2.content ? 'done' : 'error'; r2.error = (out && out.error) || 'Réponse inutilisable, relancez.'; }
+        _saveLessons(cur);
+    } catch (e) {
+        console.error('[COURS]', e.message);
+        var c2 = _loadLessons(), r3 = c2.find(function(r) { return r.id === def.id; });
+        if (r3) { r3.status = r3.content ? 'done' : 'error'; r3.error = 'Erreur : ' + e.message; r3.finished_at = new Date().toISOString(); _saveLessons(c2); }
+    }
+});
+app.post('/api/admin/courses/lessons/:id/progress', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var def = Courses.find(req.params.id); if (!def) return res.status(404).json({ error: 'Cours introuvable.' });
+    var list = _loadLessons(), rec = list.find(function(r) { return r.id === def.id; });
+    if (!rec || !rec.content) return res.status(409).json({ error: 'Générez d’abord ce cours.' });
+    var b = req.body || {};
+    if (typeof b.done === 'boolean') { rec.done = b.done; rec.completed_at = b.done ? (rec.completed_at || new Date().toISOString()) : null; }
+    if (b.score != null) { var s = parseInt(b.score, 10); if (!(s >= 0 && s <= 100)) return res.status(400).json({ error: 'Score invalide.' }); rec.score = Math.max(rec.score || 0, s); rec.quiz_at = new Date().toISOString(); }
+    _saveLessons(list); res.json({ ok: true, lesson: _lessonView(def, rec, false) });
 });
 // Mémoire partagée des experts (notes durables : décisions, contraintes, vision). 100 notes au plus, visibles et supprimables par le fondateur.
 var ADMIN_MEMORY_FILE = path.join(DATA_DIR, 'admin_memory.json');

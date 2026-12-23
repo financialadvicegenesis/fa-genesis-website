@@ -462,6 +462,18 @@
         .as-deep span { color: #777; }
         .as-deep input { width: 18px; height: 18px; flex: 0 0 auto; }
         .as-mem { background: #0f0f0f; border: 1px solid #2a2a2a; border-radius: 14px; padding: 10px 12px; margin-top: 10px; }
+        .cr-card { background: #0f0f0f; border: 1px solid #262626; border-radius: 16px; padding: 16px 18px; margin-top: 12px; }
+        .cr-card h4 { font-weight: 800; font-size: 14px; margin: 0 0 8px; color: #fff; }
+        .cr-p { font-size: 14px; line-height: 1.7; color: #ddd; white-space: pre-line; overflow-wrap: anywhere; margin: 0 0 10px; }
+        .cr-row { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; background: transparent; border: 0; border-top: 1px solid #1f1f1f; color: #e0e0e0; font: inherit; font-size: 13px; padding: 10px 2px; min-height: 44px; cursor: pointer; }
+        .cr-row:hover { color: #fff; }
+        .cr-row .cr-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+        .cr-row .cr-m { font-size: 11px; color: #888; white-space: nowrap; }
+        .cr-opt { display: block; width: 100%; text-align: left; background: #151515; border: 1px solid #2c2c2c; border-radius: 12px; color: #ddd; font: inherit; font-size: 13px; padding: 10px 12px; margin-top: 6px; min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
+        .cr-opt:hover { border-color: rgba(255,215,0,.45); }
+        .cr-opt.ok { border-color: #34d399; background: color-mix(in srgb, #34d399 12%, #151515); color: #fff; }
+        .cr-opt.ko { border-color: #f87171; background: color-mix(in srgb, #f87171 12%, #151515); }
+        .cr-step { display: flex; gap: 10px; font-size: 14px; line-height: 1.6; color: #ddd; padding: 4px 0; }
         .as-hist { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
         .as-hrow { display: flex; gap: 8px; align-items: center; }
         .as-hopen { flex: 1; min-width: 0; text-align: left; background: #0f0f0f; border: 1px solid #262626; border-radius: 12px; padding: 10px 12px; color: #ddd; font: inherit; font-size: 13px; cursor: pointer; min-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2493,7 +2505,7 @@
             </div>
             <div id="formationSection" class="container mx-auto max-w-7xl" style="display: none;max-width:896px;">
                 <h2 class="text-3xl font-black mb-2"><i class="fas fa-book-open-reader mr-3"></i>ME FORMER</h2>
-                <div style="font-size:13px;color:#aaa;line-height:1.6;margin-bottom:14px;">Le parcours complet d’un dirigeant, classé par domaine : de la stratégie à la technologie. Ces ressources aident à progresser ; aucune ne garantit un résultat. Cochez ce que vous avez compris : votre progression reste sur cet appareil.</div>
+                <div style="font-size:13px;color:#aaa;line-height:1.6;margin-bottom:14px;">Des cours rédigés pour vous par le mentor, avec un exemple, des applications à FA GENESIS, un exercice et un quiz. Aucun cours ne garantit un résultat : ils servent à décider mieux et plus vite.</div>
                 <div id="formationBody" aria-live="polite"></div>
             </div>
             <div id="techniqueSection" class="container mx-auto max-w-7xl" style="display: none;">
@@ -4497,7 +4509,137 @@
         function _formationSetTrack(k) { _formationTrack = k; _renderFormation(); }
         function _formationDone() { try { return JSON.parse(localStorage.getItem('fa_admin_formation') || '{}') || {}; } catch (e) { return {}; } }
         function _formationToggle(key, on) { var d = _formationDone(); if (on) d[key] = 1; else delete d[key]; try { localStorage.setItem('fa_admin_formation', JSON.stringify(d)); } catch (e) {} _renderFormation(); }
-        function _renderFormation() {
+        var _fmTab = 'cours';
+        function _formationTabsHtml() {
+            return '<div class="trade-chips" style="margin:0 0 14px;"><button type="button" class="trade-chip' + (_fmTab === 'cours' ? ' on' : '') + '" onclick="_fmSetTab(\'cours\')">Cours</button><button type="button" class="trade-chip' + (_fmTab === 'parcours' ? ' on' : '') + '" onclick="_fmSetTab(\'parcours\')">Parcours et ressources</button></div>';
+        }
+        function _fmSetTab(k) { _fmTab = k; _renderFormation(); }
+        function _renderFormation() { if (_fmTab === 'parcours') _renderFormationParcours(); else _crLoad(); }
+        // Cours : /api/admin/courses (rédigés à la demande par l’IA, enregistrés, suivis)
+        var _cr = { data: null, lesson: null, view: 'list', err: '', timer: null, answers: {}, answersFor: null, added: {}, saved: {} };
+        function _crTxt(s) { return _escHtml(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>'); }
+        function _crSectionVisible() { var s = document.getElementById('formationSection'); return !!s && s.style.display !== 'none'; }
+        async function _crLoad() {
+            var box = document.getElementById('formationBody'); if (!box) return;
+            if (!_cr.data) box.innerHTML = _formationTabsHtml() + '<p style="color:#888;font-size:13px;">Chargement…</p>';
+            try { _cr.data = await _asApi('GET', '/api/admin/courses'); _cr.err = ''; } catch (e) { _cr.err = e.message; }
+            if (_fmTab !== 'cours') return;
+            if (_cr.view === 'lesson' && _cr.lesson) _crRenderLesson(); else _crRenderList();
+            _crSchedule();
+        }
+        function _crSchedule() {
+            clearTimeout(_cr.timer);
+            var running = (_cr.data && _cr.data.running) || (_cr.lesson && _cr.lesson.status === 'running');
+            if (running && _fmTab === 'cours' && _crSectionVisible()) _cr.timer = setTimeout(function() { if (_cr.view === 'lesson' && _cr.lesson) _crOpen(_cr.lesson.id, true); else _crLoad(); }, 5000);
+        }
+        function _crRenderList() {
+            var box = document.getElementById('formationBody'), d = _cr.data; if (!box) return;
+            if (!d) { box.innerHTML = _formationTabsHtml() + '<p style="color:#f87171;font-size:13px;">Chargement impossible : ' + _escHtml(_cr.err) + '</p>'; return; }
+            var open = {}; Array.prototype.forEach.call(box.querySelectorAll('details[open]'), function(x) { open[x.getAttribute('data-id')] = 1; });
+            var s = d.stats, pct = s.total ? Math.round(s.completed / s.total * 100) : 0, byId = {};
+            d.tracks.forEach(function(t) { t.lessons.forEach(function(l) { byId[l.id] = l; }); });
+            var nx = d.next && byId[d.next];
+            var h = _formationTabsHtml() + '<div class="ph-card"><div class="ph-head"><b>Vos cours</b><span class="ph-pill ph-' + (s.completed ? 'ok' : 'warn') + '">' + s.completed + ' / ' + s.total + ' terminés</span></div>'
+                + '<div style="height:8px;background:#222;border-radius:8px;overflow:hidden;margin-top:8px;"><div style="height:100%;width:' + pct + '%;background:var(--genesis-yellow);"></div></div>'
+                + (nx ? '<div style="margin-top:12px;"><button type="button" class="neo-btn-yellow" onclick="_crOpen(\'' + nx.id + '\')"><i class="fas fa-play mr-2"></i>' + (s.completed ? 'Reprendre' : 'Commencer') + ' : ' + _escHtml(nx.title) + '</button></div>' : '')
+                + (d.api_key ? '' : '<p style="font-size:12px;color:#f87171;margin:10px 0 0;">Clé API Claude absente sur Render : les cours ne peuvent pas être rédigés.</p>') + '</div>';
+            var a = d.actu;
+            h += '<div class="cr-card"><h4><i class="fas fa-bolt mr-2" style="color:var(--genesis-yellow);"></i>L’actualité de la semaine, en cours</h4><p class="cr-p">Le dernier briefing de veille, transformé en cours : les faits, les mécanismes et ce que vous pouvez en faire.</p>'
+                + '<button type="button" class="todo-refresh" onclick="_crOpen(\'actu-semaine\')">' + (a.status === 'running' ? 'Rédaction en cours…' : (a.has_content ? 'Ouvrir le cours' : 'Ouvrir')) + '</button>'
+                + (d.briefing_available ? '' : '<span style="font-size:12px;color:#888;margin-left:10px;">Lancez d’abord la veille mondiale (tableau de bord).</span>') + '</div>';
+            d.tracks.forEach(function(t, ti) {
+                var dn = t.lessons.filter(function(l) { return l.done; }).length;
+                h += '<details data-id="' + t.id + '" class="ph-card" style="margin-top:12px;"' + (open[t.id] || (ti === 0 && !Object.keys(open).length && !s.completed) ? ' open' : '') + '><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;font-weight:800;list-style:none;"><i class="fas ' + t.icon + '" style="color:var(--genesis-yellow);width:22px;"></i><span style="flex:1;min-width:0;">' + _escHtml(t.title) + '</span><span class="ph-pill ph-' + (dn === t.lessons.length ? 'ok' : 'warn') + '">' + dn + ' / ' + t.lessons.length + '</span></summary>'
+                    + '<p style="font-size:12px;color:#888;margin:8px 0 4px;">' + _escHtml(t.blurb) + '</p>'
+                    + t.lessons.map(function(l) {
+                        var ic = l.done ? '<i class="fas fa-circle-check" style="color:#34d399;"></i>' : (l.status === 'running' ? '<i class="fas fa-circle-notch fa-spin" style="color:#fbbf24;"></i>' : (l.has_content ? '<i class="fas fa-book-open" style="color:var(--genesis-yellow);"></i>' : '<i class="far fa-circle" style="color:#555;"></i>'));
+                        var meta = l.done ? (l.score != null ? 'quiz ' + l.score + ' %' : 'terminé') : (l.status === 'running' ? 'rédaction…' : (l.has_content ? 'prêt' : 'à rédiger'));
+                        return '<button type="button" class="cr-row" onclick="_crOpen(\'' + l.id + '\')"><span style="width:18px;text-align:center;">' + ic + '</span><span class="cr-t">' + _escHtml(l.title) + '</span><span class="cr-m">' + meta + '</span></button>';
+                    }).join('') + '</details>';
+            });
+            box.innerHTML = h;
+        }
+        async function _crOpen(id, quiet) {
+            try {
+                var d = await _asApi('GET', '/api/admin/courses/lessons/' + encodeURIComponent(id));
+                _cr.lesson = d.lesson; _cr.view = 'lesson';
+                if (_cr.answersFor !== id) { _cr.answers = {}; _cr.added = {}; _cr.answersFor = id; }
+                _crRenderLesson(); _crSchedule();
+                if (!quiet) { var s = document.getElementById('formationSection'); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'start' }); }
+                if (quiet && d.lesson.status !== 'running') _crLoad();
+            } catch (e) { alert('Ouverture impossible : ' + e.message); }
+        }
+        function _crBack() { _cr.view = 'list'; _cr.lesson = null; clearTimeout(_cr.timer); _crLoad(); }
+        function _crTrackName(id) { var n = ''; if (_cr.data) _cr.data.tracks.forEach(function(t) { if (t.id === id) n = t.title; }); return n || (id === 'actu' ? 'Actualité' : ''); }
+        function _crRenderLesson() {
+            var box = document.getElementById('formationBody'), L = _cr.lesson; if (!box || !L) return;
+            var c = L.content, h = '<div style="margin-bottom:10px;"><button type="button" class="todo-refresh" onclick="_crBack()"><i class="fas fa-arrow-left mr-2"></i>Tous les cours</button></div>'
+                + '<div class="cr-card" style="margin-top:0;"><div class="ph-sub" style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;">' + _escHtml(_crTrackName(L.track)) + (c ? ' · ' + c.minutes + ' min' : '') + '</div>'
+                + '<h3 style="font-size:20px;font-weight:900;margin:6px 0 0;">' + _escHtml(L.title) + '</h3>'
+                + (L.done ? '<div style="margin-top:8px;"><span class="ph-pill ph-ok">Terminé' + (L.score != null ? ' · quiz ' + L.score + ' %' : '') + '</span></div>' : '') + '</div>';
+            if (L.status === 'running') h += '<div class="cr-card"><p class="cr-p" style="color:#fbbf24;margin:0;"><i class="fas fa-spinner fa-spin mr-2"></i>Le mentor rédige ce cours : comptez une à trois minutes. Vous pouvez quitter cette page.</p></div>';
+            if (!c && L.status !== 'running') {
+                h += '<div class="cr-card"><p class="cr-p">' + _escHtml(L.goal) + '</p>' + (L.error ? '<p class="cr-p" style="color:#f87171;">' + _escHtml(L.error) + '</p>' : '')
+                    + '<button type="button" class="neo-btn-yellow" onclick="_crGen(\'' + L.id + '\')"><i class="fas fa-pen-nib mr-2"></i>Rédiger ce cours</button></div>';
+            }
+            if (c) {
+                if (c.objective) h += '<div class="cr-card"><h4>Objectif</h4><p class="cr-p" style="margin:0;">' + _crTxt(c.objective) + '</p></div>';
+                h += c.key_ideas.map(function(k) { return '<div class="cr-card"><h4>' + _escHtml(k.heading) + '</h4><p class="cr-p" style="margin:0;">' + _crTxt(k.body) + '</p></div>'; }).join('');
+                if (c.example && c.example.body) h += '<div class="cr-card"><h4><i class="fas fa-landmark mr-2" style="color:var(--genesis-yellow);"></i>' + _escHtml(c.example.title || 'Un cas à étudier') + '</h4><p class="cr-p" style="margin:0;">' + _crTxt(c.example.body) + '</p></div>';
+                if (c.genesis_application.length) h += '<div class="cr-card"><h4>À appliquer à FA GENESIS</h4>' + c.genesis_application.map(function(x, i) {
+                    return '<div class="as-trow"><span>' + _crTxt(x) + '</span>' + (_cr.added[i] ? '<b style="color:#4ade80;font-size:12px;">Ajoutée</b>' : '<button type="button" class="todo-refresh" onclick="_crTask(' + i + ')">Créer une tâche</button>') + '</div>'; }).join('') + '</div>';
+                if (c.mistakes.length) h += '<div class="cr-card"><h4>Erreurs fréquentes</h4>' + c.mistakes.map(function(x) { return '<div class="cr-step"><span style="color:#f87171;">•</span><span>' + _crTxt(x) + '</span></div>'; }).join('') + '</div>';
+                if (c.exercise && c.exercise.steps.length) h += '<div class="cr-card"><h4>Exercice : ' + _escHtml(c.exercise.title) + '</h4>' + c.exercise.steps.map(function(x, i) { return '<div class="cr-step"><b style="color:var(--genesis-yellow);">' + (i + 1) + '.</b><span>' + _crTxt(x) + '</span></div>'; }).join('') + '</div>';
+                if (c.quiz.length) {
+                    var answered = Object.keys(_cr.answers).length, good = 0;
+                    c.quiz.forEach(function(q, qi) { if (_cr.answers[qi] === q.answer_index) good++; });
+                    h += '<div class="cr-card"><h4>Quiz</h4>' + c.quiz.map(function(q, qi) {
+                        var a = _cr.answers[qi], has = a !== undefined;
+                        return '<div style="margin:12px 0;"><div class="cr-p" style="margin:0 0 4px;"><b>' + (qi + 1) + '. ' + _escHtml(q.question) + '</b></div>' + q.options.map(function(o, oi) {
+                            var cls = !has ? '' : (oi === q.answer_index ? ' ok' : (oi === a ? ' ko' : ''));
+                            return '<button type="button" class="cr-opt' + cls + '"' + (has ? ' disabled' : ' onclick="_crAnswer(' + qi + ',' + oi + ')"') + '>' + _escHtml(o) + '</button>'; }).join('')
+                            + (has && q.explanation ? '<p class="cr-p" style="margin:8px 0 0;color:#9ca3af;font-size:13px;">' + _crTxt(q.explanation) + '</p>' : '') + '</div>'; }).join('')
+                        + (answered === c.quiz.length ? '<p class="cr-p" style="margin:0;"><b>Score : ' + good + ' / ' + c.quiz.length + '</b></p>' : '') + '</div>';
+                }
+                if (c.further_reading.length) h += '<div class="cr-card"><h4>Pour aller plus loin</h4>' + c.further_reading.map(function(x) { return '<div class="cr-step"><span style="color:#888;">›</span><span>' + _escHtml(x) + '</span></div>'; }).join('') + '</div>';
+                if (c.limits) h += '<p style="font-size:12px;color:#777;line-height:1.6;margin:12px 0 0;">' + _escHtml(c.limits) + ' Ce cours est rédigé par une IA : vérifiez les faits importants avant d’agir, et faites valider tout point juridique, fiscal ou financier par un professionnel.</p>';
+                h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">'
+                    + '<button type="button" class="neo-btn-yellow" onclick="_crDone(' + (L.done ? 'false' : 'true') + ')">' + (L.done ? 'Marquer comme non terminé' : '<i class="fas fa-check mr-2"></i>Marquer comme terminé') + '</button>'
+                    + '<button type="button" class="todo-refresh" onclick="_crAsk()"><i class="fas fa-graduation-cap mr-2"></i>Poser une question au mentor</button>'
+                    + '<button type="button" class="todo-refresh" onclick="_crGen(\'' + L.id + '\')">Réécrire ce cours</button></div>';
+            }
+            box.innerHTML = h;
+        }
+        async function _crGen(id) {
+            if (_cr.lesson && _cr.lesson.has_content && !confirm('Réécrire ce cours ? Le contenu actuel sera remplacé (votre progression est conservée).')) return;
+            try { await _asApi('POST', '/api/admin/courses/lessons/' + encodeURIComponent(id) + '/generate'); _cr.answers = {}; _cr.added = {}; await _crOpen(id, true); }
+            catch (e) { alert('Rédaction impossible : ' + e.message); }
+        }
+        async function _crDone(on) {
+            var L = _cr.lesson; if (!L) return;
+            try { var d = await _asApi('POST', '/api/admin/courses/lessons/' + encodeURIComponent(L.id) + '/progress', { done: on }); L.done = d.lesson.done; _crRenderLesson(); _crLoad(); }
+            catch (e) { alert('Mise à jour impossible : ' + e.message); }
+        }
+        async function _crAnswer(qi, oi) {
+            var L = _cr.lesson; if (!L || !L.content || _cr.answers[qi] !== undefined) return;
+            _cr.answers[qi] = oi; _crRenderLesson();
+            var q = L.content.quiz;
+            if (Object.keys(_cr.answers).length === q.length) {
+                var good = 0; q.forEach(function(x, i) { if (_cr.answers[i] === x.answer_index) good++; });
+                try { var d = await _asApi('POST', '/api/admin/courses/lessons/' + encodeURIComponent(L.id) + '/progress', { score: Math.round(good / q.length * 100) }); L.score = d.lesson.score; } catch (e) {}
+            }
+        }
+        async function _crTask(i) {
+            var L = _cr.lesson; if (!L || !L.content) return;
+            try { await _tkApi('POST', '/api/admin/tasks', { title: L.content.genesis_application[i], dept: 'direction', notes: 'Issue du cours « ' + L.title + ' ».' }); _cr.added[i] = true; _crRenderLesson(); }
+            catch (e) { alert('Ajout impossible : ' + e.message); }
+        }
+        function _crAsk() {
+            var L = _cr.lesson; if (!L) return;
+            _as.dept = 'mentor'; _as.label = ('Cours : ' + L.title).slice(0, 60); _asOpenDock();
+            setTimeout(function() { var i = document.getElementById('asInput'); if (i) { i.value = 'Sur le cours « ' + L.title + ' » : '; i.focus(); } }, 500);
+        }
+        function _renderFormationParcours() {
             var box = document.getElementById('formationBody'); if (!box) return;
             var done = _formationDone(), total = 0, n = 0, open = {};
             Array.prototype.forEach.call(box.querySelectorAll('details[open]'), function(x) { open[x.getAttribute('data-id')] = 1; });
@@ -4520,7 +4662,7 @@
                     + (s.coach ? '<div style="font-weight:800;font-size:13px;margin:14px 0 6px;">S’entraîner avec le coach</div><div class="trade-chips">' + s.coach.map(function(c, i) { return '<button type="button" class="trade-chip" onclick="_formationCoach(\'' + s.id + '\',' + i + ')">' + _escHtml(c[0]) + '</button>'; }).join('') + '</div>' : '') + '</details>';
             });
             h += '<p style="font-size:12px;color:#777;line-height:1.6;margin-top:16px;">Ces ressources sont une sélection de départ : je n’ai pas ouvert chaque lien et les pages officielles peuvent changer d’adresse. Rien ici ne remplace l’avis d’un avocat, notamment sur les paiements et les données personnelles.</p>';
-            box.innerHTML = h;
+            box.innerHTML = _formationTabsHtml() + h;
         }
         function _updateDashHero() {
             var h = document.getElementById('dhHello'); if (!h) return;
