@@ -440,11 +440,14 @@
         #adminPanel .admin-content-wrap > [id$="Section"] > h2,
         #adminPanel .admin-content-wrap > [id$="Section"] > div:first-child > h2,
         #actualitesSection > div:first-child > h2 {
-            font-family: 'Unbounded', cursive !important; font-style: normal !important; font-weight: 900 !important;
-            font-size: clamp(22px, 3vw, 32px) !important; line-height: 1.15 !important; text-transform: uppercase;
-            letter-spacing: .3px; color: #f2f2f2 !important; text-wrap: balance; margin-top: 0 !important;
+            font-family: 'Unbounded', cursive !important; font-style: normal !important; font-weight: 800 !important;
+            font-size: clamp(20px, 2.4vw, 26px) !important; line-height: 1.2 !important; text-transform: uppercase;
+            letter-spacing: .6px; color: #f2f2f2 !important; text-wrap: balance; margin-top: 0 !important;
         }
         .admin-content-wrap > [id$="Section"] > h2 { margin-bottom: 20px !important; }
+        /* Sous-titres de cartes : même gabarit partout, plus d'italique (2026-12-23) */
+        #adminPanel h3.italic, #adminPanel h3.uppercase { font-style: normal !important; font-size: 15px !important; font-weight: 800 !important; letter-spacing: .6px; line-height: 1.3; color: #f2f2f2; margin-bottom: 14px !important; }
+        #adminPanel .admin-card h3 > i:first-child { color: var(--genesis-yellow, #FFD700); }
         .admin-content-wrap > [id$="Section"] > div:first-child:has(> h2) { margin-bottom: 20px !important; }
         .admin-content-wrap > [id$="Section"] > div:first-child > h2 { margin-bottom: 0 !important; }
         #adminPanel .admin-content-wrap > [id$="Section"] h2 > i:first-child, #actualitesSection > div:first-child > h2 > i:first-child { color: var(--genesis-yellow, #FFD700) !important; margin-right: 14px !important; font-size: .85em; }
@@ -656,13 +659,11 @@
         .sidebar-btn.sidebar-sub { padding-left: 22px; }
         .sidebar-badge + .sidebar-count { margin-left: 6px; }
         .cls-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-        .cls-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border-radius: 12px; border: 2px solid #333; background: #111; cursor: pointer; text-align: left; font-family: inherit; transition: background .15s, border-color .15s; }
-        .cls-tile .cls-num { font-size: 30px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+        .cls-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border-radius: 14px; border: 1px solid #333; background: #111; cursor: pointer; text-align: left; font-family: inherit; transition: background .15s, border-color .15s; }
+        .cls-tile .cls-num { font-size: 28px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
         .cls-tile .cls-lbl { font-size: 11px; font-weight: 900; letter-spacing: .6px; text-transform: uppercase; color: #d4d4d4; }
         .cls-tile .cls-sub { font-size: 11px; font-weight: 600; color: #a3a3a3; }
         .cls-tile:focus-visible { outline: 2px solid #FFD700; outline-offset: 2px; }
-        .cls-tile.on .cls-lbl, .cls-tile.on .cls-sub { color: #0a0a0a; }
-        .cls-tile.on .cls-num { color: #0a0a0a !important; }
         /* Prestataires par métier (2026-12-05) */
         .trade-chips { display: flex; flex-wrap: wrap; gap: 8px; }
         .trade-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; border: 1px solid #3a3a3a; background: #111; color: #d4d4d4; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -2184,7 +2185,7 @@
                         <div id="mkt-comm-pct" style="font-size:40px;font-weight:900;color:#FFD700;line-height:1;">5 %</div>
                         <div style="font-size:13px;color:#ccc;line-height:1.6;max-width:640px;">
                             Prélevée sur chaque prestation payée, <strong>identique pour tous les clients et tous les badges</strong>. Aucun abonnement, inscription gratuite pour les clients et les prestataires.
-                            <div style="font-size:11px;color:#777;margin-top:4px;">Ce taux est fixé dans l'application (server/commission-rates.json) et repris dans le contrat de partenariat : il ne se modifie pas depuis l'admin.</div>
+                            <div style="font-size:11px;color:#777;margin-top:4px;">Ce taux est repris dans le contrat de partenariat : il ne se modifie pas depuis l’admin.</div>
                         </div>
                     </div>
                 </div>
@@ -4316,7 +4317,7 @@
                 if (cnt) { cnt.textContent = (n[cat] || 0); cnt.style.color = col; }
                 btn.classList.toggle('on', on);
                 btn.style.borderColor = col;
-                btn.style.background = on ? col : '#111';
+                btn.style.background = on ? 'color-mix(in srgb, ' + col + ' 16%, #111)' : '#111'; btn.style.boxShadow = on ? '0 0 0 1px ' + col : 'none';
                 btn.setAttribute('aria-pressed', on ? 'true' : 'false');
             });
             var tc = document.getElementById('clientsTitleCat');
@@ -6246,7 +6247,7 @@
                 if (cat === 'none') btn.style.display = (n.none || on) ? '' : 'none';
                 btn.classList.toggle('on', on);
                 btn.style.borderColor = col;
-                btn.style.background = on ? col : '#111';
+                btn.style.background = on ? 'color-mix(in srgb, ' + col + ' 16%, #111)' : '#111'; btn.style.boxShadow = on ? '0 0 0 1px ' + col : 'none';
                 btn.setAttribute('aria-pressed', on ? 'true' : 'false');
             });
             var tc = document.getElementById('partnersTitleCat');
