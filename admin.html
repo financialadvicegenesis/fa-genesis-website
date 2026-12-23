@@ -2365,6 +2365,7 @@
 
                 <div id="tqSantePanel" class="mx-panel">
                     <div id="platformHealthFull" class="ph-card" aria-live="polite"><div class="ph-head"><b>Santé de la plateforme</b><span class="ph-sub">Chargement…</span></div></div>
+                    <div id="foresightBox" class="ph-card" aria-live="polite" style="margin-top:14px;"><div class="ph-head"><b>À anticiper</b><span class="ph-sub">Chargement…</span></div></div>
                     <h3 class="tq-group"><i class="fas fa-database mr-2"></i>Base de données et sauvegardes</h3>
                 <div style="margin-bottom:22px;">
                     <h3 style="font-size:16px;font-weight:900;color:#60a5fa;margin:0 0 10px;"><i class="fas fa-database mr-2"></i>Contenu de MongoDB</h3>
@@ -3850,8 +3851,28 @@
                 setDots('critical');
             }
         }
+        async function _loadForesight() {
+            var box = document.getElementById('foresightBox'); if (!box) return;
+            try {
+                var tok = localStorage.getItem('fa_genesis_admin_token') || '';
+                var r = await fetch(API_BASE_URL + '/api/admin/foresight', { headers: { 'Authorization': 'Bearer ' + tok } });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                var d = await r.json(), A = { clients: 'Côté clients', prestataires: 'Côté prestataires' };
+                var head = '<div class="ph-head"><b>À anticiper</b><span class="ph-pill ph-' + (d.ok ? (d.risks.length ? 'warn' : 'ok') : 'critical') + '">' + (d.risks.length ? d.risks.length + ' risque(s)' : 'Rien à signaler') + '</span></div>';
+                var h = head;
+                ['clients', 'prestataires'].forEach(function(k) {
+                    var rows = d.risks.filter(function(x) { return x.area === k; });
+                    if (!rows.length) return;
+                    h += '<div class="ph-sub" style="margin:10px 0 4px;font-weight:800;">' + A[k] + '</div><div class="ph-list">' + rows.map(function(x) {
+                        return '<div class="ph-row"><span class="ph-dot ph-' + (x.severity === 'high' ? 'critical' : 'warn') + '"></span><div class="ph-body"><b>' + _escHtml(x.title) + '</b><span>' + _escHtml(x.detail) + (x.action ? ' → ' + _escHtml(x.action) + '.' : '') + '</span></div></div>';
+                    }).join('') + '</div>';
+                });
+                box.innerHTML = h;
+            } catch (e) { box.innerHTML = '<div class="ph-head"><b>À anticiper</b><span class="ph-sub">Indisponible : ' + _escHtml(e.message) + '</span></div>'; }
+        }
         async function loadAdminTodo() {
             _loadPlatformHealth();
+            _loadForesight();
             _loadWeeklyBrief();
             if (!window._todoTimer) window._todoTimer = setInterval(function() { if (document.visibilityState !== 'hidden') loadAdminTodo(); }, 60000);
             var list = document.getElementById('todoList'), sum = document.getElementById('todoSum');

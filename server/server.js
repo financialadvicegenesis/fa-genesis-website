@@ -11882,6 +11882,12 @@ app.post('/api/admin/partners/restored/create-from-id', async function(req, res)
 // ── Santé de la plateforme (admin › À traiter, 2026-12-23) ──
 var PlatformHealth = require('./platform-health');
 var MoneyWatch = require('./money-watch');
+var Foresight = require('./foresight');
+function _foresightReport() { return Foresight.scan({ now: Date.now(), requests: loadPartnerRequests(), dispatches: loadDispatches(), partners: loadPartners(), payouts: loadPayouts(), withdrawals: loadWithdrawals() }); }
+app.get('/api/admin/foresight', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try { res.set('Cache-Control', 'no-store'); res.json(_foresightReport()); } catch (e) { console.error('[ADMIN] foresight:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
 function _moneyReport() { return MoneyWatch.check({ now: Date.now(), partners: loadPartners(), wallets: loadWallets(), withdrawals: loadWithdrawals(), orders: loadOrders() }); }
 function _moneyCheck(m) {
     var crit = m.findings.some(function(f) { return f.severity === 'critical'; }), high = m.findings.some(function(f) { return f.severity === 'high'; });
@@ -11946,6 +11952,11 @@ app.get('/api/admin/health-overview', async function(req, res) {
                     Vigie.record({ kind: 'money_alert', key: 'money ' + f.code, title: f.title, area: 'Argent', message: f.detail, who: null });
                 });
             } catch (e) { console.error('[HEALTH] Contrôle argent:', e.message); }
+            try {
+                _foresightReport().risks.filter(function(r) { return r.severity === 'high'; }).forEach(function(r) {
+                    Vigie.record({ kind: 'foresight_alert', key: 'foresight ' + r.id, title: r.title, area: r.area === 'clients' ? 'Clients' : 'Prestataires', message: r.detail, who: null });
+                });
+            } catch (e) { console.error('[HEALTH] Anticipation:', e.message); }
             st.daily = PlatformHealth.updateDaily(st.daily, counts, now);
             _saveHealthState(st);
         } catch (e) { console.error('[HEALTH] Surveillance:', e.message); }
