@@ -2,7 +2,7 @@
 // Plan d'étude de « Me former » (pur, sans réseau ni écriture) : un thème par semaine du calendrier grégorien
 // (lundi → dimanche), du travail du lundi au vendredi, repos le samedi et le dimanche.
 // Sans état : la semaine se déduit de la date, l'avancement vient du suivi des cours.
-var START = '2026-12-28';   // premier lundi du programme (semaine 1)
+var START = '2026-12-21';   // premier lundi du programme (semaine 1) : la semaine en cours le 24/12/2026
 var DAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 var MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
