@@ -11733,7 +11733,7 @@ app.post('/api/admin/partners/incident-apology/send', async function(req, res) {
 });
 // Rappel « Choisissez votre métier » (2026-12-24) : notification SEULEMENT (pas d'e-mail) aux prestataires restés en « Autre »
 // sans métier précisé. Aperçu d'abord, envoi sur confirmation de l'admin, une seule fois par prestataire (metier_reminder_sent_at).
-var METIER_PUSH = { title: 'Choisissez votre métier', body: 'Votre fiche affiche « Autre ». Indiquez votre métier dans Profil › Mes métiers pour apparaître dans la bonne catégorie.' };
+var METIER_PUSH = { title: 'Pensez à renseigner votre métier', body: 'À votre prochaine connexion, remettez votre métier principal (et vos métiers secondaires, s’il y en a) dans Profil › Mes métiers : les clients vous trouveront dans la bonne catégorie.' };
 function _metierRecipients() {
     return loadPartners().filter(function(p) { return p && p.email && p.partner_type === 'other' && String(p.partner_type_other || '').trim().length < 2 && p.accountStatus !== 'deactivated' && !p.is_test && !p.deleted && !Showcase.isShowcasePartner(p); });
 }

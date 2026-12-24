@@ -2591,7 +2591,7 @@
                     <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_draftsPreview(this)"><i class="fas fa-tags mr-1"></i>Retrouver les prestations d’après les commandes</button>
                     <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_loadRestoredCategories(this)"><i class="fas fa-user-tag mr-1"></i>Classer particulier / entreprise</button>
                     <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_apologyPreview(this)"><i class="fas fa-envelope mr-1"></i>Message d’excuses aux prestataires</button>
-                    <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_metierPreview(this)"><i class="fas fa-bell mr-1"></i>Rappel « Choisissez votre métier »</button>
+                    <button type="button" class="todo-refresh" style="margin-left:8px;" onclick="_metierPreview(this)"><i class="fas fa-bell mr-1"></i>Rappel métier aux prestataires</button>
                     <div id="restoredOut" style="margin-top:12px;font-size:12px;color:#e0e0e0;"></div>
                 </div>
                 <div>
@@ -3679,7 +3679,7 @@
             } catch (e) { out.textContent = 'Impossible : ' + e.message; }
         }
         async function _metierSend(btn, n) {
-            if (!confirm('Envoyer maintenant la notification « Choisissez votre métier » à ' + n + ' prestataire(s) ?')) return;
+            if (!confirm('Envoyer maintenant la notification « Pensez à renseigner votre métier » à ' + n + ' prestataire(s) ?')) return;
             btn.disabled = true;
             try {
                 var r = await fetch(API_BASE_URL + '/api/admin/partners/metier-reminder/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'OUI' }) });
