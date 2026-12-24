@@ -576,3 +576,5 @@ PRESTATAIRES VITRINE (2026-12-21) : `Showcase.PARTNER_ACCOUNTS` (indépendant `v
 - Métier principal : le prestataire le choisit lui-même dans « Mes métiers » (PUT /api/partner/auth/update-profile `partner_type` + `partner_type_other`), jamais « contactez l'assistance ». Les comptes reconstruits (restore) reviennent en « Autre ».
 
 - « Me former › Ma semaine » : `server/study-plan.js` (sans état) = un thème par semaine grégorienne lundi→dimanche (semaine 1 = lundi 21/12/2026, la semaine en cours le 24/12, 12 thèmes puis nouveau tour), cours lundi→vendredi, samedi/dimanche = repos, jamais de tâche le week-end ; `POST /api/admin/courses/plan/tasks` crée une tâche par jour de travail à venir (source_key `plan:AAAA-MM-JJ`, sans doublon).
+
+- Assistants : **renvoi** (balise `[[RENVOI: service | question]]`, retirée par `Assistants.parseReferral`, bouton « Poser la question à cet expert » qui PRÉ-REMPLIT sans envoyer) et **arbitrage** (`POST /api/admin/assistants/arbitrage` : 2 à 4 experts parmi `ARBITER_DEPTS` donnent leur position, la direction tranche ; chaque expert compte dans les 40 messages/h ; positions conservées dans la conversation).

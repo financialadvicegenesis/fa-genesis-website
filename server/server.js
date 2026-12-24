@@ -12311,19 +12311,52 @@ app.post('/api/admin/assistants/:dept/chat', async function(req, res) {
         var r = await aiService.chatAssistant(Assistants.systemPrompt(dept, snap, now, typeof body.context === 'string' ? body.context : '', { memory: _loadAdminMemory().slice(-40), feedback: _recentFeedback(8), deep: deep }), msgs, { deep: deep, web: !!Assistants.ROLES[dept].web });
         if (!r.success) return res.status(502).json({ error: r.error || 'Réponse impossible.' });
         var pm = Assistants.parseMemory(r.text); r.text = pm.text || r.text;
-        var out = { ok: true, sources: (r.sources || []).slice(0, 12), reply: r.text, memorized: _addMemoryNotes(pm.notes, dept).map(function(n) { return n.text; }) };
+        var rf = Assistants.parseReferral(r.text, dept); r.text = rf.text || r.text;
+        var out = { ok: true, referral: rf.referral, sources: (r.sources || []).slice(0, 12), reply: r.text, memorized: _addMemoryNotes(pm.notes, dept).map(function(n) { return n.text; }) };
         if (text !== null) {
             // Relecture juste avant l'écriture : une autre requête a pu modifier la liste pendant l'appel à l'IA.
             convs = _loadAdminConvs(); var iso = new Date(now).toISOString();
             conv = body.conversation_id ? convs.find(function(x) { return x.id === body.conversation_id; }) : null;
             if (!conv) { conv = { id: 'CONV-' + crypto.randomBytes(4).toString('hex').toUpperCase(), dept: dept, title: Assistants.convTitle(text), created_at: iso, messages: [] }; convs.push(conv); }
-            conv.messages = (conv.messages || []).concat([{ role: 'user', content: text, at: iso }, { role: 'assistant', content: String(r.text).slice(0, 12000), at: new Date().toISOString() }]).slice(-80);
+            conv.messages = (conv.messages || []).concat([{ role: 'user', content: text, at: iso }, { role: 'assistant', content: String(r.text).slice(0, 12000), at: new Date().toISOString(), referral: rf.referral || undefined }]).slice(-80);
             conv.updated_at = new Date().toISOString();
             if (convs.length > 200) { convs.sort(function(a, b) { return String(b.updated_at).localeCompare(String(a.updated_at)); }); convs = convs.slice(0, 200); }
             _saveAdminConvs(convs); out.conversation_id = conv.id; out.title = conv.title; out.reply_index = conv.messages.length - 1;
         }
         res.json(out);
     } catch (e) { console.error('[ASSISTANTS]', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+// Arbitrage (2026-12-24) : 2 à 4 experts donnent leur position sur la même question, le conseiller de direction tranche.
+// Chaque expert consulté compte dans la limite de 40 messages par heure ; rien n'est exécuté, la décision reste au fondateur.
+app.post('/api/admin/assistants/arbitrage', async function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: 'no_api_key', message: 'La clé API Claude n’est pas configurée sur Render (variable ANTHROPIC_API_KEY).' });
+    var body = req.body || {}, question = String(body.question || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
+    if (question.length < 8) return res.status(400).json({ error: 'Décrivez la question à arbitrer (8 caractères au moins).' });
+    var depts = (Array.isArray(body.depts) ? body.depts : []).filter(function(d, i, a) { return Assistants.ARBITER_DEPTS.indexOf(d) !== -1 && a.indexOf(d) === i; });
+    if (depts.length < 2 || depts.length > 4) return res.status(400).json({ error: 'Choisissez 2 à 4 experts à consulter.' });
+    var now = Date.now(); _assistantCalls = _assistantCalls.filter(function(t) { return now - t < 3600000; });
+    if (_assistantCalls.length + depts.length + 1 > 40) return res.status(429).json({ error: 'Limite atteinte : 40 messages par heure (un arbitrage en compte ' + (depts.length + 1) + '). Réessayez plus tard.' });
+    for (var c = 0; c < depts.length + 1; c++) _assistantCalls.push(now);
+    try {
+        var snap = await _assistantSnapshot(), mem = _loadAdminMemory().slice(-40), qm = [{ role: 'user', content: question }];
+        var got = await Promise.all(depts.map(function(d) {
+            return aiService.chatAssistant(Assistants.systemPrompt(d, snap, now, 'Arbitrage', { memory: mem, feedback: [], brief: true }), qm, { deep: false }).then(function(r) { return { dept: d, ok: !!(r && r.success && r.text), text: r && r.text }; }, function() { return { dept: d, ok: false }; });
+        }));
+        var opinions = got.filter(function(g) { return g.ok; }).map(function(g) { var t = Assistants.parseMemory(g.text).text || g.text; return { dept: g.dept, label: Assistants.ROLES[g.dept].label, text: String(t).slice(0, 1500) }; });
+        if (opinions.length < 2) return res.status(502).json({ error: 'Moins de deux experts ont pu répondre. Réessayez.' });
+        var deep = body.deep === true;
+        var r = await aiService.chatAssistant(Assistants.systemPrompt('direction', snap, now, 'Arbitrage', { memory: mem, feedback: [], deep: deep, opinions: opinions }), qm, { deep: deep });
+        if (!r.success) return res.status(502).json({ error: r.error || 'Arbitrage impossible.' });
+        var pm = Assistants.parseMemory(r.text); r.text = pm.text || r.text;
+        var convs = _loadAdminConvs(), iso = new Date(now).toISOString();
+        var conv = { id: 'CONV-' + crypto.randomBytes(4).toString('hex').toUpperCase(), dept: 'direction', title: Assistants.convTitle('Arbitrage : ' + question), created_at: iso, updated_at: new Date().toISOString(), messages: [
+            { role: 'user', content: 'Arbitrage (' + opinions.map(function(o) { return o.label; }).join(', ') + ') : ' + question, at: iso },
+            { role: 'assistant', content: String(r.text).slice(0, 12000), at: new Date().toISOString(), opinions: opinions }] };
+        convs.push(conv); if (convs.length > 200) { convs.sort(function(a, b) { return String(b.updated_at).localeCompare(String(a.updated_at)); }); convs = convs.slice(0, 200); }
+        _saveAdminConvs(convs);
+        res.json({ ok: true, reply: r.text, opinions: opinions, asked: depts.length, answered: opinions.length, conversation_id: conv.id, title: conv.title, reply_index: 1, memorized: _addMemoryNotes(pm.notes, 'direction').map(function(n) { return n.text; }) });
+    } catch (e) { console.error('[ASSISTANTS] arbitrage:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
 });
 var ADMIN_HEALTH_FILE = path.join(DATA_DIR, 'admin_health.json');
 function _loadHealthState() {

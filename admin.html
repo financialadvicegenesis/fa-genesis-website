@@ -583,6 +583,8 @@
         .ph-head b { font-size: 15px; font-weight: 900; }
         .ph-sub { margin-left: auto; font-size: 11px; color: #888; }
         .ph-pill { font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 999px; text-transform: uppercase; letter-spacing: .5px; }
+        .as-refer { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0 0; font-size:12px; color:#bbb; }
+        .as-opin { margin:8px 0 0; font-size:12px; color:#bbb; } .as-opin summary { cursor:pointer; color:var(--genesis-yellow); } .as-op { border-top:1px solid #333; padding:8px 0; } .as-op b { display:block; color:#fff; margin-bottom:2px; }
         .ph-pill.ph-ok { background: rgba(52,211,153,.15); color: #34d399; }
         .ph-pill.ph-warn { background: rgba(251,191,36,.15); color: #fbbf24; }
         .ph-pill.ph-critical { background: rgba(248,113,113,.18); color: #f87171; }
@@ -4223,7 +4225,7 @@
         }
         async function _glDel(id) { if (!confirm('Supprimer cet objectif ?')) return; try { await _glApi('DELETE', null, id); _loadGoals(); } catch (e) { alert('Suppression impossible : ' + e.message); } }
         // Assistants IA : /api/admin/assistants (2026-12-23). Conversations enregistrées côté serveur (admin seul) ; tâche créable depuis une réponse.
-        var _as = { list: [], api: true, dept: null, conv: {}, hist: {}, busy: false, taskFor: null, added: {}, group: [], key: null, label: '', loadErr: '', mem: [], memOpen: false, deep: false };
+        var _as = { list: [], api: true, dept: null, conv: {}, hist: {}, busy: false, taskFor: null, added: {}, group: [], key: null, label: '', loadErr: '', mem: [], memOpen: false, deep: false, arb: { open: false, sel: [], busy: false } };
         // Chaque service du menu a ses experts, dans un panneau à droite (aucune section dédiée).
         var AS_GROUPS = { direction: ['direction', 'international', 'rh', 'veille'], formation: ['mentor', 'coach', 'direction', 'international', 'veille'], commercial: ['commercial'], croissance: ['marketing', 'produit', 'veille'], communication: ['communication', 'marketing'], operations: ['operations'], litiges: ['operations', 'juridique'], finance: ['finance', 'veille'], confiance: ['juridique', 'operations'], technique: ['technologie', 'produit', 'veille'] };
         var AS_SECTION = { dashboard: 'direction', objectifs: 'direction', taches: 'direction', documents: 'direction', formation: 'formation', clients: 'commercial', particuliers: 'commercial', entreprises: 'commercial', 'clients-etudiants': 'commercial', etudiants: 'commercial', niveaux: 'commercial', prospects: 'commercial', partenaires: 'commercial', 'ptn-particuliers': 'commercial', 'ptn-entreprises': 'commercial', croissance: 'croissance', communication: 'communication', messagerie: 'operations', commandes: 'operations', litiges: 'litiges', finance: 'finance', confiance: 'confiance', technique: 'technique' };
@@ -4330,6 +4332,8 @@
                 if (m.role === 'assistant' && !m.err) {
                     h += '<div class="as-acts"><button type="button" class="todo-refresh" onclick="_asTask(' + i + ')"><i class="fas fa-list-check mr-2"></i>Créer une tâche</button>'
                         + (cv && cv.id && m.idx != null ? '<button type="button" class="as-fb' + (m.fb === 'up' ? ' on' : '') + '" aria-label="Réponse utile" onclick="_asFb(' + i + ',\'up\')"><i class="fas fa-thumbs-up"></i></button><button type="button" class="as-fb' + (m.fb === 'down' ? ' on' : '') + '" aria-label="Réponse à améliorer" onclick="_asFb(' + i + ',\'down\')"><i class="fas fa-thumbs-down"></i></button>' : '') + '</div>';
+                    if (m.referral) h += '<div class="as-refer"><span>Ce sujet relève plutôt de <b>' + _escHtml(m.referral.label) + '</b>.</span><button type="button" class="todo-refresh" onclick="_asRefer(' + i + ')"><i class="fas fa-share mr-2"></i>Poser la question à cet expert</button></div>';
+                    if (m.opinions && m.opinions.length) h += '<details class="as-opin"><summary>Voir les ' + m.opinions.length + ' positions consultées</summary>' + m.opinions.map(function(o) { return '<div class="as-op"><b>' + _escHtml(o.label) + '</b>' + _asFormat(o.text) + '</div>'; }).join('') + '</details>';
                     if (m.memo && m.memo.length) h += '<div class="as-memo"><i class="fas fa-brain"></i>Mémorisé : ' + _escHtml(m.memo.join(' · ')) + '</div>';
                     if (_as.taskFor === i) {
                         var acts = _asActions(m.content);
@@ -4342,7 +4346,7 @@
                 return h;
             }).join('');
             box.innerHTML = '<div class="ph-head"><b>' + _escHtml(a.name) + '</b><span class="ph-sub">' + _escHtml(a.label) + '</span>' + '<span style="margin-left:auto;display:flex;gap:6px;"><button type="button" class="todo-refresh" onclick="_asMemToggle()">Mémoire' + (_as.mem.length ? ' (' + _as.mem.length + ')' : '') + '</button>' + (conv.length ? '<button type="button" class="todo-refresh" onclick="_asReset()">Nouvelle conversation</button>' : '') + '</span></div>'
-                + '<div style="font-size:12px;color:#999;margin-top:6px;">' + _escHtml(a.tagline) + '</div>' + memHtml
+                + '<div style="font-size:12px;color:#999;margin-top:6px;">' + _escHtml(a.tagline) + '</div>' + memHtml + _asArbHtml(a)
                 + (conv.length ? '' : '<div class="trade-chips" style="margin:10px 0;">' + a.starters.map(function(s, i) { return '<button type="button" class="trade-chip" onclick="_asStarter(' + i + ')">' + _escHtml(s) + '</button>'; }).join('') + '</div>')
                 + (conv.length || !hist.length ? '' : '<div class="as-hlabel">Conversations précédentes</div><div class="as-hist">' + hist.map(function(h) {
                     return '<div class="as-hrow"><button type="button" class="as-hopen" onclick="_asOpen(\'' + h.id + '\')">' + _escHtml(h.title) + '<small>' + _escHtml(_asDate(h.updated_at)) + '</small></button><button type="button" class="as-hdel" aria-label="Supprimer cette conversation" onclick="_asDelConv(\'' + h.id + '\')"><i class="fas fa-trash"></i></button></div>';
@@ -4357,7 +4361,7 @@
         function _asPick(d) { _as.dept = d; _as.taskFor = null; _asRender(); _asLoadHist(d); }
         function _asReset() { _as.conv[_as.dept] = null; _as.taskFor = null; _asRender(); _asLoadHist(_as.dept); }
         async function _asOpen(id) {
-            try { var d = await _asApi('GET', '/api/admin/assistants/conversations/' + encodeURIComponent(id)); var c = d.conversation; _as.conv[c.dept] = { id: c.id, title: c.title, messages: (c.messages || []).map(function(m, i) { return { role: m.role, content: m.content, idx: i, fb: m.feedback ? m.feedback.rating : '' }; }) }; _as.taskFor = null; _asRender(); }
+            try { var d = await _asApi('GET', '/api/admin/assistants/conversations/' + encodeURIComponent(id)); var c = d.conversation; _as.conv[c.dept] = { id: c.id, title: c.title, messages: (c.messages || []).map(function(m, i) { return { role: m.role, content: m.content, idx: i, fb: m.feedback ? m.feedback.rating : '', referral: m.referral || null, opinions: m.opinions || null }; }) }; _as.taskFor = null; _asRender(); }
             catch (e) { alert('Ouverture impossible : ' + e.message); }
         }
         async function _asDelConv(id) {
@@ -4373,9 +4377,41 @@
             conv.messages.push({ role: 'user', content: text }); _as.busy = true; _as.taskFor = null; inp.value = ''; _asRender();
             try {
                 var d = await _asApi('POST', '/api/admin/assistants/' + encodeURIComponent(dept) + '/chat', { message: text, conversation_id: conv.id || undefined, context: _as.label || undefined, deep: _as.deep || undefined });
-                conv.messages.push({ role: 'assistant', content: d.reply, idx: d.reply_index, memo: d.memorized }); if (d.conversation_id) conv.id = d.conversation_id; if (d.memorized && d.memorized.length) _asLoadMem();
+                conv.messages.push({ role: 'assistant', content: d.reply, idx: d.reply_index, memo: d.memorized, referral: d.referral || null }); if (d.conversation_id) conv.id = d.conversation_id; if (d.memorized && d.memorized.length) _asLoadMem();
             } catch (e) { conv.messages.push({ role: 'assistant', content: 'Réponse impossible : ' + e.message, err: true }); }
             _as.busy = false; _asRender(); _asLoadHist(dept);
+        }
+        // Renvoi entre experts : ouvre l'expert suggéré avec la question pré-remplie (le fondateur l'envoie lui-même).
+        function _asRefer(i) {
+            var m = (_as.conv[_as.dept] || { messages: [] }).messages[i], rf = m && m.referral; if (!rf || !_asFind(rf.dept)) return;
+            if (_as.group.indexOf(rf.dept) === -1) _as.group = [rf.dept].concat(_as.group);
+            _as.dept = rf.dept; _as.conv[rf.dept] = null; _as.taskFor = null; _asRender(); _asLoadHist(rf.dept);
+            var inp = document.getElementById('asInput'); if (inp) { inp.value = rf.question; inp.focus(); }
+        }
+        // Arbitrage : 2 à 4 experts donnent leur position, le conseiller de direction tranche.
+        function _asArbHtml(a) {
+            if (a.dept !== 'direction' || !a.arbiter) return '';
+            var A = _as.arb;
+            if (!A.open) return '<div style="margin-top:10px;"><button type="button" class="todo-refresh" onclick="_asArbToggle()"><i class="fas fa-scale-balanced mr-2"></i>Arbitrage entre experts</button></div>';
+            return '<div class="as-mem"><div class="as-hlabel" style="margin-top:0;">Arbitrage : choisissez 2 à 4 experts, posez la question, la direction tranche</div>'
+                + '<div class="trade-chips" style="margin:8px 0;">' + a.arbiter.map(function(x) { var on = A.sel.indexOf(x.dept) !== -1; return '<button type="button" class="trade-chip' + (on ? ' on' : '') + '" onclick="_asArbPick(\'' + x.dept + '\')">' + _escHtml(x.label) + '</button>'; }).join('') + '</div>'
+                + '<textarea id="asArbQ" rows="3" maxlength="2000" aria-label="Question à arbitrer" placeholder="Ex. : Faut-il lancer les abonnements prestataires dès janvier ?" style="width:100%;border:1px solid #444;border-radius:12px;padding:8px 12px;background:#111;color:#fff;"></textarea>'
+                + '<div style="display:flex;gap:8px;margin-top:8px;align-items:center;"><button type="button" class="neo-btn-yellow" style="padding:8px 16px;" onclick="_asArbRun()"' + (A.busy ? ' disabled' : '') + '>' + (A.busy ? 'Consultation en cours…' : 'Lancer l’arbitrage') + '</button><button type="button" class="todo-refresh" onclick="_asArbToggle()">Fermer</button></div>'
+                + '<div style="font-size:11px;color:#777;margin-top:6px;">Chaque expert consulté compte comme un message (40 par heure au total). La décision reste la vôtre.</div></div>';
+        }
+        function _asArbToggle() { _as.arb.open = !_as.arb.open; var q = document.getElementById('asArbQ'), v = q ? q.value : ''; _asRender(); var q2 = document.getElementById('asArbQ'); if (q2 && v) q2.value = v; }
+        function _asArbPick(d) { var A = _as.arb, i = A.sel.indexOf(d); if (i !== -1) A.sel.splice(i, 1); else if (A.sel.length >= 4) { alert('4 experts au maximum.'); return; } else A.sel.push(d); var q = document.getElementById('asArbQ'), v = q ? q.value : ''; _asRender(); var q2 = document.getElementById('asArbQ'); if (q2) q2.value = v; }
+        async function _asArbRun() {
+            var A = _as.arb, q = document.getElementById('asArbQ'), text = q ? q.value.trim() : '';
+            if (A.busy) return; if (A.sel.length < 2) { alert('Choisissez au moins 2 experts.'); return; } if (text.length < 8) { alert('Décrivez la question à arbitrer.'); return; }
+            var dept = 'direction', conv = _as.conv[dept] = _as.conv[dept] || { id: null, messages: [] };
+            A.busy = true; _as.busy = true; _asRender(); var q3 = document.getElementById('asArbQ'); if (q3) q3.value = text;
+            try {
+                var d = await _asApi('POST', '/api/admin/assistants/arbitrage', { question: text, depts: A.sel.slice(), deep: _as.deep || undefined });
+                _as.conv[dept] = { id: d.conversation_id, title: d.title, messages: [{ role: 'user', content: 'Arbitrage (' + d.opinions.map(function(o) { return o.label; }).join(', ') + ') : ' + text }, { role: 'assistant', content: d.reply, idx: d.reply_index, memo: d.memorized, opinions: d.opinions }] };
+                A.open = false; if (d.memorized && d.memorized.length) _asLoadMem();
+            } catch (e) { conv.messages.push({ role: 'assistant', content: 'Arbitrage impossible : ' + e.message, err: true }); }
+            A.busy = false; _as.busy = false; _asRender(); _asLoadHist(dept);
         }
         function _asTask(i) { _as.taskFor = _as.taskFor === i ? null : i; _asRender(); }
         async function _asAddTask(i, k) {
