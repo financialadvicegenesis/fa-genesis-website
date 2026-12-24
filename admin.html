@@ -4901,7 +4901,7 @@
                 }).slice(0, 5);
                 var recentPartnersHTML = '';
                 recentPartnersData.forEach(function(partner) {
-                    var typeLabel = (PARTNER_TYPE_LABELS && PARTNER_TYPE_LABELS[partner.partner_type]) || partner.partner_type || 'N/A';
+                    var typeLabel = partnerTypeLabelAdmin(partner.partner_type, partner);
                     recentPartnersHTML += '<div class="client-row" onclick="openPartnerModal(' + "'" + partner.id + "'" + ')">' +
                         '<div class="flex justify-between items-center">' +
                             '<div>' +
@@ -6740,6 +6740,7 @@
         }
         function partnerTypeLabelAdmin(t, p) {
             if (t === 'other' && p && p.partner_type !== 'other' && p.secondary_type_other) return p.secondary_type_other;
+            if (t === 'other' && p && p.partner_type === 'other' && p.partner_type_other) return p.partner_type_other;
             return PARTNER_TYPE_LABELS[t] || t || 'N/A';
         }
         // Signaux anti-abus calculés par le serveur (risk_flags) : adresse jetable, domaine peu
@@ -6821,11 +6822,15 @@
         async function savePartnerName(partnerId) {
             var pr = ((document.getElementById('pnEditPrenom') || {}).value || '').trim(), nm = ((document.getElementById('pnEditNom') || {}).value || '').trim();
             if (!pr || !nm) { alert('Renseignez le prénom et le nom.'); return; }
+            var oth = document.getElementById('pnEditOther'), lv = document.getElementById('pnEditLevel');
+            var payload = { prenom: pr, nom: nm };
+            if (oth && oth.value.trim().length >= 2) payload.partner_type_other = oth.value.trim();
+            if (lv) payload.verification_level = lv.value;
             try {
                 var response = await fetch(API_BASE_URL + '/api/admin/partners/' + encodeURIComponent(partnerId), {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ prenom: pr, nom: nm })
+                    body: JSON.stringify(payload)
                 });
                 var result = await response.json();
                 if (result.success) { alert('Nom mis à jour'); loadPartnersList(); openPartnerModal(partnerId); }
@@ -7461,7 +7466,7 @@
                 var html = '';
                 sortedPartners.forEach(function(partner) {
                     var safeId = (partner.id || '').replace(/'/g, "\\'");
-                    var typeLabel = (PARTNER_TYPE_LABELS && PARTNER_TYPE_LABELS[partner.partner_type]) || partner.partner_type || 'N/A';
+                    var typeLabel = partnerTypeLabelAdmin(partner.partner_type, partner);
                     var _pDate = partner.created_at || partner.createdAt || null;
                     var inscritLe = _pDate ? new Date(_pDate).toLocaleDateString('fr-FR') : 'N/A';
 
@@ -7530,7 +7535,7 @@
                 return;
             }
 
-            var typeLabel = (PARTNER_TYPE_LABELS && PARTNER_TYPE_LABELS[partner.partner_type]) || partner.partner_type || 'N/A';
+            var typeLabel = partnerTypeLabelAdmin(partner.partner_type, partner);
 
             var modalHTML =
                 '<div class="flex justify-between items-start mb-6">' +
@@ -7541,10 +7546,12 @@
                 '</div>' +
                 (partner.accountStatus === 'pending' ? '<div id="partnerApprovalBox" style="border:1.5px solid #fbbf24;border-radius:12px;padding:14px 16px;margin-bottom:20px;color:#ccc;font-size:13px;">Compte en attente : lecture du dossier…</div>' : '') +
                 '<div id="partnerNameEditor" style="border:3px solid black;padding:16px;margin-bottom:20px;">' +
-                    '<p class="text-sm font-bold uppercase opacity-70 mb-2">Nom affiché aux clients' + ((partner.prenom || partner.nom) ? '' : ' <span style="color:#f87171;">(vide : à renseigner)</span>') + '</p>' +
+                    '<p class="text-sm font-bold uppercase opacity-70 mb-2">Nom, métier et badge affichés aux clients' + ((partner.prenom || partner.nom) ? '' : ' <span style="color:#f87171;">(vide : à renseigner)</span>') + '</p>' +
                     '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
                         '<input type="text" id="pnEditPrenom" maxlength="60" placeholder="Prénom" value="' + _escHtml(partner.prenom || '') + '" style="flex:1;min-width:140px;border:1px solid #444;border-radius:12px;padding:8px 12px;background:#111;color:#fff;">' +
                         '<input type="text" id="pnEditNom" maxlength="60" placeholder="Nom" value="' + _escHtml(partner.nom || '') + '" style="flex:1;min-width:140px;border:1px solid #444;border-radius:12px;padding:8px 12px;background:#111;color:#fff;">' +
+                        (partner.partner_type === 'other' ? '<input type="text" id="pnEditOther" maxlength="80" placeholder="Métier affiché (ex. Architecte designer d’intérieur afro-minimaliste)" value="' + _escHtml(partner.partner_type_other || '') + '" style="flex:1 1 100%;border:1px solid #444;border-radius:12px;padding:8px 12px;background:#111;color:#fff;">' : '') +
+                        ((partner.verification && partner.verification.status === 'verified') ? '<select id="pnEditLevel" style="flex:1 1 100%;border:1px solid #444;border-radius:12px;padding:8px 12px;background:#111;color:#fff;"><option value="identity"' + ((partner.verification.level || '') !== 'business' ? ' selected' : '') + '>Badge : Identité vérifiée (particulier)</option><option value="business"' + (partner.verification.level === 'business' ? ' selected' : '') + '>Badge : Entreprise vérifiée</option></select>' : '') +
                         '<button onclick="savePartnerName(\'' + _studEsc(partner.id) + '\')" class="neo-btn-yellow px-5 py-2 text-sm"><i class="fas fa-save mr-1"></i>Enregistrer</button>' +
                     '</div>' +
                 '</div>' +

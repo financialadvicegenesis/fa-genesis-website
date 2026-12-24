@@ -296,6 +296,7 @@ function isHiddenForVerification(p, nowMs) {
 function publicLevel(p) {
     var v = p && p.verification;
     if (!v || v.status !== 'verified') return null;
+    if (v.level_locked && v.level) return v.level;   // imposé par l'admin
     return _isIndependent(v) ? 'identity' : (v.level || levelFor(v));
 }
 

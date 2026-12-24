@@ -28423,7 +28423,7 @@ app.put('/api/admin/partners/:partnerId', (req, res) => {
         if (index === -1) {
             return res.status(404).json({ error: 'Partenaire non trouve' });
         }
-        const { prenom, nom, telephone, partner_type, company, accountStatus, secondary_types, admin_category, audience_extra } = req.body;
+        const { prenom, nom, telephone, partner_type, company, accountStatus, secondary_types, admin_category, audience_extra, partner_type_other, verification_level } = req.body;
         if (admin_category !== undefined && ['particulier', 'entreprise', ''].indexOf(admin_category) === -1) {
             return res.status(400).json({ error: 'Classement inconnu' });
         }
@@ -28473,6 +28473,18 @@ app.put('/api/admin/partners/:partnerId', (req, res) => {
             (partners[index].services || []).forEach(function(sv) {
                 if (sv && sv.category) sv.category = serviceCategoryOf(sv, partners[index]);
             });
+        }
+        // Métier affiché quand le principal est « Autre » (corrigé par l'admin, le prestataire peut le modifier ensuite).
+        if (typeof partner_type_other === 'string' && partners[index].partner_type === 'other') {
+            var _po = String(partner_type_other || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+            if (_po.length >= 2) partners[index].partner_type_other = _po;
+        }
+        // Niveau du badge de vérification imposé par l'admin (ex. particulier vérifié = « Identité vérifiée »).
+        if (verification_level !== undefined) {
+            if (['identity', 'business'].indexOf(verification_level) === -1) return res.status(400).json({ error: 'Niveau de badge inconnu' });
+            var _vv = partners[index].verification;
+            if (!_vv || _vv.status !== 'verified') return res.status(409).json({ error: 'Ce prestataire n’a pas de dossier vérifié.' });
+            _vv.level = verification_level; _vv.level_locked = true;
         }
         if (company !== undefined) partners[index].company = company;
         // Exception « visible aussi pour » (voir partnerExtraAudiences).
