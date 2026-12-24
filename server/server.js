@@ -19136,7 +19136,7 @@ app.get('/api/coworking/partner/settings', authenticatePartner, function(req, re
         var s = cwSettingsOf(p);
         res.json({
             success: true, enabled: COWORKING_BOOKING_ENABLED, tz: tz, today: CW.localNow(now, tz).date,
-            settings: { hours: s.hours, closures: s.closures, blocks: s.blocks, address: s.address, access: s.access },
+            settings: { hours: s.hours, closures: s.closures, blocks: s.blocks, address: s.address, access: s.access, phone: s.phone || '' },
             services: (p.services || []).filter(function(sv) { return sv.active !== false && CW.isSlotService(sv); })
                 .map(function(sv) { return { id: sv.id, label: sv.label, cw_unit: sv.cw_unit, cw_seats: sv.cw_seats, cw_mode: sv.cw_mode, cw_layouts: sv.cw_layouts || null }; }),
             bookings: bookings
@@ -19458,7 +19458,7 @@ app.get('/api/coworking/bookings/mine', function(req, res) {
                 service_label: c.service_label, date: c.date, start: c.start, end: c.end, persons: c.persons, layout: c.layout || null, total: o.total_amount,
                 status: status, cancelled_by: c.cancelled_by || null, refund_success: cancelled ? o.refund_success !== false : null,
                 checkin_code: cancelled ? null : c.checkin_code, checked_in: !!c.checked_in_at,
-                address: cancelled ? null : (s.address || null), access: cancelled ? null : (s.access || null),
+                address: cancelled ? null : (s.address || null), access: cancelled ? null : (s.access || null), phone: cancelled ? null : (s.phone || null),
                 free_cancel_until: c.free_cancel_until || null,
                 payment_mode: o.payment_tier === 'custom' ? 'deposit_balance' : (o.payment_tier === 'partner_installments' ? 'installments' : 'single'),
                 balance_remaining: cancelled ? 0 : Math.round(((o.installments || []).slice(1).reduce(function(sm, it) { return sm + ((it.paid || o.balance_paid || o.balance_authorized) ? 0 : (parseFloat(it.amount) || 0)); }, 0)) * 100) / 100,

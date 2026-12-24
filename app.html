@@ -27684,6 +27684,7 @@ function _cwBookingCard(b){
       +'<button class="resa-action-btn rab-ghost" style="width:100%;margin-top:8px;color:#FFD700;border-color:rgba(255,215,0,.4);" onclick="nav(\'profil\');setTimeout(function(){ if(typeof showClientWallet===\'function\') showClientWallet(); },400);"><i class="fa-solid fa-wallet"></i> <span>Régler depuis mon Wallet</span></button>';
   }
   if(b.address) h+='<div class="cw-line"><i class="fa-solid fa-location-dot"></i><span data-i18n-skip>'+_escHtml(b.address)+'</span></div>';
+  if(b.phone && b.status!=='ended'){ var _tel=String(b.phone).replace(/[^0-9+]/g,''); h+='<div class="cw-line"><i class="fa-solid fa-phone"></i><a href="tel:'+_escHtml(_tel)+'" data-i18n-skip style="color:inherit;text-decoration:underline;">'+_escHtml(b.phone)+'</a></div>'; }
   if(b.access && b.status!=='ended') h+='<div class="cw-line"><i class="fa-solid fa-key"></i><span data-i18n-skip>'+_escHtml(b.access)+'</span></div>';
   if(b.status==='confirmed'){
     h+= b.can_cancel
@@ -27841,7 +27842,8 @@ function _cwpRender(){
     +'<div id="cwp-addr-sugg" class="cwp-sugg"></div>'
     +'</div>'
     +'<textarea class="cwp-in" id="cwp-access" style="width:100%;margin-top:8px;min-height:64px;resize:vertical;" maxlength="600" placeholder="Instructions d’accès : étage, interphone, horaires d’accueil…">'+_escHtml(d.settings.access||'')+'</textarea>'
-    +'<div class="cwp-hint">Visibles par le client uniquement après son paiement. Pas de numéro de téléphone, d’e-mail ni de lien : les échanges passent par la messagerie GENESIS.</div></div>';
+    +'<input class="cwp-in" id="cwp-phone" type="tel" inputmode="tel" style="width:100%;margin-top:8px;" maxlength="20" placeholder="Téléphone de l’espace" autocomplete="off" value="'+_escHtml(d.settings.phone||'')+'">'
+    +'<div class="cwp-hint">Adresse, accès et téléphone sont visibles par le client uniquement après son paiement, pour qu’il puisse vous joindre le jour de sa venue. Pas d’e-mail ni de lien dans l’adresse et les instructions : les échanges passent par la messagerie GENESIS.</div></div>';
   h+='<div class="cw-err" id="cwp-err"></div><button class="cw-cta" id="cwp-save" onclick="_cwpSave()">Enregistrer les horaires</button></div>';
   // Blocages
   if(d.services.length){
@@ -27919,7 +27921,7 @@ function _cwpSave(){
   var btn=document.getElementById('cwp-save'), er=document.getElementById('cwp-err');
   if(btn){ btn.disabled=true; btn.textContent='Enregistrement…'; }
   if(er) er.classList.remove('on');
-  var body={hours:_cwp.hours, closures:_cwp.closures, address:(document.getElementById('cwp-address')||{}).value||'', access:(document.getElementById('cwp-access')||{}).value||''};
+  var body={hours:_cwp.hours, closures:_cwp.closures, address:(document.getElementById('cwp-address')||{}).value||'', access:(document.getElementById('cwp-access')||{}).value||'', phone:(document.getElementById('cwp-phone')||{}).value||''};
   _ptnrFetch('/api/coworking/partner/settings','PUT',body).then(function(d){
     if(d&&d.success){ showToast('Horaires enregistrés','Vos clients voient vos disponibilités à jour.','success'); _cwpLoad(); }
     else { if(er){ er.textContent=(d&&d.error)||'Erreur lors de l’enregistrement'; er.classList.add('on'); } if(btn){ btn.disabled=false; btn.textContent='Enregistrer les horaires'; } }

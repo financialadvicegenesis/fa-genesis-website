@@ -101,7 +101,7 @@ function localNow(ts, tz) {
 
 // ── Paramètres de l'espace (horaires, fermetures, adresse, accès) ─────────────────────────────
 function emptySettings() {
-    return { hours: { '0': null, '1': null, '2': null, '3': null, '4': null, '5': null, '6': null }, closures: [], blocks: [], address: '', access: '' };
+    return { hours: { '0': null, '1': null, '2': null, '3': null, '4': null, '5': null, '6': null }, closures: [], blocks: [], address: '', access: '', phone: '' };
 }
 function normWindow(w) {
     if (!w) return null;
@@ -144,6 +144,10 @@ function sanitizeSettings(input, prev, todayDate) {
     out.closures.sort(function(a, b) { return a.date < b.date ? -1 : 1; });
     out.address = String((input && input.address) || '').trim().slice(0, 200);
     out.access = String((input && input.access) || '').trim().slice(0, 600);
+    // Téléphone de l'espace (2026-12-24) : montré au client seulement après son paiement, comme l'adresse.
+    var ph = String((input && input.phone) || '').trim();
+    if (ph && (!/^[0-9 +().\-]{6,20}$/.test(ph) || ph.replace(/\D/g, '').length < 8 || ph.replace(/\D/g, '').length > 15)) return { error: 'Numéro de téléphone invalide. Exemple : 04 67 00 00 00 ou +33 4 67 00 00 00.' };
+    out.phone = ph;
     return { settings: out };
 }
 
