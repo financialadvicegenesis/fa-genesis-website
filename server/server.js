@@ -18659,7 +18659,7 @@ app.post('/api/partner/auth/logout', authenticatePartner, (req, res) => {
 // Modifier profil partenaire
 app.put('/api/partner/auth/update-profile', authenticatePartner, async (req, res) => {
     try {
-        const { prenom, nom, telephone, photo, logo, bio, city, country, interventionZone, serviceMode, social, responseTimeCommitmentMinutes, currentPassword, newPassword, secondary_types, secondary_type_other } = req.body;
+        const { prenom, nom, telephone, photo, logo, bio, city, country, interventionZone, serviceMode, social, responseTimeCommitmentMinutes, currentPassword, newPassword, secondary_types, secondary_type_other, partner_type, partner_type_other } = req.body;
         const partners = loadPartners();
         const index = partners.findIndex(p => p.id === req.partner.id);
         if (index === -1) {
@@ -18700,11 +18700,30 @@ app.put('/api/partner/auth/update-profile', authenticatePartner, async (req, res
         // Mode d'intervention : 'onsite' (sur place, dans sa ville), 'remote' (à distance, ex.
         // prestataire au Gabon pour un client en France), 'both'. Absent = sur place.
         if (['onsite', 'remote', 'both'].indexOf(serviceMode) !== -1) partners[index].serviceMode = serviceMode;
+        // Métier principal choisi par le prestataire lui-même (2026-12-24, plus de passage par l'assistance) :
+        // les comptes reconstruits après l'incident du 22/12 sont revenus en « Autre ».
+        var _primaryChanged = false;
+        if (typeof partner_type === 'string' && partner_type) {
+            if (PARTNER_TYPE_VALUES.indexOf(partner_type) === -1 || (partner_type === 'coworking' && partners[index].partner_type !== 'coworking')) return res.status(400).json({ error: 'Métier inconnu.', code: 'primary_unknown' });
+            var _prOther = '';
+            if (partner_type === 'other') {
+                _prOther = cleanSecondaryOther(partner_type_other);
+                if (_prOther.length < 2) return res.status(400).json({ error: 'Précisez votre métier (2 caractères minimum).', code: 'primary_other_required' });
+                if (rejectExternalLink(res, _prOther, partners[index].partner_type_other || '', 'partner_type_other')) return;
+            }
+            if (partners[index].partner_type !== partner_type || (partner_type === 'other' && (partners[index].partner_type_other || '') !== _prOther)) {
+                partners[index].partner_type = partner_type;
+                partners[index].partner_type_other = _prOther;
+                _primaryChanged = true;
+            }
+        }
         // Métiers secondaires (2 max). Une prestation rattachée à un métier retiré revient au
         // métier principal.
-        if (Array.isArray(secondary_types)) {
-            partners[index].secondary_types = cleanSecondaryTypes(secondary_types, partners[index].partner_type, _secOther);
-            partners[index].secondary_type_other = partners[index].secondary_types.indexOf('other') !== -1 ? _secOther : '';
+        if (Array.isArray(secondary_types) || _primaryChanged) {
+            var _secList = Array.isArray(secondary_types) ? secondary_types : (partners[index].secondary_types || []);
+            var _secOtherKeep = Array.isArray(req.body.secondary_types) ? _secOther : cleanSecondaryOther(partners[index].secondary_type_other);
+            partners[index].secondary_types = cleanSecondaryTypes(_secList, partners[index].partner_type, _secOtherKeep);
+            partners[index].secondary_type_other = partners[index].secondary_types.indexOf('other') !== -1 ? _secOtherKeep : '';
             (partners[index].services || []).forEach(function(sv) {
                 if (sv && sv.category) sv.category = serviceCategoryOf(sv, partners[index]);
             });

@@ -572,3 +572,5 @@ PRESTATAIRES VITRINE (2026-12-21) : `Showcase.PARTNER_ACCOUNTS` (indépendant `v
 - Contrôle de l'argent (`_moneyReport`) et anticipation : ignorent les comptes `is_test`, les ORD-DEMO et les commandes d'avant `FINANCE_REAL_START` ; un portefeuille sans compte ni commande réelle = reste d'essai (compté dans `ignored`, jamais supprimé). Un prestataire perdu avec commandes réelles reste signalé.
 
 - Badge de vérification : un indépendant/particulier (`business_kind` independent) = « Identité vérifiée », jamais « Entreprise vérifiée » (`PartnerVerif.levelFor/publicLevel`). Fiche admin d'un prestataire : bloc « Nom affiché aux clients » (comptes reconstruits sans nom).
+
+- Métier principal : le prestataire le choisit lui-même dans « Mes métiers » (PUT /api/partner/auth/update-profile `partner_type` + `partner_type_other`), jamais « contactez l'assistance ». Les comptes reconstruits (restore) reviennent en « Autre ».

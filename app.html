@@ -25810,10 +25810,12 @@ function _ptnrProfilEditResponseTime(){
 var _PTNR_SECONDARY_MAX = 2;
 var _ptnrMetiersSel = [];
 var _ptnrMetierOtherTxt = '';
+var _ptnrPrimarySel = '';
+var _ptnrPrimaryOtherTxt = '';
 // « Autre métier » (le prestataire l'écrit lui-même) en dernier ; absent si son métier principal
 // est déjà « Autre ».
 function _ptnrSecondaryChoices(){
-  var primary = _ptnrSession && _ptnrSession.partner_type;
+  var primary = _ptnrPrimarySel || (_ptnrSession && _ptnrSession.partner_type);
   return Object.keys(PARTNER_TYPE_LABELS_DIR).filter(function(t){ return t!=='coworking' && t!==primary; });
 }
 function _ptnrProfilEditMetiers(){
@@ -25821,7 +25823,8 @@ function _ptnrProfilEditMetiers(){
   if(!c || !_ptnrSession) return;
   _ptnrMetiersSel = (Array.isArray(_ptnrSession.secondary_types) ? _ptnrSession.secondary_types : []).slice(0, _PTNR_SECONDARY_MAX);
   _ptnrMetierOtherTxt = _ptnrSession.secondary_type_other || '';
-  var primaryLbl = partnerTypeLabel({partner_type:_ptnrSession.partner_type, partner_type_other:_ptnrSession.partner_type_other});
+  _ptnrPrimarySel = _ptnrSession.partner_type || '';
+  _ptnrPrimaryOtherTxt = _ptnrSession.partner_type_other || '';
   c.innerHTML = '<div class="plus-subpage">'
     +'<div class="plus-back-bar">'
     +'<button class="plus-back-btn" onclick="_ptnrProfilBack()">&#8249;</button>'
@@ -25830,8 +25833,11 @@ function _ptnrProfilEditMetiers(){
     +'<div class="plus-section" style="padding-top:20px;">'
     +'<div class="ptnr-card">'
     +'<div style="font-size:11px;color:#888;font-weight:700;text-transform:uppercase;margin-bottom:6px;">Métier principal</div>'
-    +'<div style="display:inline-block;padding:7px 12px;border-radius:10px;background:#FFD700;color:#000;font-size:12px;font-weight:900;">'+primaryLbl+'</div>'
-    +'<div style="font-size:11px;color:#777;line-height:1.5;margin-top:6px;">Pour changer de métier principal, contactez l\'assistance.</div>'
+    +'<div id="ptnr-primary-chips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>'
+    +'<div id="ptnr-primary-other-wrap" style="display:none;margin-top:10px;">'
+    +'<div style="font-size:11px;color:#888;font-weight:700;margin-bottom:6px;">Votre métier</div>'
+    +'<input class="ptnr-input" id="ptnr-primary-other" type="text" maxlength="40" placeholder="Ex. : Traducteur, Coach sportif, Monteur vidéo" style="margin-bottom:0;" oninput="_ptnrPrimaryOtherTxt=this.value">'
+    +'</div>'
     +'<div style="font-size:11px;color:#888;font-weight:700;text-transform:uppercase;margin:16px 0 6px;">Métiers secondaires (2 maximum)</div>'
     +'<div id="ptnr-metiers-chips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>'
     +'<div id="ptnr-metier-other-wrap" style="display:none;margin-top:10px;">'
@@ -25843,7 +25849,25 @@ function _ptnrProfilEditMetiers(){
     +'<button class="ptnr-login-btn" id="ptnr-metiers-btn" style="margin-top:14px;" onclick="_ptnrSaveMetiers()">Enregistrer</button>'
     +'<div class="ptnr-login-err" id="ptnr-metiers-msg" style="margin-top:8px;"></div>'
     +'</div></div></div>';
+  _ptnrRenderPrimaryChips();
   _ptnrRenderMetiersChips();
+}
+function _ptnrRenderPrimaryChips(){
+  var wrap = document.getElementById('ptnr-primary-chips');
+  if(!wrap) return;
+  wrap.innerHTML = Object.keys(PARTNER_TYPE_LABELS_DIR).filter(function(t){ return t!=='coworking' || _ptnrPrimarySel==='coworking'; }).map(function(t){
+    var on = _ptnrPrimarySel === t;
+    return '<button type="button" onclick="_ptnrPickPrimary(\''+t+'\')" style="padding:7px 11px;border-radius:10px;font-size:12px;font-weight:'+(on?'900':'600')+';cursor:pointer;font-family:inherit;border:1.5px solid '+(on?'#FFD700':'#333')+';background:'+(on?'#FFD700':'transparent')+';color:'+(on?'#000':'#ccc')+';">'+(on?'<i class="fa-solid fa-check" style="margin-right:5px;"></i>':'')+PARTNER_TYPE_LABELS_DIR[t]+'</button>';
+  }).join('');
+  var ow = document.getElementById('ptnr-primary-other-wrap'), oi = document.getElementById('ptnr-primary-other');
+  if(ow) ow.style.display = _ptnrPrimarySel === 'other' ? 'block' : 'none';
+  if(oi && oi.value !== _ptnrPrimaryOtherTxt) oi.value = _ptnrPrimaryOtherTxt;
+}
+function _ptnrPickPrimary(t){
+  _ptnrPrimarySel = t;
+  var i = _ptnrMetiersSel.indexOf(t); if(i !== -1) _ptnrMetiersSel.splice(i, 1);
+  _ptnrRenderPrimaryChips(); _ptnrRenderMetiersChips();
+  if(t==='other'){ var oi=document.getElementById('ptnr-primary-other'); if(oi) try{ oi.focus(); }catch(e){} }
 }
 function _ptnrRenderMetiersChips(){
   var wrap = document.getElementById('ptnr-metiers-chips');
@@ -25872,14 +25896,22 @@ function _ptnrSaveMetiers(){
   var btnEl = document.getElementById('ptnr-metiers-btn');
   var otherTxt = String(_ptnrMetierOtherTxt||'').replace(/\s+/g,' ').trim();
   if(msgEl){ msgEl.className='ptnr-login-err'; msgEl.textContent=''; }
-  if(_ptnrMetiersSel.indexOf('other') !== -1 && otherTxt.length < 2){
+  var primOther = String(_ptnrPrimaryOtherTxt||'').replace(/\s+/g,' ').trim();
+  if(_ptnrPrimarySel === 'other' && primOther.length < 2){
+    if(msgEl){ msgEl.style.color='#ef4444'; msgEl.textContent='Précisez votre métier principal.'; msgEl.className='ptnr-login-err on'; }
+    var po=document.getElementById('ptnr-primary-other'); if(po) try{ po.focus(); }catch(e){}
+    return;
+  }
+  if(_ptnrMetiersSel.indexOf('other') !== -1 && _ptnrPrimarySel !== 'other' && otherTxt.length < 2){
     if(msgEl){ msgEl.style.color='#ef4444'; msgEl.textContent='Précisez votre autre métier.'; msgEl.className='ptnr-login-err on'; }
     var oi=document.getElementById('ptnr-metier-other'); if(oi) try{ oi.focus(); }catch(e){}
     return;
   }
   if(btnEl){ btnEl.disabled=true; btnEl.textContent='Enregistrement...'; }
-  _ptnrFetch('/api/partner/auth/update-profile', 'PUT', {secondary_types: _ptnrMetiersSel, secondary_type_other: _ptnrMetiersSel.indexOf('other') !== -1 ? otherTxt : ''}).then(function(data){
+  _ptnrFetch('/api/partner/auth/update-profile', 'PUT', {partner_type: _ptnrPrimarySel, partner_type_other: _ptnrPrimarySel === 'other' ? primOther : '', secondary_types: _ptnrMetiersSel, secondary_type_other: _ptnrMetiersSel.indexOf('other') !== -1 ? otherTxt : ''}).then(function(data){
     if(data && data.success){
+      _ptnrSession.partner_type = data.partner.partner_type || _ptnrSession.partner_type;
+      _ptnrSession.partner_type_other = data.partner.partner_type_other || '';
       _ptnrSession.secondary_types = data.partner.secondary_types || [];
       _ptnrSession.secondary_type_other = data.partner.secondary_type_other || '';
       if(Array.isArray(data.partner.services)) _ptnrSession.services = data.partner.services;
