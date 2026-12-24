@@ -39,8 +39,10 @@ function create(opts) {
 function assess(m, ctx) {
     ctx = ctx || {}; var reasons = [], advice = [], level = 'ok';
     function up(l) { var rk = { ok: 0, warn: 1, critical: 2 }; if (rk[l] > rk[level]) level = l; }
+    // Sans limite de mémoire renseignée (PLATFORM_MEMORY_MB), 512 Mo n'est qu'une hypothèse : la mémoire ne peut alors qu'alerter doucement.
     var lim = ctx.memory_limit_mb || 512, peakPct = m && m.rss_peak_mb ? Math.round(m.rss_peak_mb / lim * 100) : null;
-    if (peakPct != null && peakPct >= 90) { up('critical'); reasons.push('mémoire au plus haut : ' + m.rss_peak_mb + ' Mo sur ' + lim + ' Mo (' + peakPct + ' %)'); advice.push('Passer à une offre d’hébergement avec plus de mémoire, avant un plantage.'); }
+    if (peakPct != null && peakPct >= 90 && ctx.memory_known === false) { up('warn'); reasons.push('mémoire haute : ' + m.rss_peak_mb + ' Mo (limite de l’offre non renseignée, 512 Mo supposés)'); advice.push('Renseignez la mémoire de votre offre Render (variable PLATFORM_MEMORY_MB) pour un verdict fiable.'); }
+    else if (peakPct != null && peakPct >= 90) { up('critical'); reasons.push('mémoire au plus haut : ' + m.rss_peak_mb + ' Mo sur ' + lim + ' Mo (' + peakPct + ' %)'); advice.push('Passer à une offre d’hébergement avec plus de mémoire, avant un plantage.'); }
     else if (peakPct != null && peakPct >= 75) { up('warn'); reasons.push('mémoire élevée : ' + m.rss_peak_mb + ' Mo sur ' + lim + ' Mo (' + peakPct + ' %)'); advice.push('Surveiller ; prévoir une offre supérieure si cela dure ou augmente.'); }
     if (ctx.storage && ctx.storage.pct >= 85) { up('critical'); reasons.push('base de données pleine à ' + ctx.storage.pct + ' %'); advice.push('Passer à un palier de base de données supérieur.'); }
     else if (ctx.storage && ctx.storage.pct >= 70) { up('warn'); reasons.push('base de données remplie à ' + ctx.storage.pct + ' %'); advice.push('Prévoir le palier supérieur de la base de données.'); }

@@ -43,6 +43,7 @@ var KINDS = {
     data_shrink: { severity: 'critical', label: 'Baisse anormale des données', window: 86400000, alert: { events: 1 } },
     db_storage_warn: { severity: 'high', label: 'Base de données : place à surveiller', window: 86400000, alert: { events: 1 } },
     foresight_alert: { severity: 'high', label: 'Risque à anticiper', window: 86400000, alert: { events: 1 } },
+    capacity_alert: { severity: 'high', label: 'Serveur en surcharge', window: 86400000, alert: { events: 1 } },
     money_alert: { severity: 'critical', label: 'Argent des prestataires à risque', window: 86400000, alert: { events: 1 } },
     db_storage_critical: { severity: 'critical', label: 'Base de données presque pleine', window: 86400000, alert: { events: 1 } }
 };

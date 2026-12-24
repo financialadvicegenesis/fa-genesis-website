@@ -2336,7 +2336,7 @@ app.use(capacityMonitor.middleware);
 function _capacityAssess() {
     return Promise.resolve(persistentStore.getStorageStatus ? persistentStore.getStorageStatus() : null).catch(function() { return null; }).then(function(st) {
         var snap = capacityMonitor.snapshot();
-        return { snapshot: snap, storage: st, assessment: Capacity.assess(snap, { memory_limit_mb: parseInt(process.env.PLATFORM_MEMORY_MB, 10) || 512, storage: st }) };
+        return { snapshot: snap, storage: st, assessment: Capacity.assess(snap, { memory_limit_mb: parseInt(process.env.PLATFORM_MEMORY_MB, 10) || 512, memory_known: !!parseInt(process.env.PLATFORM_MEMORY_MB, 10), storage: st }) };
     });
 }
 // Parser JSON (limite augmentee pour supporter les fichiers base64)
@@ -12466,6 +12466,11 @@ app.get('/api/admin/health-overview', async function(req, res) {
                 Vigie.record({ kind: 'data_shrink', key: 'data_shrink ' + x.key, title: 'Baisse anormale des données : ' + x.key + ' (' + x.peak + ' → ' + x.now + ')', area: 'Données',
                     message: x.key + ' est passé de ' + x.peak + ' à ' + x.now + ' (−' + x.drop_pct + ' %) en moins de 8 jours. Téléchargez la sauvegarde puis vérifiez MongoDB.', who: null });
             });
+            _capacityAssess().then(function(cp) {
+                if (cp.assessment.level !== 'critical') return;
+                Vigie.record({ kind: 'capacity_alert', key: 'capacity critical', title: 'Serveur en surcharge : une offre plus grosse est peut-être nécessaire', area: 'Technique',
+                    message: cp.assessment.reasons.join(' ; ') + '. ' + (cp.assessment.advice[0] || '') + ' Demandez conseil au Directeur technique (Assistants).', who: null });
+            }).catch(function(e) { console.error('[HEALTH] Charge:', e.message); });
             try {
                 _moneyReport().findings.filter(function(f) { return f.severity !== 'warning'; }).forEach(function(f) {
                     Vigie.record({ kind: 'money_alert', key: 'money ' + f.code, title: f.title, area: 'Argent', message: f.detail, who: null });
