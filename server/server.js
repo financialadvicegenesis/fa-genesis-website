@@ -28417,6 +28417,33 @@ function _dossierSafeProfile(p) {
     });
     return out;
 }
+// Avis d'un prestataire, avec repérage de ceux laissés par un compte test (2026-12-24). La note affichée aux clients est
+// recalculée à chaque lecture à partir des avis publiés : supprimer l'avis suffit.
+function _reviewFromTest(r, testEmails) {
+    var em = String(r.userEmail || r.clientEmail || '').toLowerCase();
+    return !!(em && (testEmails[em] || /@example\.com$/.test(em) || /^test[-_.]/.test(em))) || /^ORD-DEMO/.test(String(r.orderId || ''));
+}
+app.get('/api/admin/partners/:id/reviews', (req, res) => {
+    try {
+        var testEmails = {};
+        loadUsers().forEach(function(u) { if (u && u.is_test) testEmails[String(u.email || '').toLowerCase()] = true; });
+        var list = loadPartnerReviews().filter(function(r) { return r.partnerId === req.params.id; })
+            .sort(function(a, b) { return new Date(b.createdAt || 0) - new Date(a.createdAt || 0); })
+            .map(function(r) { return { id: r.id, rating: r.rating, comment: r.comment || '', status: r.status, createdAt: r.createdAt, author: r.userName || r.clientEmail || r.userEmail || '', from_test: _reviewFromTest(r, testEmails) }; });
+        res.json({ success: true, reviews: list, summary: getPartnerRatingSummary(req.params.id) });
+    } catch (e) { res.status(500).json({ error: 'Erreur serveur' }); }
+});
+app.delete('/api/admin/partner-reviews/:id', (req, res) => {
+    try {
+        if (String((req.body && req.body.confirm) || req.query.confirm || '') !== 'OUI') return res.status(400).json({ error: 'Confirmation requise.' });
+        var all = loadPartnerReviews();
+        var r = all.find(function(x) { return x && x.id === req.params.id; });
+        if (!r) return res.status(404).json({ error: 'Avis introuvable.' });
+        savePartnerReviews(all.filter(function(x) { return x !== r; }));
+        console.log('[ADMIN] avis supprimé ' + r.id + ' (prestataire ' + r.partnerId + ', ' + r.rating + '★)');
+        res.json({ success: true, summary: getPartnerRatingSummary(r.partnerId) });
+    } catch (e) { res.status(500).json({ error: 'Erreur serveur' }); }
+});
 app.get('/api/admin/partners/:id/dossier.zip', async (req, res) => {
     var zip = null;
     try {

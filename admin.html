@@ -7491,6 +7491,37 @@
             if (externals.length) h += '<p style="color:#999;font-size:11.5px;margin:10px 0 0;">Liens externes (non copiés) : ' + externals.map(function(u) { return _escHtml(u.slice(0, 80)); }).join(' · ') + '</p>';
             return h;
         }
+        function partnerReviewsBoxHtml(p) {
+            var id = String(p.id || '').replace(/'/g, '');
+            return '<div id="prvBox"><button type="button" onclick="_prvLoad(\'' + id + '\')" style="background:transparent;color:#FFD700;border:1.5px solid #FFD700;border-radius:12px;padding:8px 14px;font-size:12px;font-weight:800;cursor:pointer;">Afficher les avis reçus</button></div>';
+        }
+        async function _prvLoad(id) {
+            var box = document.getElementById('prvBox'); if (!box) return;
+            box.innerHTML = '<span style="color:#999;font-size:12px;">Chargement…</span>';
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/' + encodeURIComponent(id) + '/reviews');
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                var d = await r.json(), list = d.reviews || [];
+                if (!list.length) { box.innerHTML = '<p style="color:#999;font-size:12.5px;margin:0;">Aucun avis.</p>'; return; }
+                box.innerHTML = '<p style="color:#bbb;font-size:12px;margin:0 0 8px;">Note affichée : ' + (d.summary && d.summary.count ? String(d.summary.average).replace('.', ',') + ' (' + d.summary.count + ' avis)' : 'aucune') + '</p>'
+                    + list.map(function(v) {
+                        return '<div style="border:1px solid #2a2a2a;border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#111;display:flex;gap:10px;align-items:flex-start;justify-content:space-between;">'
+                            + '<div style="min-width:0;"><div style="color:#FFD700;font-weight:900;font-size:13px;">' + '★'.repeat(Math.max(0, Math.min(5, v.rating | 0))) + '<span style="color:#777;">' + '★'.repeat(5 - Math.max(0, Math.min(5, v.rating | 0))) + '</span>'
+                            + (v.from_test ? ' <span class="tag tag-line" style="margin-left:6px;">compte test</span>' : '') + (v.status !== 'published' ? ' <span class="tag tag-line">' + _escHtml(v.status || '') + '</span>' : '') + '</div>'
+                            + '<div style="color:#ddd;font-size:12.5px;margin-top:3px;word-break:break-word;">' + _escHtml(v.comment || '(sans commentaire)') + '</div>'
+                            + '<div style="color:#888;font-size:11px;margin-top:3px;">' + _escHtml(v.author || '') + (v.createdAt ? ' · ' + new Date(v.createdAt).toLocaleDateString('fr-FR') : '') + '</div></div>'
+                            + '<button type="button" onclick="_prvDelete(\'' + String(v.id).replace(/[^A-Za-z0-9_-]/g, '') + '\', \'' + id.replace(/[^A-Za-z0-9_-]/g, '') + '\')" style="background:transparent;color:#ff6b6b;border:1.5px solid #ff6b6b;border-radius:10px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;flex-shrink:0;">Supprimer</button></div>';
+                    }).join('');
+            } catch (e) { box.innerHTML = '<span style="color:#ff6b6b;font-size:12px;">Impossible de charger les avis : ' + _escHtml(e.message) + '</span>'; }
+        }
+        async function _prvDelete(revId, partnerId) {
+            if (!confirm('Supprimer définitivement cet avis ? La note du prestataire sera recalculée.')) return;
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partner-reviews/' + encodeURIComponent(revId), { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'OUI' }) });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                _prvLoad(partnerId);
+            } catch (e) { alert('Suppression impossible : ' + e.message); }
+        }
         function _dosSave(blob, name) {
             var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
             document.body.appendChild(a); a.click();
@@ -7753,6 +7784,8 @@
                 '<hr class="border-2 border-black my-6">' +
                 '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-photo-film mr-2"></i>Dossier médias</h3>' +
                 partnerMediaAdminHtml(Object.assign({}, (allPartners || []).find(function(x) { return x.id === partner.id; }) || {}, partner)) +
+                '<h3 class="text-xl font-black italic uppercase mt-6 mb-4"><i class="fas fa-star mr-2"></i>Avis reçus</h3>' +
+                partnerReviewsBoxHtml(partner) +
                 '<hr class="border-2 border-black my-6">' +
                 '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-sack-dollar mr-2"></i>Revenus & commission GENESIS</h3>' +
                 (financials ?
