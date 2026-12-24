@@ -7445,6 +7445,76 @@
             }
             return h;
         }
+        // Dossier médias d'un prestataire (2026-12-24) : tout ce qu'il a mis sur sa fiche, à voir et à télécharger, pour pouvoir
+        // tout remettre à la main si les données sont perdues. Jamais les pièces d'identité.
+        function _dosExt(url, type) {
+            var m = /^data:(?:image|video)\/([a-z0-9+.-]+)/i.exec(String(url || ''));
+            var e = m ? m[1].toLowerCase() : (/\.(jpe?g|png|webp|gif|mp4|webm|mov)(?:[?#]|$)/i.exec(String(url || '')) || [])[1];
+            e = e ? e.toLowerCase().replace('jpeg', 'jpg') : (type === 'photo' ? 'jpg' : 'mp4');
+            return e;
+        }
+        function _dosSafe(t) { return String(t || 'fichier').replace(/[^A-Za-z0-9À-ÿ_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'fichier'; }
+        function _dosTile(url, name, label, isVideo) {
+            var u = String(url || '');
+            if (!/^(data:(image|video)\/|https?:\/\/)/i.test(u)) return '';
+            var key = 'd' + (window._dosFiles = window._dosFiles || []).push({ url: u, name: name }) ;
+            var idx = window._dosFiles.length - 1;
+            return '<div style="border:1px solid #2a2a2a;border-radius:14px;overflow:hidden;background:#111;">'
+                + (isVideo ? '<video src="' + _studEsc(u) + '" controls preload="metadata" style="width:100%;height:130px;object-fit:cover;display:block;background:#000;"></video>'
+                           : '<img src="' + _studEsc(u) + '" alt="" loading="lazy" style="width:100%;height:130px;object-fit:cover;display:block;">')
+                + '<div style="padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;">'
+                + '<span style="color:#ddd;font-size:11.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _escHtml(label) + '</span>'
+                + '<button type="button" onclick="_dosDownload(' + idx + ')" style="background:transparent;color:#FFD700;border:1.5px solid #FFD700;border-radius:10px;padding:5px 10px;font-size:11px;font-weight:800;cursor:pointer;flex-shrink:0;"><i class="fas fa-download"></i></button>'
+                + '</div></div>';
+        }
+        function partnerMediaAdminHtml(p) {
+            window._dosFiles = [];
+            var id = String(p.id || '').replace(/'/g, '');
+            var tiles = [], base = _dosSafe((p.prenom || '') + '-' + (p.nom || ''));
+            if (p.photo) tiles.push(_dosTile(p.photo, base + '-photo-profil.' + _dosExt(p.photo, 'photo'), 'Photo de profil', false));
+            if (p.logo) tiles.push(_dosTile(p.logo, base + '-logo.' + _dosExt(p.logo, 'photo'), 'Logo', false));
+            (p.services || []).filter(Boolean).forEach(function(sv, i) {
+                if (sv.image) tiles.push(_dosTile(sv.image, base + '-prestation-' + (i + 1) + '-' + _dosSafe(sv.label) + '.' + _dosExt(sv.image, 'photo'), 'Prestation : ' + (sv.label || 'sans titre') + (sv.price ? ' · ' + (parseFloat(sv.price) || 0) + ' €' : ''), false));
+            });
+            var externals = [];
+            (p.portfolio || []).filter(Boolean).forEach(function(it, i) {
+                var isVid = it.type === 'video_upload' || /^data:video\//i.test(String(it.url || ''));
+                if (it.type === 'video' || (/^https?:\/\//i.test(String(it.url || '')) && !isVid && !/\/api\/media\//.test(String(it.url || '')) && it.type !== 'photo')) { if (it.url) externals.push(String(it.url)); return; }
+                var t = _dosTile(it.url, base + '-portfolio-' + (i + 1) + '.' + _dosExt(it.url, isVid ? 'video' : 'photo'), (isVid ? 'Vidéo' : 'Photo') + ' portfolio ' + (i + 1) + (it.title ? ' · ' + it.title : ''), isVid);
+                if (t) tiles.push(t);
+            });
+            var h = '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;">'
+                + '<button type="button" onclick="_dosZip(\'' + id + '\', this)" style="background:#FFD700;color:#0a0a0a;border:none;border-radius:12px;padding:10px 16px;font-size:12.5px;font-weight:900;cursor:pointer;"><i class="fas fa-file-zipper" style="margin-right:6px;"></i>Télécharger le dossier complet (ZIP)</button>'
+                + '<span id="dosMsg" style="font-size:11.5px;color:#999;">Profil, prix, prestations, photos, logo, portfolio et vidéos. Sans pièces d’identité.</span></div>';
+            h += tiles.length ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;">' + tiles.join('') + '</div>'
+                : '<p style="color:#999;font-size:12.5px;margin:0;">Aucun fichier renseigné pour l’instant.</p>';
+            if (externals.length) h += '<p style="color:#999;font-size:11.5px;margin:10px 0 0;">Liens externes (non copiés) : ' + externals.map(function(u) { return _escHtml(u.slice(0, 80)); }).join(' · ') + '</p>';
+            return h;
+        }
+        function _dosSave(blob, name) {
+            var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+            document.body.appendChild(a); a.click();
+            setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+        }
+        async function _dosDownload(i) {
+            var f = (window._dosFiles || [])[i]; if (!f) return;
+            try { var r = await fetch(f.url); if (!r.ok) throw new Error('HTTP ' + r.status); _dosSave(await r.blob(), f.name); }
+            catch (e) { var m = document.getElementById('dosMsg'); if (m) { m.style.color = '#ff6b6b'; m.textContent = 'Téléchargement impossible : ' + e.message; } }
+        }
+        async function _dosZip(id, btn) {
+            var m = document.getElementById('dosMsg');
+            if (btn) btn.disabled = true;
+            if (m) { m.style.color = '#999'; m.textContent = 'Préparation du dossier… (les vidéos peuvent prendre un moment)'; }
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/partners/' + encodeURIComponent(id) + '/dossier.zip');
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                var blob = await r.blob();
+                var cd = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '');
+                _dosSave(blob, cd ? cd[1] : 'dossier-prestataire.zip');
+                if (m) { m.style.color = '#51cf66'; m.textContent = 'Dossier téléchargé (' + (blob.size > 1048576 ? (blob.size / 1048576).toFixed(1) + ' Mo' : Math.round(blob.size / 1024) + ' Ko') + ').'; }
+            } catch (e) { if (m) { m.style.color = '#ff6b6b'; m.textContent = 'Téléchargement impossible : ' + e.message; } }
+            if (btn) btn.disabled = false;
+        }
         // Ce qui manque, sous le nom (vérification non terminée) ; profil incomplet pour un compte actif.
         var PROFILE_GAP_ADMIN = { prices: 'aucune prestation en ligne', service_photos: 'prestations sans photo', photo: 'sans photo de profil', portfolio: 'portfolio vide' };
         function partnerGapsHtml(p) {
@@ -7680,6 +7750,9 @@
                 '<hr class="border-2 border-black my-6">' +
                 '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-bolt mr-2"></i>Prestations</h3>' +
                 partnerServicesAdminHtml(Object.assign({}, (allPartners || []).find(function(x) { return x.id === partner.id; }) || {}, partner)) +
+                '<hr class="border-2 border-black my-6">' +
+                '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-photo-film mr-2"></i>Dossier médias</h3>' +
+                partnerMediaAdminHtml(Object.assign({}, (allPartners || []).find(function(x) { return x.id === partner.id; }) || {}, partner)) +
                 '<hr class="border-2 border-black my-6">' +
                 '<h3 class="text-xl font-black italic uppercase mb-4"><i class="fas fa-sack-dollar mr-2"></i>Revenus & commission GENESIS</h3>' +
                 (financials ?

@@ -28397,6 +28397,71 @@ function partnerVerifGroup(p) {
     if (p.verification_grandfathered) return 'historical';
     return 'unfinished';
 }
+// Dossier complet d'un prestataire (2026-12-24) : tout ce qu'il a renseigné (profil, prix, prestations, photos, logo,
+// portfolio, vidéos) dans une archive ZIP, pour pouvoir tout remettre à la main si les données sont perdues.
+// Jamais les pièces d'identité (bucket privé) ni le mot de passe / jetons.
+const DossierZip = require('./dossier-zip');
+function _dossierSafeProfile(p) {
+    var out = {};
+    Object.keys(p || {}).forEach(function(k) {
+        if (/^(password|verification|verification_docs)$/i.test(k) || /token|secret|reset|otp|session/i.test(k)) return;
+        var v = p[k];
+        if (typeof v === 'string' && /^data:/.test(v)) { out[k] = '[fichier : voir le dossier]'; return; }
+        out[k] = v;
+    });
+    if (Array.isArray(out.services)) out.services = out.services.map(function(sv) {
+        var c = {}; Object.keys(sv || {}).forEach(function(k) { c[k] = (typeof sv[k] === 'string' && /^data:/.test(sv[k])) ? '[image : voir le dossier]' : sv[k]; }); return c;
+    });
+    if (Array.isArray(out.portfolio)) out.portfolio = out.portfolio.map(function(it) {
+        var c = {}; Object.keys(it || {}).forEach(function(k) { c[k] = (typeof it[k] === 'string' && /^data:/.test(it[k])) ? '[fichier : voir le dossier]' : it[k]; }); return c;
+    });
+    return out;
+}
+app.get('/api/admin/partners/:id/dossier.zip', async (req, res) => {
+    var zip = null;
+    try {
+        var p = loadPartners().find(function(x) { return x && String(x.id) === String(req.params.id); });
+        if (!p) return res.status(404).json({ error: 'Prestataire introuvable.' });
+        var base = String((p.prenom || '') + '-' + (p.nom || '') || p.id).replace(/[^A-Za-z0-9À-ÿ_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'prestataire';
+        res.setHeader('Content-Type', 'application/zip');
+        res.setHeader('Content-Disposition', 'attachment; filename="dossier-' + base + '.zip"');
+        res.setHeader('Cache-Control', 'no-store');
+        zip = DossierZip.create(res);
+        var notes = [];
+        await zip.addBuffer('dossier.json', Buffer.from(JSON.stringify(_dossierSafeProfile(p), null, 2), 'utf8'));
+        var d = DossierZip.decodeDataUrl(p.photo); if (d) await zip.addBuffer('photo-profil.' + d.ext, d.buf);
+        d = DossierZip.decodeDataUrl(p.logo); if (d) await zip.addBuffer('logo.' + d.ext, d.buf);
+        var services = Array.isArray(p.services) ? p.services : [];
+        for (var i = 0; i < services.length; i++) {
+            var sv = services[i] || {};
+            d = DossierZip.decodeDataUrl(sv.image);
+            if (d) await zip.addBuffer('prestations/' + (i + 1) + '-' + String(sv.title || sv.name || sv.id || 'prestation').slice(0, 40) + '.' + d.ext, d.buf);
+        }
+        var port = Array.isArray(p.portfolio) ? p.portfolio : [];
+        for (var j = 0; j < port.length; j++) {
+            var it = port[j] || {};
+            var label = 'portfolio/' + (j + 1) + '-' + String(it.title || it.id || 'realisation').slice(0, 40);
+            var vid = mediaIdFromUrl(it.url);
+            if (vid) {
+                try {
+                    var inf = await mediaStore.info(vid);
+                    if (!inf) { notes.push('Vidéo introuvable : ' + vid); continue; }
+                    var ext = /webm/i.test(inf.contentType || '') ? 'webm' : (/quicktime/i.test(inf.contentType || '') ? 'mov' : 'mp4');
+                    await zip.addStream(label + '.' + ext, mediaStore.openStream(vid, inf, 0, inf.size - 1));
+                } catch (e) { notes.push('Vidéo non récupérée (' + vid + ') : ' + e.message); }
+                continue;
+            }
+            d = DossierZip.decodeDataUrl(it.url);
+            if (d) await zip.addBuffer(label + '.' + d.ext, d.buf);
+            else if (it.url) notes.push('Lien externe (non copié) : ' + String(it.url).slice(0, 300));
+        }
+        if (notes.length) await zip.addBuffer('LISEZ-MOI.txt', Buffer.from(notes.join('\n') + '\n', 'utf8'));
+        await zip.finish();
+    } catch (e) {
+        console.error('[ADMIN] dossier.zip:', e.message);
+        if (!res.headersSent) res.status(500).json({ error: 'Impossible de préparer le dossier.' }); else { try { res.destroy(); } catch (_) {} }
+    }
+});
 app.get('/api/admin/partners', (req, res) => {
     try {
         const _allPartners = loadPartners();
