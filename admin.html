@@ -2023,6 +2023,7 @@
                     <button type="button" class="mx-tab" role="tab" data-mx="evenements" onclick="setCommunicationTab('evenements')"><i class="fas fa-calendar-alt"></i>Événements</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="nouvfonct" onclick="setCommunicationTab('nouvfonct')"><i class="fas fa-rocket"></i>Annonces dans l’app</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="offerspush" onclick="setCommunicationTab('offerspush')"><i class="fas fa-bell"></i>Notifications d’offres</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="voeux" onclick="setCommunicationTab('voeux')"><i class="fas fa-gift"></i>Vœux de Noël</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="campagnes" onclick="setCommunicationTab('campagnes')"><i class="fas fa-trophy"></i>Campagnes et jeux concours</button>
                 </div>
 
@@ -2207,6 +2208,10 @@
                 <div id="offersPushContent"><p style="color:#666;">Chargement…</p></div>
             </div>
 
+                <div id="voeuxSection" class="mx-panel" style="display:none;max-width:896px;">
+                    <p style="color:#aaa;font-size:13px;line-height:1.6;margin:0 0 12px;">Un message de vœux, en notification dans l’app (cloche + notification du téléphone), aux prestataires actifs et aux clients. Pas d’e-mail, ni offre, ni lien. Chaque compte ne le reçoit qu’une fois. Rien n’est envoyé tant que vous ne confirmez pas.</p>
+                    <div id="voeuxOut" style="font-size:13px;color:#e0e0e0;">Chargement…</div>
+                </div>
                 <div id="campagnesSection" class="mx-panel" style="display:none;max-width:896px;">
 
                 <!-- Formulaire création/édition -->
@@ -3981,10 +3986,35 @@
 
         // Communication : Actualités, Événements, Annonces dans l'app, Notifications d'offres, Campagnes
         var _cmCurrent;
+        // Vœux de Noël (2026-12-24) : aperçu, puis envoi sur confirmation.
+        async function loadVoeuxAdmin() {
+            var out = document.getElementById('voeuxOut'); if (!out) return;
+            out.textContent = 'Chargement…';
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/greetings/noel');
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                var total = d.partners + d.clients;
+                var box = function(t, m) { return '<div style="border:1px solid #2a2a2a;border-radius:14px;padding:12px 14px;margin-bottom:10px;background:#111;"><div style="color:#FFD700;font-weight:900;font-size:12px;margin-bottom:4px;">' + t + '</div><div style="font-weight:800;color:#fff;margin-bottom:3px;">' + _escHtml(m.title) + '</div><div style="color:#ccc;line-height:1.55;">' + _escHtml(m.body) + '</div></div>'; };
+                out.innerHTML = '<p style="margin:0 0 10px;"><b>' + d.partners + ' prestataire(s)</b> et <b>' + d.clients + ' client(s)</b> à contacter · ' + d.already_sent + ' déjà reçu(s).</p>'
+                    + box('Aux prestataires', d.messages.partner) + box('Aux clients', d.messages.client)
+                    + (total ? '<button type="button" class="neo-btn-yellow" style="padding:12px 20px;" onclick="_voeuxSend(this, ' + d.partners + ', ' + d.clients + ')">Envoyer à ' + total + ' personne(s)</button>' : '<p style="color:#34d399;">Tout le monde a déjà reçu les vœux.</p>');
+            } catch (e) { out.textContent = 'Impossible de charger : ' + e.message; }
+        }
+        async function _voeuxSend(btn, np, nc) {
+            if (!confirm('Envoyer maintenant les vœux de Noël à ' + np + ' prestataire(s) et ' + nc + ' client(s) ? Cette action est définitive.')) return;
+            btn.disabled = true;
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/greetings/noel/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'OUI' }) });
+                var d = await r.json().catch(function() { return {}; });
+                if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                document.getElementById('voeuxOut').innerHTML = '<p style="color:#34d399;"><b>Vœux envoyés : ' + d.sent.partners + ' prestataire(s), ' + d.sent.clients + ' client(s).</b></p>';
+            } catch (e) { btn.disabled = false; alert('Envoi impossible : ' + e.message); }
+        }
         function setCommunicationTab(tab) {
-            _cmCurrent = tab = ({ actualites: 1, evenements: 1, nouvfonct: 1, offerspush: 1, campagnes: 1 })[tab] ? tab : 'actualites';
-            _showTabPanel('communicationSection', { actualites: 'actualitesSection', evenements: 'evenementsSection', nouvfonct: 'nouvfonctSection', offerspush: 'offerspushSection', campagnes: 'campagnesSection' }, tab);
-            var loaders = { actualites: 'loadAdminActualites', evenements: 'loadEventsList', offerspush: 'loadOffersPushAdmin', campagnes: 'loadCampagnesAdmin' };
+            _cmCurrent = tab = ({ actualites: 1, evenements: 1, nouvfonct: 1, offerspush: 1, campagnes: 1, voeux: 1 })[tab] ? tab : 'actualites';
+            _showTabPanel('communicationSection', { actualites: 'actualitesSection', evenements: 'evenementsSection', nouvfonct: 'nouvfonctSection', offerspush: 'offerspushSection', campagnes: 'campagnesSection', voeux: 'voeuxSection' }, tab);
+            var loaders = { actualites: 'loadAdminActualites', evenements: 'loadEventsList', offerspush: 'loadOffersPushAdmin', campagnes: 'loadCampagnesAdmin', voeux: 'loadVoeuxAdmin' };
             if (loaders[tab]) _whenDefined(loaders[tab], function() { window[loaders[tab]](); });
         }
 
