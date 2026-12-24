@@ -23625,7 +23625,7 @@ function _clientDisputeDelivery(orderId, requestId, btn){
   _cliFetch('/api/disputes','POST',{ orderId: orderId, reason: reason.trim(), requestId: requestId }).then(function(res){
     if(res && res.success){
       showToast('Litige ouvert','Notre équipe va examiner votre demande.','success');
-      _cliLoadOrders && _cliLoadOrders();
+      try{ typeof renderResaTab==='function' && renderResaTab(); }catch(e){}   // (ancien _cliLoadOrders inexistant : ReferenceError après l'ouverture du litige)
     } else {
       if(btn){ btn.disabled=false; btn.innerHTML='<i class="fa-solid fa-triangle-exclamation"></i> Problème'; }
       showToast('Erreur',(res&&res.error)||'Impossible d\'ouvrir un litige','error');
