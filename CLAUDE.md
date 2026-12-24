@@ -574,3 +574,5 @@ PRESTATAIRES VITRINE (2026-12-21) : `Showcase.PARTNER_ACCOUNTS` (indépendant `v
 - Badge de vérification : un indépendant/particulier (`business_kind` independent) = « Identité vérifiée », jamais « Entreprise vérifiée » (`PartnerVerif.levelFor/publicLevel`). Fiche admin d'un prestataire : bloc « Nom affiché aux clients » (comptes reconstruits sans nom).
 
 - Métier principal : le prestataire le choisit lui-même dans « Mes métiers » (PUT /api/partner/auth/update-profile `partner_type` + `partner_type_other`), jamais « contactez l'assistance ». Les comptes reconstruits (restore) reviennent en « Autre ».
+
+- « Me former › Ma semaine » : `server/study-plan.js` (sans état) = un thème par semaine grégorienne lundi→dimanche (semaine 1 = lundi 28/12/2026, 12 thèmes puis nouveau tour), cours lundi→vendredi, samedi/dimanche = repos, jamais de tâche le week-end ; `POST /api/admin/courses/plan/tasks` crée une tâche par jour de travail à venir (source_key `plan:AAAA-MM-JJ`, sans doublon).

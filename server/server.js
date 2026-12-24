@@ -12201,6 +12201,32 @@ app.post('/api/admin/courses/lessons/:id/progress', function(req, res) {
     if (b.score != null) { var s = parseInt(b.score, 10); if (!(s >= 0 && s <= 100)) return res.status(400).json({ error: 'Score invalide.' }); rec.score = Math.max(rec.score || 0, s); rec.quiz_at = new Date().toISOString(); }
     _saveLessons(list); res.json({ ok: true, lesson: _lessonView(def, rec, false) });
 });
+// Plan d'étude : un thème par semaine (lundi → dimanche), du travail du lundi au vendredi, repos le week-end (server/study-plan.js).
+var StudyPlan = require('./study-plan');
+function _studyPlanFor(date) {
+    var by = {}; _lessonsFixStale(_loadLessons()).forEach(function(r) { by[r.id] = r; });
+    return StudyPlan.plan({ date: date, now: Date.now(), tracks: Courses.TRACKS, actu: Courses.ACTU,
+        view: function(id) { var r = by[id]; return r ? { done: !!r.done, status: r.status, has_content: !!r.content } : {}; } });
+}
+app.get('/api/admin/courses/plan', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try { res.set('Cache-Control', 'no-store'); res.json(Object.assign({ ok: true }, _studyPlanFor(req.query && req.query.date))); } catch (e) { console.error('[COURS] plan:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+// Crée les tâches des jours de travail à venir de la semaine (une par jour, jamais le week-end, jamais en double).
+app.post('/api/admin/courses/plan/tasks', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var p = _studyPlanFor(req.body && req.body.date), list = _loadAdminTasks();
+        var todo = StudyPlan.tasksFor(p, list.map(function(t) { return t.source_key; }).filter(Boolean)), made = [];
+        for (var i = 0; i < todo.length; i++) {
+            if (list.length >= 2000) break;
+            var r = AdminTasks.normalize(todo[i], null); if (r.error) continue;
+            r.task.id = 'TSK-' + crypto.randomBytes(4).toString('hex').toUpperCase(); list.push(r.task); made.push(r.task.due);
+        }
+        if (made.length) _saveAdminTasks(list);
+        res.json({ ok: true, created: made.length, days: made });
+    } catch (e) { console.error('[COURS] plan tâches:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
 // Mémoire partagée des experts (notes durables : décisions, contraintes, vision). 100 notes au plus, visibles et supprimables par le fondateur.
 var ADMIN_MEMORY_FILE = path.join(DATA_DIR, 'admin_memory.json');
 function _loadAdminMemory() { try { if (fs.existsSync(ADMIN_MEMORY_FILE)) { var j = JSON.parse(fs.readFileSync(ADMIN_MEMORY_FILE, 'utf8')); if (Array.isArray(j)) return j; } } catch (e) {} return []; }
