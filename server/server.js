@@ -11731,6 +11731,28 @@ app.post('/api/admin/partners/incident-apology/send', async function(req, res) {
     } catch (e) { console.error('[ADMIN] incident apology:', e.message); res.status(500).json({ error: 'Erreur serveur', sent: sent, failed: failed }); }
     finally { _apologyRunning = false; }
 });
+// Rappel « Choisissez votre métier » (2026-12-24) : notification SEULEMENT (pas d'e-mail) aux prestataires restés en « Autre »
+// sans métier précisé. Aperçu d'abord, envoi sur confirmation de l'admin, une seule fois par prestataire (metier_reminder_sent_at).
+var METIER_PUSH = { title: 'Choisissez votre métier', body: 'Votre fiche affiche « Autre ». Indiquez votre métier dans Profil › Mes métiers pour apparaître dans la bonne catégorie.' };
+function _metierRecipients() {
+    return loadPartners().filter(function(p) { return p && p.email && p.partner_type === 'other' && String(p.partner_type_other || '').trim().length < 2 && p.accountStatus !== 'deactivated' && !p.is_test && !p.deleted && !Showcase.isShowcasePartner(p); });
+}
+app.get('/api/admin/partners/metier-reminder', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var list = _metierRecipients(), todo = list.filter(function(p) { return !p.metier_reminder_sent_at; });
+    res.json({ ok: true, total: list.length, already_sent: list.length - todo.length, to_send: todo.length, push: METIER_PUSH,
+        recipients: todo.map(function(p) { return { id: p.id, name: ((p.prenom || '') + ' ' + (p.nom || '')).trim() || p.company || '', email: p.email }; }) });
+});
+app.post('/api/admin/partners/metier-reminder/send', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    if (!req.body || req.body.confirm !== 'OUI') return res.status(400).json({ error: 'Confirmation requise.' });
+    try {
+        var todo = _metierRecipients().filter(function(p) { return !p.metier_reminder_sent_at; }), now = new Date().toISOString(), ids = {};
+        todo.forEach(function(p) { ids[p.id] = true; notifyUser(p.email, 'partner', 'metier_reminder', METIER_PUSH.title, METIER_PUSH.body, '#partner:profil'); });
+        if (todo.length) { var all = loadPartners(); all.forEach(function(p) { if (p && ids[p.id]) p.metier_reminder_sent_at = now; }); savePartners(all); }
+        res.json({ ok: true, sent: todo.length });
+    } catch (e) { console.error('[ADMIN] metier reminder:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
 app.post('/api/admin/partners/restored/mark-verified', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
     try {
