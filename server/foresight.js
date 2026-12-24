@@ -29,6 +29,10 @@ function scan(d) {
     var empty = active.filter(function(p) { return !p.photo || !Array.isArray(p.services) || !p.services.length; });
     if (empty.length) add('profiles_incomplete', 'prestataires', empty.length >= Math.max(3, active.length / 2) ? 'high' : 'warning', 'Profils actifs incomplets',
         empty.length + ' prestataire(s) actif(s) sur ' + active.length + ' n’ont pas de photo ou pas de prestation : un client ne peut pas les choisir.', empty.length, 'Leur envoyer le message de rappel de profil');
+    // Sans prénom ni nom (comptes reconstruits après l'incident du 22/12) : le client voit une fiche sans nom ni initiales.
+    var nameless = active.filter(function(p) { return !String(p.prenom || '').trim() && !String(p.nom || '').trim(); });
+    if (nameless.length) add('partners_nameless', 'prestataires', 'high', 'Prestataires actifs sans nom',
+        nameless.length + ' prestataire(s) actif(s) n’ont ni prénom ni nom : leur fiche s’affiche sans nom côté client.', nameless.length, 'Renseigner leur nom dans leur fiche (Prestataires › fiche › Nom affiché aux clients)');
     var soon = partners.filter(function(p) { var t = _ts(p.verification_deadline); return t != null && !p.verification_grandfathered && p.accountStatus !== 'active' && t > now && t - now < 7 * DAY; });
     if (soon.length) add('verification_deadline', 'prestataires', 'warning', 'Délai de vérification qui expire', soon.length + ' prestataire(s) seront masqués aux clients dans moins de 7 jours s’ils ne finalisent pas leur dossier.', soon.length, 'Relancer ou prolonger');
     var late = partners.filter(function(p) { var t = _ts(p.verification_deadline); return t != null && t <= now && !p.verification_grandfathered && p.accountStatus !== 'active'; });
