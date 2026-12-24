@@ -18729,7 +18729,7 @@ app.put('/api/partner/auth/update-profile', authenticatePartner, async (req, res
             if (PARTNER_TYPE_VALUES.indexOf(partner_type) === -1 || (partner_type === 'coworking' && partners[index].partner_type !== 'coworking')) return res.status(400).json({ error: 'Métier inconnu.', code: 'primary_unknown' });
             var _prOther = '';
             if (partner_type === 'other') {
-                _prOther = cleanSecondaryOther(partner_type_other);
+                _prOther = String(partner_type_other || '').replace(/\s+/g, ' ').trim().slice(0, 80);
                 if (_prOther.length < 2) return res.status(400).json({ error: 'Précisez votre métier (2 caractères minimum).', code: 'primary_other_required' });
                 if (rejectExternalLink(res, _prOther, partners[index].partner_type_other || '', 'partner_type_other')) return;
             }
