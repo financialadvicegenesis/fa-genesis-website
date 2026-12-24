@@ -3859,6 +3859,7 @@ function _genesisVersionFooter(){
 
         <!-- Sub-screen: Home -->
         <div class="ptnr-screen on" id="ptnr-screen-home">
+          <div id="ptnr-home-metier" style="padding:16px 16px 0"></div>
           <div id="ptnr-home-qg-widget" style="padding:16px 16px 4px"></div>
           <div id="ptnr-home-finance" style="padding:0 16px 4px;"></div>
           <div id="ptnr-home-list" style="padding:0 0 16px;"></div>
@@ -18957,6 +18958,7 @@ function _ptnrLoadHome(){
       }
     }).catch(function(){});
   });
+  _ptnrMetierReminder();
   // Finance cards + Prestataires parrainés
   var finDiv = document.getElementById('ptnr-home-finance');
   if(finDiv){
@@ -25802,6 +25804,19 @@ function _ptnrProfilEditResponseTime(){
   if(sel && typeof current === 'number') sel.value = String(current);
 }
 
+// Rappel « Choisissez votre métier » : un prestataire resté en « Autre » sans préciser son métier (comptes
+// reconstruits après l'incident du 22/12) le choisit lui-même dans « Mes métiers ». Disparaît dès que c'est fait.
+function _ptnrMetierReminder(){
+  var box = document.getElementById('ptnr-home-metier');
+  if(!box) return;
+  var s = _ptnrSession, need = !!(s && s.partner_type === 'other' && String(s.partner_type_other || '').trim().length < 2);
+  if(!need){ box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="ptnr-card" style="border-left:3px solid #FFD700;cursor:pointer;margin-bottom:0;" onclick="_ptnrNav(\'profil\');_ptnrProfilEditMetiers();">'
+    +'<div class="ptnr-card-title">Choisissez votre métier</div>'
+    +'<div style="font-size:12px;color:#aaa;line-height:1.5;margin-top:4px;">Votre fiche affiche « Autre ». Indiquez votre métier principal pour apparaître dans la bonne catégorie auprès des clients.</div>'
+    +'<div style="font-size:12px;color:#FFD700;font-weight:800;margin-top:8px;">Choisir mon métier <i class="fa-solid fa-chevron-right" style="font-size:10px;"></i></div>'
+    +'</div>';
+}
 // ── MES MÉTIERS ───────────────────────────────────────────────────────────────
 // Un seul compte pour un prestataire à plusieurs métiers (ex. développeur + marketeur) : métier
 // principal (choisi à l'inscription, modifiable par l'assistance) + 2 métiers secondaires max.
@@ -25912,6 +25927,7 @@ function _ptnrSaveMetiers(){
     if(data && data.success){
       _ptnrSession.partner_type = data.partner.partner_type || _ptnrSession.partner_type;
       _ptnrSession.partner_type_other = data.partner.partner_type_other || '';
+      try{ _ptnrMetierReminder(); }catch(e){}
       _ptnrSession.secondary_types = data.partner.secondary_types || [];
       _ptnrSession.secondary_type_other = data.partner.secondary_type_other || '';
       if(Array.isArray(data.partner.services)) _ptnrSession.services = data.partner.services;
