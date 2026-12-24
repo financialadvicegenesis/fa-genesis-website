@@ -33,6 +33,10 @@ function scan(d) {
     var nameless = active.filter(function(p) { return !String(p.prenom || '').trim() && !String(p.nom || '').trim(); });
     if (nameless.length) add('partners_nameless', 'prestataires', 'high', 'Prestataires actifs sans nom',
         nameless.length + ' prestataire(s) actif(s) n’ont ni prénom ni nom : leur fiche s’affiche sans nom côté client.', nameless.length, 'Renseigner leur nom dans leur fiche (Prestataires › fiche › Nom affiché aux clients)');
+    // Sans métier (reconstruits en « Autre » sans précision) : classés dans « Autres profils », introuvables par catégorie.
+    var noTrade = active.filter(function(p) { return !p.partner_type || (p.partner_type === 'other' && String(p.partner_type_other || '').trim().length < 2); });
+    if (noTrade.length) add('partners_no_trade', 'prestataires', 'high', 'Prestataires actifs sans métier',
+        noTrade.length + ' prestataire(s) actif(s) n’ont pas indiqué leur métier (« Autre » sans précision) : les clients ne les trouvent pas dans la bonne catégorie.', noTrade.length, 'Leur envoyer le rappel métier (Technique › Réparations)');
     var soon = partners.filter(function(p) { var t = _ts(p.verification_deadline); return t != null && !p.verification_grandfathered && p.accountStatus !== 'active' && t > now && t - now < 7 * DAY; });
     if (soon.length) add('verification_deadline', 'prestataires', 'warning', 'Délai de vérification qui expire', soon.length + ' prestataire(s) seront masqués aux clients dans moins de 7 jours s’ils ne finalisent pas leur dossier.', soon.length, 'Relancer ou prolonger');
     var late = partners.filter(function(p) { var t = _ts(p.verification_deadline); return t != null && t <= now && !p.verification_grandfathered && p.accountStatus !== 'active'; });
