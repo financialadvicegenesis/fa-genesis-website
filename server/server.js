@@ -2329,6 +2329,16 @@ app.post('/api/webhooks/stripe', express.raw({ type: 'application/json' }), asyn
     res.json({ received: true });
 });
 
+// Mesures de charge (temps de réponse, erreurs serveur, saturation, mémoire) pour les recommandations d'infrastructure.
+const Capacity = require('./capacity');
+const capacityMonitor = Capacity.create();
+app.use(capacityMonitor.middleware);
+function _capacityAssess() {
+    return Promise.resolve(persistentStore.getStorageStatus ? persistentStore.getStorageStatus() : null).catch(function() { return null; }).then(function(st) {
+        var snap = capacityMonitor.snapshot();
+        return { snapshot: snap, storage: st, assessment: Capacity.assess(snap, { memory_limit_mb: parseInt(process.env.PLATFORM_MEMORY_MB, 10) || 512, storage: st }) };
+    });
+}
 // Parser JSON (limite augmentee pour supporter les fichiers base64)
 app.use(express.json({ limit: '50mb' }));
 
@@ -12081,6 +12091,14 @@ async function _assistantSnapshot() {
     try { var ls = _loadLessons(), dn = ls.filter(function(r) { return r.done; }); lines.push('Formation (Me former) : ' + dn.length + ' cours terminé(s) sur ' + Courses.order().length + (dn.length ? ' ; dernier : ' + Courses.find(dn[dn.length - 1].id).title : '') + '.'); } catch (e) {}
     try { var wv = _latestWatch(); if (wv && wv.headlines && wv.headlines.length) lines.push('Veille mondiale du ' + new Date(wv.finished_at).toLocaleDateString('fr-FR') + ' (titres) : ' + wv.headlines.slice(0, 8).join(' ; ') + '.'); } catch (e) {}
     try { var fr = _foresightReport().risks.slice(0, 5); if (fr.length) lines.push('Risques à anticiper : ' + fr.map(function(r) { return r.title; }).join(' ; ') + '.'); } catch (e) {}
+    try {
+        var cp = await _capacityAssess(), sn = cp.snapshot, mem = parseInt(process.env.PLATFORM_MEMORY_MB, 10) || 512;
+        lines.push('Infrastructure (mesures du serveur depuis son dernier redémarrage, ' + sn.hours + ' h) : mémoire ' + sn.rss_mb + ' Mo (pointe ' + sn.rss_peak_mb + ' Mo) sur ' + mem + ' Mo disponibles ; ' + sn.requests + ' requêtes, '
+            + (sn.p95_ms != null ? 'temps de réponse médian ' + sn.p50_ms + ' ms, 95 % sous ' + sn.p95_ms + ' ms, ' : '') + sn.errors_5xx + ' erreur(s) serveur, ' + sn.slow_over_3s + ' requête(s) de plus de 3 s'
+            + (sn.loop_p99_ms != null ? ', pointe de saturation ' + sn.loop_p99_ms + ' ms' : '') + '.');
+        if (cp.storage) lines.push('Base de données : ' + cp.storage.used_mb + ' Mo utilisés sur ' + cp.storage.limit_mb + ' Mo (' + cp.storage.pct + ' %).');
+        lines.push('Verdict automatique de capacité : ' + ({ ok: 'rien à acheter pour l’instant', warn: 'à surveiller', critical: 'action nécessaire', unknown: 'mesure encore trop courte pour conclure' })[cp.assessment.level] + (cp.assessment.reasons.length ? ' (' + cp.assessment.reasons.join(' ; ') + ')' : '') + '.');
+    } catch (e) {}
     try { var mo = _moneyReport(); lines.push('Argent dû aux prestataires : ' + eur(mo.owed_available + mo.owed_pending) + (mo.findings.length ? ' ; anomalies : ' + mo.findings.map(function(f) { return f.title; }).join(' ; ') : ' ; aucune anomalie') + '.'); } catch (e) {}
     return { lines: lines };
 }
@@ -12424,6 +12442,12 @@ app.get('/api/admin/health-overview', async function(req, res) {
         res.set('Cache-Control', 'no-store');
         var h = PlatformHealth.build(await _healthMeasures());
         try {
+            try {
+                var cpx = await _capacityAssess(), cl = cpx.assessment.level;
+                h.checks = (h.checks || []).concat([{ id: 'capacity', label: 'Charge du serveur', level: cl, detail: cpx.assessment.reasons.join(' · ') || 'Aucun signe de surcharge', hint: cpx.assessment.advice[0] || (cl === 'unknown' ? null : 'Rien à acheter pour l’instant.') }]);
+                var rk0 = { ok: 0, unknown: 0, warn: 1, critical: 2 };
+                if ((rk0[cl] || 0) > (rk0[h.overall] || 0)) h.overall = cl;
+            } catch (e) { console.error('[HEALTH] Charge:', e.message); }
             var mc = _moneyCheck(_moneyReport()); h.checks = (h.checks || []).concat([mc]);
             var rk = { ok: 0, unknown: 0, warn: 1, critical: 2 };
             if ((rk[mc.level] || 0) > (rk[h.overall] || 0)) h.overall = mc.level;
