@@ -5,7 +5,7 @@
 // Ce n'est qu'une proposition de départ : chaque créneau se modifie, s'ajoute ou se retire dans l'admin.
 var DAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 var KINDS = {
-    these: 'Thèse', formation: 'Me former', direction: 'Direction de GENESIS', operations: 'Opérations',
+    these: 'Thèse', lecture: 'Lecture du livre', formation: 'Me former', direction: 'Direction de GENESIS', operations: 'Opérations',
     sante: 'Santé et énergie', pause: 'Pause et repas', repos: 'Repos', autre: 'Autre'
 };
 var MAX_BLOCKS = 14;
@@ -21,9 +21,10 @@ function defaults() {
         _b('12:30', '13:30', 'Déjeuner et marche', 'pause'),
         _b('13:30', '14:15', 'Me former : cours du jour', 'formation'),
         _b('14:15', '17:30', 'Opérations : prestataires, clients, marketing', 'operations'),
-        _b('17:30', '18:30', 'Thèse : lecture et notes', 'these'),
+        _b('17:30', '18:30', 'Lecture du livre', 'lecture'),
         _b('18:30', '19:00', 'Bilan de la journée et préparation de demain', 'direction'),
-        _b('19:00', '22:00', 'Soirée libre : repas, famille, déconnexion', 'repos')
+        _b('19:00', '19:30', 'Thèse : relecture de ce que j’ai écrit', 'these'),
+        _b('19:30', '22:00', 'Soirée libre : repas, famille, déconnexion', 'repos')
     ];
     var out = {};
     ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi'].forEach(function(d) { out[d] = semaine.map(function(x) { return Object.assign({}, x); }); });
