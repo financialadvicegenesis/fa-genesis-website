@@ -4608,7 +4608,7 @@
         function _fmSetTab(k) { _fmTab = k; _cr.from = ''; if (k !== 'cours') { _cr.view = 'list'; _cr.lesson = null; } _renderFormation(); }
         function _renderFormation() { if (_fmTab === 'parcours') _renderFormationParcours(); else if (_fmTab === 'semaine') _wkLoad(); else _crLoad(); }
         // Ma semaine : un thème par semaine du calendrier (lundi → dimanche), du travail du lundi au vendredi, repos le week-end.
-        var _wk = { data: null, date: '', err: '', busy: false };
+        var _wk = { data: null, date: '', err: '', busy: false, edit: null };
         async function _wkLoad(date) {
             var box = document.getElementById('formationBody'); if (!box) return;
             if (date !== undefined) _wk.date = date;
@@ -4621,6 +4621,7 @@
         function _wkRender() {
             var box = document.getElementById('formationBody'), d = _wk.data; if (!box) return;
             if (!d) { box.innerHTML = _formationTabsHtml() + '<p style="color:#f87171;font-size:13px;">Chargement impossible : ' + _escHtml(_wk.err) + '</p>'; return; }
+            if (_wk.edit) { box.innerHTML = _formationTabsHtml() + _wkEditorHtml(); return; }
             var w = d.week, pr = d.progress, pct = pr.total ? Math.round(pr.done / pr.total * 100) : 0;
             var h = _formationTabsHtml() + '<div class="ph-card"><div class="ph-head"><b>Semaine ' + w.iso_number + ' · ' + _escHtml(w.range) + '</b>' + (d.started ? '<span style="color:#888;font-size:12px;margin-left:10px;">Parcours : semaine ' + w.program_week + '</span>' : '') + (d.started ? '<span class="ph-pill ph-' + (pr.done ? 'ok' : 'warn') + '">' + pr.done + ' / ' + pr.total + ' cours</span>' : '<span class="ph-pill ph-warn">Pas encore démarré</span>') + '</div>';
             if (d.track) h += '<h3 style="font-size:20px;font-weight:900;margin:10px 0 2px;"><i class="fas ' + _escHtml(d.track.icon || 'fa-book') + ' mr-2" style="color:var(--genesis-yellow);"></i>' + _escHtml(d.track.title) + '</h3><p style="font-size:12px;color:#888;margin:0;">' + _escHtml(d.track.blurb || '') + (d.started ? '' : ' (aperçu de la première semaine)') + '</p>';
@@ -4628,18 +4629,78 @@
                 + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;"><button type="button" class="todo-refresh" onclick="_wkLoad(\'' + d.prev + '\')"><i class="fas fa-chevron-left mr-1"></i>Semaine précédente</button>'
                 + (w.current ? '' : '<button type="button" class="todo-refresh" onclick="_wkLoad(\'' + d.this_week + '\')">Cette semaine</button>')
                 + '<button type="button" class="todo-refresh" onclick="_wkLoad(\'' + d.next + '\')">Semaine suivante<i class="fas fa-chevron-right ml-1"></i></button>'
+                + '<button type="button" class="todo-refresh" onclick="_wkEditOpen()"><i class="fas fa-clock mr-1"></i>Mes horaires</button>'
                 + (d.started ? '<button type="button" class="neo-btn-yellow" style="padding:6px 14px;" onclick="_wkTasks()"' + (_wk.busy ? ' disabled' : '') + '><i class="fas fa-list-check mr-2"></i>Ajouter à mes tâches</button>' : '') + '</div></div>';
             d.days.forEach(function(x) {
-                if (x.kind === 'rest') { h += '<div class="ph-card" style="margin-top:10px;opacity:.75;"><b><span style="text-transform:capitalize;">' + x.weekday + '</span> ' + _escHtml(x.label) + '</b><span style="color:#888;font-size:13px;margin-left:10px;"><i class="fas fa-moon mr-1"></i>Repos : aucun cours ni tâche.</span></div>'; return; }
+                if (x.kind === 'rest' && _wkOnlyRest(x)) { h += '<div class="ph-card" style="margin-top:10px;opacity:.75;"><b><span style="text-transform:capitalize;">' + x.weekday + '</span> ' + _escHtml(x.label) + '</b><span style="color:#888;font-size:13px;margin-left:10px;"><i class="fas fa-moon mr-1"></i>Repos : aucun cours ni tâche.</span></div>'; return; }
+                if (x.kind === 'rest') { h += '<div class="ph-card" style="margin-top:10px;' + (x.today ? 'border-color:var(--genesis-yellow);' : '') + '"><div class="ph-head"><b><span style="text-transform:capitalize;">' + x.weekday + '</span> ' + _escHtml(x.label) + '</b>' + (x.today ? '<span class="ph-pill ph-warn">Aujourd’hui</span>' : '') + '</div>' + _wkBlocksHtml(x) + '</div>'; return; }
                 h += '<div class="ph-card" style="margin-top:10px;' + (x.today ? 'border-color:var(--genesis-yellow);' : '') + '"><div class="ph-head"><b><span style="text-transform:capitalize;">' + x.weekday + '</span> ' + _escHtml(x.label) + '</b>' + (x.today ? '<span class="ph-pill ph-warn">Aujourd’hui</span>' : (x.finished ? '<span class="ph-pill ph-ok">Fait</span>' : (x.past && x.lessons.length ? '<span class="ph-pill ph-critical">À rattraper</span>' : ''))) + '</div>';
                 x.lessons.forEach(function(l) {
                     var ic = l.done ? '<i class="fas fa-circle-check" style="color:#34d399;"></i>' : (l.status === 'running' ? '<i class="fas fa-circle-notch fa-spin" style="color:#fbbf24;"></i>' : (l.has_content ? '<i class="fas fa-book-open" style="color:var(--genesis-yellow);"></i>' : '<i class="far fa-circle" style="color:#666;"></i>'));
                     h += '<button type="button" class="cr-row" onclick="_wkOpen(\'' + l.id + '\')"><span style="width:18px;text-align:center;">' + ic + '</span><span class="cr-t">' + (l.actu ? 'Actualité de la semaine : ' : '') + _escHtml(l.title) + '</span><span class="cr-m">' + (l.done ? 'terminé' : (l.status === 'running' ? 'rédaction…' : (l.has_content ? 'prêt' : 'à rédiger'))) + '</span></button>';
                 });
-                h += '</div>';
+                h += _wkBlocksHtml(x) + '</div>';
             });
-            h += '<p style="font-size:12px;color:#777;margin:12px 0 0;">Le samedi et le dimanche sont des jours de repos : rien n’est planifié.</p>';
+            h += '<p style="font-size:12px;color:#777;margin:12px 0 0;">' + (d.schedule && d.schedule.custom ? 'Vos horaires personnalisés.' : 'Horaires proposés au départ : modifiez-les avec « Mes horaires ».') + ' Les cours restent du lundi au vendredi ; le samedi sert à réviser.</p>';
             box.innerHTML = h;
+        }
+        // Horaires fixes (server/study-schedule.js) : créneaux par jour, modifiables.
+        function _wkMin(t) { var m = /^(\d\d):(\d\d)$/.exec(String(t || '')); return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : -1; }
+        function _wkAttr(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+        function _wkOnlyRest(x) { var b = x.blocks || []; return !b.length || (b.length === 1 && b[0].kind === 'repos'); }
+        function _wkBlocksHtml(x) {
+            var bl = x.blocks || []; if (!bl.length) return '';
+            var now = new Date(), cur = now.getHours() * 60 + now.getMinutes();
+            return '<div style="margin-top:10px;border-top:1px solid #222;padding-top:8px;">' + bl.map(function(b) {
+                var on = x.today && cur >= _wkMin(b.start) && cur < _wkMin(b.end);
+                return '<div style="display:flex;gap:10px;align-items:baseline;padding:3px 6px;border-radius:8px;font-size:13px;' + (on ? 'background:rgba(255,214,0,.12);' : '') + '"><span style="color:#888;min-width:100px;font-variant-numeric:tabular-nums;">' + b.start + ' – ' + b.end + '</span><span style="' + (b.kind === 'formation' ? 'color:var(--genesis-yellow);font-weight:800;' : '') + (b.kind === 'repos' ? 'color:#777;' : '') + '">' + _escHtml(b.label) + '</span>' + (on ? '<span class="ph-pill ph-warn" style="margin-left:auto;">En ce moment</span>' : '') + '</div>';
+            }).join('') + '</div>';
+        }
+        function _wkEditOpen() {
+            var d = _wk.data; if (!d || !d.schedule) return;
+            var c = {}; Object.keys(d.schedule.days).forEach(function(k) { c[k] = d.schedule.days[k].map(function(b) { return { start: b.start, end: b.end, label: b.label, kind: b.kind }; }); });
+            _wk.edit = { days: c, msg: '', busy: false }; _wkRender();
+        }
+        function _wkEditClose() { _wk.edit = null; _wkRender(); }
+        function _wkSet(day, i, f, v) { if (_wk.edit && _wk.edit.days[day] && _wk.edit.days[day][i]) _wk.edit.days[day][i][f] = v; }
+        function _wkAddBlock(day) {
+            var l = _wk.edit.days[day]; if (l.length >= 14) { _wk.edit.msg = 'Quatorze créneaux au plus par jour.'; _wkRender(); return; }
+            var s = l.length ? _wkMin(l[l.length - 1].end) : 540, e = Math.min(s + 60, 1439);
+            function f(n) { return (n < 600 ? '0' : '') + Math.floor(n / 60) + ':' + (n % 60 < 10 ? '0' : '') + (n % 60); }
+            l.push({ start: f(s), end: f(e), label: '', kind: 'autre' }); _wk.edit.msg = ''; _wkRender();
+        }
+        function _wkDelBlock(day, i) { _wk.edit.days[day].splice(i, 1); _wkRender(); }
+        function _wkEditorHtml() {
+            var e = _wk.edit, kinds = _wk.data.schedule.kinds || {};
+            var h = '<div class="ph-card"><div class="ph-head"><b>Mes horaires</b><span class="ph-sub">un créneau = une heure de début, une de fin, un nom</span></div>'
+                + '<p style="font-size:12px;color:#888;margin:8px 0 0;">Le créneau « Me former » est celui qui s’ajoute à vos tâches du jour. Les créneaux d’un même jour ne peuvent pas se chevaucher.</p>'
+                + (e.msg ? '<p style="color:#f87171;font-size:13px;margin:8px 0 0;">' + _escHtml(e.msg) + '</p>' : '')
+                + '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;"><button type="button" class="neo-btn-yellow" style="padding:6px 14px;" onclick="_wkSave()"' + (e.busy ? ' disabled' : '') + '>Enregistrer</button><button type="button" class="todo-refresh" onclick="_wkEditClose()">Annuler</button><button type="button" class="todo-refresh" onclick="_wkReset()">Remettre le planning proposé</button></div></div>';
+            ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'].forEach(function(day) {
+                h += '<div class="ph-card" style="margin-top:10px;"><div class="ph-head"><b style="text-transform:capitalize;">' + day + '</b></div>';
+                (e.days[day] || []).forEach(function(b, i) {
+                    var opts = Object.keys(kinds).map(function(k) { return '<option value="' + k + '"' + (b.kind === k ? ' selected' : '') + '>' + _escHtml(kinds[k]) + '</option>'; }).join('');
+                    h += '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;">'
+                        + '<input type="time" value="' + _wkAttr(b.start) + '" aria-label="Début" style="background:#111;border:1px solid #333;color:#fff;border-radius:8px;padding:5px 7px;" oninput="_wkSet(\'' + day + '\',' + i + ',\'start\',this.value)">'
+                        + '<span style="color:#666;">–</span>'
+                        + '<input type="time" value="' + _wkAttr(b.end) + '" aria-label="Fin" style="background:#111;border:1px solid #333;color:#fff;border-radius:8px;padding:5px 7px;" oninput="_wkSet(\'' + day + '\',' + i + ',\'end\',this.value)">'
+                        + '<input type="text" maxlength="80" value="' + _wkAttr(b.label) + '" placeholder="Nom du créneau" aria-label="Nom du créneau" style="flex:1;min-width:160px;background:#111;border:1px solid #333;color:#fff;border-radius:8px;padding:6px 9px;" oninput="_wkSet(\'' + day + '\',' + i + ',\'label\',this.value)">'
+                        + '<select aria-label="Type" style="background:#111;border:1px solid #333;color:#fff;border-radius:8px;padding:6px 7px;" onchange="_wkSet(\'' + day + '\',' + i + ',\'kind\',this.value)">' + opts + '</select>'
+                        + '<button type="button" class="tk-del" title="Retirer" aria-label="Retirer ce créneau" onclick="_wkDelBlock(\'' + day + '\',' + i + ')"><i class="fas fa-trash"></i></button></div>';
+                });
+                h += '<button type="button" class="todo-refresh" style="margin-top:10px;" onclick="_wkAddBlock(\'' + day + '\')"><i class="fas fa-plus mr-1"></i>Ajouter un créneau</button></div>';
+            });
+            return h;
+        }
+        async function _wkSave() {
+            var e = _wk.edit; if (!e || e.busy) return; e.busy = true; e.msg = '';
+            try { await _asApi('PUT', '/api/admin/courses/schedule', { days: e.days }); _wk.edit = null; _wk.data = null; await _wkLoad(); }
+            catch (x) { e.busy = false; e.msg = x.message || 'Enregistrement impossible.'; _wkRender(); }
+        }
+        async function _wkReset() {
+            if (!confirm('Remettre le planning proposé ? Vos horaires personnalisés seront remplacés.')) return;
+            try { await _asApi('PUT', '/api/admin/courses/schedule', { reset: true }); _wk.edit = null; _wk.data = null; await _wkLoad(); }
+            catch (x) { if (_wk.edit) { _wk.edit.msg = x.message || 'Impossible.'; _wkRender(); } }
         }
         async function _wkTasks() {
             if (_wk.busy || !_wk.data) return; _wk.busy = true; _wkRender();

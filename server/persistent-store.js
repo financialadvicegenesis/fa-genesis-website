@@ -91,6 +91,8 @@ var COLLECTIONS = [
     'admin_goals',
     'admin_conversations',
     'admin_memory',
+    // Horaires fixes de la semaine du dirigeant (admin › Me former › Ma semaine)
+    'admin_schedule',
     'admin_watch',
     'admin_lessons',
     // Notifications programmées pour plus tard (avant : fichier local, perdues à chaque redéploiement)

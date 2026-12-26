@@ -51,7 +51,7 @@ function plan(o) {
 
 // Tâches à créer pour une semaine : un jour de travail à venir (ou aujourd'hui) = une tâche, jamais le week-end.
 // existing = clés source déjà utilisées (par les tâches existantes).
-function tasksFor(p, existing) {
+function tasksFor(p, existing, slotFor) {
     var have = {}; (existing || []).forEach(function(k) { have[k] = true; });
     var out = [];
     if (!p || !p.started) return out;
@@ -59,9 +59,10 @@ function tasksFor(p, existing) {
         if (d.kind !== 'work' || d.date < p.today || !d.lessons.length) return;
         var key = 'plan:' + d.date; if (have[key]) return;
         var titles = d.lessons.map(function(x) { return x.title; }).join(' + ');
+        var slot = typeof slotFor === 'function' ? slotFor(d.weekday) : '';
         out.push({ source_key: key, due: d.date, dept: 'direction', priority: 'normale',
             title: ('Me former — ' + d.weekday + ' : ' + titles).slice(0, 200),
-            notes: 'Semaine ' + p.week.iso_number + ' (' + p.week.range + ') — thème « ' + (p.track && p.track.title) + ' ». Lisez le cours, faites l’exercice, puis marquez le cours comme terminé.' });
+            notes: (slot ? 'Créneau fixe : ' + slot + '. ' : '') + 'Semaine ' + p.week.iso_number + ' (' + p.week.range + ') — thème « ' + (p.track && p.track.title) + ' ». Lisez le cours, faites l’exercice, puis marquez le cours comme terminé.' });
     });
     return out;
 }

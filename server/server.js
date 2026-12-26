@@ -12257,11 +12257,34 @@ app.post('/api/admin/courses/lessons/:id/progress', function(req, res) {
 });
 // Plan d'étude : un thème par semaine (lundi → dimanche), du travail du lundi au vendredi, repos le week-end (server/study-plan.js).
 var StudyPlan = require('./study-plan');
+// Horaires fixes de la semaine (créneaux par jour, modifiables dans l'admin) : server/study-schedule.js.
+var StudySchedule = require('./study-schedule');
+var ADMIN_SCHEDULE_FILE = path.join(DATA_DIR, 'admin_schedule.json');
+function _loadAdminSchedule() { try { if (fs.existsSync(ADMIN_SCHEDULE_FILE)) { var j = JSON.parse(fs.readFileSync(ADMIN_SCHEDULE_FILE, 'utf8')); if (Array.isArray(j)) return j[0] || null; } } catch (e) {} return null; }
+function _saveAdminSchedule(rec) {
+    var list = rec ? [rec] : [];
+    try { fs.writeFileSync(ADMIN_SCHEDULE_FILE, JSON.stringify(list), 'utf8'); } catch (e) { console.error('[COURS] Horaires:', e.message); }
+    persistentStore.persistToCloud('admin_schedule', list).catch(function() {});
+}
 function _studyPlanFor(date) {
     var by = {}; _lessonsFixStale(_loadLessons()).forEach(function(r) { by[r.id] = r; });
-    return StudyPlan.plan({ date: date, now: Date.now(), tracks: Courses.TRACKS, actu: Courses.ACTU,
+    var p = StudyPlan.plan({ date: date, now: Date.now(), tracks: Courses.TRACKS, actu: Courses.ACTU,
         view: function(id) { var r = by[id]; return r ? { done: !!r.done, status: r.status, has_content: !!r.content } : {}; } });
+    var sch = StudySchedule.effective(_loadAdminSchedule());
+    p.schedule = { days: sch.days, custom: sch.custom, kinds: StudySchedule.KINDS };
+    p.days.forEach(function(d) { d.blocks = sch.days[d.weekday] || []; });
+    return p;
 }
+app.put('/api/admin/courses/schedule', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var b = req.body || {};
+        if (b.reset === true) { _saveAdminSchedule(null); return res.json({ ok: true, custom: false, days: StudySchedule.defaults() }); }
+        var r = StudySchedule.sanitize(b.days); if (r.error) return res.status(400).json({ error: r.error });
+        _saveAdminSchedule({ days: r.days, updated_at: new Date().toISOString() });
+        res.json({ ok: true, custom: true, days: r.days });
+    } catch (e) { console.error('[COURS] horaires:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
 app.get('/api/admin/courses/plan', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
     try { res.set('Cache-Control', 'no-store'); res.json(Object.assign({ ok: true }, _studyPlanFor(req.query && req.query.date))); } catch (e) { console.error('[COURS] plan:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
@@ -12271,7 +12294,7 @@ app.post('/api/admin/courses/plan/tasks', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
     try {
         var p = _studyPlanFor(req.body && req.body.date), list = _loadAdminTasks();
-        var todo = StudyPlan.tasksFor(p, list.map(function(t) { return t.source_key; }).filter(Boolean)), made = [];
+        var todo = StudyPlan.tasksFor(p, list.map(function(t) { return t.source_key; }).filter(Boolean), function(weekday) { return StudySchedule.formationSlot(p.schedule && p.schedule.days, weekday); }), made = [];
         for (var i = 0; i < todo.length; i++) {
             if (list.length >= 2000) break;
             var r = AdminTasks.normalize(todo[i], null); if (r.error) continue;
