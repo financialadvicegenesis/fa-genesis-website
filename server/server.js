@@ -21307,11 +21307,18 @@ function clientAudienceOf(req) {
 // Exceptions posées UNE fois au démarrage (jamais si l'admin a déjà réglé ce prestataire :
 // `audience_extra_updated_at`), modifiables ensuite dans l'admin (fiche prestataire).
 // 2026-12-08 : conseillère en image, toutes ses offres « Entreprise » → visible des particuliers.
-var AUDIENCE_EXTRA_SEEDS = [{ id: 'PTR-A06D0F6C', audience_extra: ['particulier'] }];
+// 2026-12-26 : Kër So (restaurateur, toutes ses offres « Entreprise ») → visible aussi des particuliers ;
+// repéré par son nom (l'identifiant n'est pas dans le dépôt) : prénom « Kër » + nom « So » + métier restaurateur.
+var AUDIENCE_EXTRA_SEEDS = [{ id: 'PTR-A06D0F6C', audience_extra: ['particulier'] },
+    { match: { prenom: 'ker', nom: 'so', partner_type: 'restaurateur' }, audience_extra: ['particulier'] }];
+function _seedKey(v) { return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase(); }
 function seedAudienceExtras() {
     var partners = loadPartners(), changed = 0;
     AUDIENCE_EXTRA_SEEDS.forEach(function(seed) {
-        var p = partners.find(function(x) { return x.id === seed.id; });
+        var p = partners.find(function(x) {
+            if (seed.id) return x.id === seed.id;
+            return !!seed.match && _seedKey(x.prenom) === seed.match.prenom && _seedKey(x.nom) === seed.match.nom && _seedKey(x.partner_type) === seed.match.partner_type;
+        });
         if (!p || p.audience_extra_updated_at) return;
         p.audience_extra = seed.audience_extra.slice();
         p.audience_extra_updated_at = new Date().toISOString();
