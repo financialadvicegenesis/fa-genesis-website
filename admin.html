@@ -7063,6 +7063,42 @@
             } catch (error) { alert('Erreur de connexion'); }
         }
 
+        // Saisie UNIQUE par l'admin de la ville et du temps de réponse (verrou ensuite : le prestataire
+        // les règle depuis son Profil). Le serveur refuse tout autre cas (403 admin_edit_locked).
+        var CITY_RESP_OPTS = [[30, '30 minutes'], [60, '1 heure'], [180, '3 heures'], [720, '12 heures'], [1440, '24 heures'], [2880, '48 heures']];
+        function renderPartnerCityRespEditor(partner) {
+            var cur = partner.responseTimeCommitmentMinutes;
+            return '<div id="partnerCityRespEditor" style="border:1.5px solid #FFD700;border-radius:12px;padding:16px;margin-bottom:20px;">' +
+                '<p class="text-sm font-bold uppercase opacity-70 mb-2">Ville et temps de réponse (saisie unique)</p>' +
+                '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+                    '<input type="text" id="pcrCity" maxlength="60" placeholder="Ville" value="' + _escHtml(partner.city || '') + '" style="flex:1;min-width:160px;border:1px solid #444;border-radius:12px;padding:8px 12px;background:#111;color:#fff;">' +
+                    '<select id="pcrResp" style="flex:1;min-width:160px;border:1px solid #444;border-radius:12px;padding:8px 12px;background:#111;color:#fff;">' +
+                        '<option value="">Temps de réponse…</option>' +
+                        CITY_RESP_OPTS.map(function(o) { return '<option value="' + o[0] + '"' + (cur === o[0] ? ' selected' : '') + '>Sous ' + o[1] + '</option>'; }).join('') +
+                    '</select>' +
+                    '<button onclick="savePartnerCityResp(\'' + _studEsc(partner.id) + '\')" class="neo-btn-yellow px-5 py-2 text-sm"><i class="fas fa-save mr-1"></i>Enregistrer</button>' +
+                '</div>' +
+                '<p class="text-xs opacity-60 mt-2">Une seule saisie : après l’enregistrement, ce bloc disparaît et seul le prestataire peut modifier ces deux informations.</p>' +
+            '</div>';
+        }
+        async function savePartnerCityResp(partnerId) {
+            var city = (document.getElementById('pcrCity') || {}).value || '';
+            var resp = parseInt((document.getElementById('pcrResp') || {}).value, 10);
+            if (city.trim().length < 2) { alert('Indiquez la ville.'); return; }
+            if (!resp) { alert('Choisissez un temps de réponse.'); return; }
+            if (!confirm('Enregistrer « ' + city.trim() + ' » et « sous ' + (CITY_RESP_OPTS.filter(function(o) { return o[0] === resp; })[0] || ['', ''])[1] + ' » ? Ensuite, seul le prestataire pourra les modifier.')) return;
+            try {
+                var response = await fetch(API_BASE_URL + '/api/admin/partners/' + encodeURIComponent(partnerId), {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ city: city.trim(), responseTimeCommitmentMinutes: resp })
+                });
+                var result = await response.json();
+                if (result.success) { alert('Enregistré. Ces deux informations sont maintenant modifiables par le prestataire seulement.'); loadPartnersList(); openPartnerModal(partnerId); }
+                else alert('Erreur : ' + (result.error || 'inconnue'));
+            } catch (error) { alert('Erreur de connexion'); }
+        }
+
         function showCreatePartnerForm() {
             document.getElementById('createPartnerFormContainer').style.display = 'block';
             // Generer un mot de passe temporaire
@@ -7823,6 +7859,7 @@
                         '<button onclick="savePartnerName(\'' + _studEsc(partner.id) + '\')" class="neo-btn-yellow px-5 py-2 text-sm"><i class="fas fa-save mr-1"></i>Enregistrer</button>' +
                     '</div>' +
                 '</div>' +
+                (partner.admin_profile_edit_open ? renderPartnerCityRespEditor(partner) : '') +
                 '<div class="grid md:grid-cols-2 gap-6 mb-8">' +
                     '<div>' +
                         '<p class="text-sm font-bold uppercase opacity-70 mb-1">Email</p>' +

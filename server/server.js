@@ -21327,6 +21327,22 @@ function seedAudienceExtras() {
     if (changed) { savePartners(partners); console.log('[AUDIENCE] Exception « visible aussi pour » posée :', changed); }
     return changed;
 }
+// 2026-12-27 : Françoise Morenga (designer d'intérieur) n'a pas pu renseigner sa ville ni son temps
+// de réponse : l'admin peut les saisir UNE fois (verrou ensuite, elle les modifie depuis son Profil).
+// Posé une seule fois au démarrage (`admin_profile_edit_seeded_at`), jamais rouvert par le serveur.
+var ADMIN_PROFILE_EDIT_SEEDS = [{ prenom: 'francoise', nom: 'morenga' }];
+function seedAdminProfileEdit() {
+    var partners = loadPartners(), changed = 0;
+    ADMIN_PROFILE_EDIT_SEEDS.forEach(function(seed) {
+        var p = partners.find(function(x) { return _seedKey(x.prenom) === seed.prenom && _seedKey(x.nom) === seed.nom; });
+        if (!p || p.admin_profile_edit_seeded_at) return;
+        p.admin_profile_edit_open = true;
+        p.admin_profile_edit_seeded_at = new Date().toISOString();
+        changed++;
+    });
+    if (changed) { savePartners(partners); console.log('[ADMIN] Saisie unique ville / temps de réponse ouverte :', changed); }
+    return changed;
+}
 function scopePartnerForAudience(p, aud) {
     if (!aud || !p) return p;
     return Object.assign({}, p, { services: (p.services || []).filter(function(s) { return s && s.active !== false && serviceVisibleFor(s, aud, p); }).map(function(s) {
@@ -28670,6 +28686,23 @@ app.put('/api/admin/partners/:partnerId', (req, res) => {
             return res.status(404).json({ error: 'Partenaire non trouve' });
         }
         const { prenom, nom, telephone, partner_type, company, accountStatus, secondary_types, admin_category, audience_extra, partner_type_other, verification_level } = req.body;
+        // Ville et temps de réponse : normalement réservés au prestataire (Profil). Exception posée
+        // par ADMIN_PROFILE_EDIT_SEEDS : UNE seule modification par l'admin, puis verrou.
+        var _adminCity, _adminResp;
+        if (req.body.city !== undefined || req.body.responseTimeCommitmentMinutes !== undefined) {
+            if (!partners[index].admin_profile_edit_open) {
+                return res.status(403).json({ error: 'La ville et le temps de réponse sont modifiables par le prestataire seulement (Profil).', code: 'admin_edit_locked' });
+            }
+            if (req.body.city !== undefined) {
+                _adminCity = String(req.body.city || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+                if (_adminCity.length < 2) return res.status(400).json({ error: 'Indiquez la ville (2 caractères minimum).' });
+                if (cityHasContact(_adminCity)) return res.status(400).json({ error: CITY_CONTACT_ERROR });
+            }
+            if (req.body.responseTimeCommitmentMinutes !== undefined) {
+                _adminResp = req.body.responseTimeCommitmentMinutes;
+                if ([30, 60, 180, 720, 1440, 2880].indexOf(_adminResp) === -1) return res.status(400).json({ error: 'Temps de réponse inconnu.' });
+            }
+        }
         if (admin_category !== undefined && ['particulier', 'entreprise', ''].indexOf(admin_category) === -1) {
             return res.status(400).json({ error: 'Classement inconnu' });
         }
@@ -28733,6 +28766,12 @@ app.put('/api/admin/partners/:partnerId', (req, res) => {
             _vv.level = verification_level; _vv.level_locked = true;
         }
         if (company !== undefined) partners[index].company = company;
+        if (_adminCity !== undefined || _adminResp !== undefined) {
+            if (_adminCity !== undefined) partners[index].city = _adminCity;
+            if (_adminResp !== undefined) partners[index].responseTimeCommitmentMinutes = _adminResp;
+            partners[index].admin_profile_edit_open = false;
+            partners[index].admin_profile_edit_used_at = new Date().toISOString();
+        }
         // Exception « visible aussi pour » (voir partnerExtraAudiences).
         if (audience_extra !== undefined) {
             partners[index].audience_extra = audience_extra.filter(function(a, i, arr) { return arr.indexOf(a) === i; });
@@ -32246,6 +32285,7 @@ var httpServer = app.listen(PORT, async () => {
     try { backfillReferralRewards(); } catch (e) { console.error('[REFERRAL] Rattrapage:', e.message); }
     try { cleanupPartnerContactCities(); } catch (e) { console.error('[PROFIL] Nettoyage des villes:', e.message); }
     try { seedAudienceExtras(); } catch (e) { console.error('[AUDIENCE] Exception prestataire:', e.message); }
+    try { seedAdminProfileEdit(); } catch (e) { console.error('[ADMIN] Saisie unique profil:', e.message); }
 
     // Comptes de test internes : uniquement en dehors de la production
     if (process.env.NODE_ENV !== 'production') {
