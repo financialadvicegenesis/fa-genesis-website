@@ -1955,7 +1955,9 @@ app.use(cors({
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     credentials: true,
     // X-File-Name : nom du fichier joint aux e-mails de prospection (admin › Prospects).
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key', 'X-File-Name']
+    // X-Doc-* : service, catégorie et note des documents du dirigeant (admin › Documents) ; sans eux
+    // le navigateur bloque l'envoi (« Failed to fetch »). Tout nouvel en-tête personnalisé du front doit être listé ici.
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key', 'X-File-Name', 'X-Doc-Dept', 'X-Doc-Category', 'X-Doc-Note']
 }));
 
 // Empêcher toute mise en cache HTTP conditionnelle (ETag → 304 Not Modified) sur l'API.
