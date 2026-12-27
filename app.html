@@ -1421,10 +1421,12 @@ a.sh-a{display:flex!important;align-items:center;justify-content:center;gap:8px;
    FICHE PRESTATAIRE — DESIGN HUD FUTURISTE GENESIS
    ═══════════════════════════════════════════════════ */
 /* Hero plein-écran */
-.pf-hero{margin:0 -24px;height:340px;position:relative;overflow:hidden;background:#0d0d0d;background-size:cover;background-position:center top}
-/* Photo / logo : partie haute seulement, fondue vers le bas, jamais sous le nom (bloc d'identité ≈ 112 px). */
-.pf-hero-img{position:absolute;left:0;right:0;top:0;bottom:112px;background-size:cover;background-repeat:no-repeat;background-position:center 25%;-webkit-mask-image:linear-gradient(to bottom,#000 88%,transparent 100%);mask-image:linear-gradient(to bottom,#000 88%,transparent 100%)}
-.pf-hero-overlay{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.22) 0%,rgba(0,0,0,.0) 30%,rgba(13,13,13,.96) 100%)}
+.pf-hero{margin:0 -24px;height:auto;position:relative;overflow:hidden;background:#0d0d0d}
+/* Photo / logo (2026-12-27) : EN FLUX, au format carré de la photo de profil (recadrée en carré à
+   l'upload) = visible en entier, et le nom vient juste dessous. Avant : hauteur fixe de 340 px,
+   photo écrasée sur 228 px (logos coupés) puis ~60 px de vide noir avant le nom. */
+.pf-hero-img{position:relative;display:block;width:100%;aspect-ratio:1/1;max-height:380px;background-size:cover;background-repeat:no-repeat;background-position:center 20%;-webkit-mask-image:linear-gradient(to bottom,#000 94%,transparent 100%);mask-image:linear-gradient(to bottom,#000 94%,transparent 100%)}
+.pf-hero-overlay{position:absolute;left:0;right:0;top:0;height:96px;background:linear-gradient(to bottom,rgba(0,0,0,.35),rgba(0,0,0,0));pointer-events:none}
 /* Brackets HUD dans les coins du héro */
 .pf-corner{position:absolute;width:18px;height:18px;border-color:#FFD700;border-style:solid;opacity:.55;z-index:2}
 .pf-tl{top:52px;left:14px;border-width:2px 0 0 2px}.pf-tr{top:52px;right:14px;border-width:2px 2px 0 0}
@@ -1434,7 +1436,8 @@ a.sh-a{display:flex!important;align-items:center;justify-content:center;gap:8px;
 .pf-hero-btn{width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.52);backdrop-filter:blur(8px);border:1px solid rgba(255,215,0,.18);color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .pf-hero-btn.fav-on{color:#FFD700}
 /* Identité flottante sur le héro */
-.pf-hero-id{position:absolute;bottom:14px;left:16px;right:16px;z-index:2;text-align:center}
+.pf-hero-id{position:relative;margin-top:-4px;padding:0 16px 6px;z-index:2;text-align:center}
+.pf-hero-nophoto .pf-hero-id{padding-top:70px}
 .pf-hero-namerow{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
 .pf-hero-name{font-family:'Unbounded',sans-serif;font-size:19px;font-weight:900;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.95),0 0 40px rgba(255,215,0,.1);line-height:1.18}
 .pf-hero-type{font-size:9px;font-weight:900;color:#FFD700;letter-spacing:2px;text-transform:uppercase;text-shadow:0 0 10px rgba(255,215,0,.35)}
@@ -7517,7 +7520,7 @@ function openPartnerDetail(partnerId, onShown, opdOpts){
       // Photo / logo dans un calque qui s'arrête AU-DESSUS du nom (2026-11-18) : en plein fond, un
       // logo centré dans son image se retrouvait derrière le nom et le métier.
       var heroBg = p.photo ? '' : 'background:#111';
-      var heroHtml = '<div class="pf-hero" id="pf-hero-'+p.id+'" style="'+heroBg+'">'
+      var heroHtml = '<div class="pf-hero'+(p.photo?'':' pf-hero-nophoto')+'" id="pf-hero-'+p.id+'" style="'+heroBg+'">'
         + (p.photo ? '<div class="pf-hero-img" style="background-image:url(\''+String(p.photo).replace(/'/g,'%27')+'\')"></div>' : '')
         + '<div class="pf-hero-overlay"></div>'
         + '<div class="pf-hero-actions">'
