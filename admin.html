@@ -5677,7 +5677,7 @@
             var certHtml = '';
             try { certHtml = await _clientStudentCertHtml(client); } catch (e) { certHtml = ''; }
             try {
-                var resp = await fetch(API_BASE_URL + '/api/livrables/by-email/' + encodeURIComponent(clientEmail));
+                var resp = await fetch(API_BASE_URL + '/api/livrables/by-email/' + encodeURIComponent(clientEmail), { headers: { 'Authorization': 'Bearer ' + (localStorage.getItem('fa_genesis_admin_token') || '') } });
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 var data = await resp.json();
                 var livrables = data.livrables || [];

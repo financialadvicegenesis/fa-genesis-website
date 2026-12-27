@@ -9979,7 +9979,7 @@ function loadLivrables() {
 
 function saveLivrables(livrables) {
     try {
-        fs.writeFileSync(LIVRABLES_FILE, JSON.stringify(livrables, null, 2), 'utf8');
+        fs.writeFileSync(LIVRABLES_FILE, JSON.stringify(livrables), 'utf8');
         persistentStore.persistToCloud('livrables', livrables).catch(function(e) {});
     } catch (error) {
         console.error('Erreur sauvegarde livrables:', error);
@@ -10108,13 +10108,23 @@ app.get('/api/livrables/:orderId', (req, res) => {
         return res.status(404).json({ error: 'Commande non trouvee' });
     }
 
+    // Identité obligatoire (2026-12-27) : avant, n'importe qui connaissant l'identifiant d'une
+    // commande lisait ses livrables (brouillons compris). Client de la commande, prestataire
+    // assigné ou admin seulement.
+    const viewer = _livViewer(req, order);
+    if (!viewer) {
+        return res.status(req.headers.authorization ? 403 : 401).json({ error: 'Accès refusé' });
+    }
+
     // Verifier l'acces (deposit_authorized = carte GENESIS SAFE™ reservee, pas encore capturee)
-    if (!order.deposit_paid && !order.deposit_authorized) {
+    if (viewer === 'client' && !order.deposit_paid && !order.deposit_authorized) {
         return res.status(403).json({ error: 'Acompte requis pour acceder aux livrables' });
     }
 
     const allLivrables = loadLivrables();
-    const orderLivrables = allLivrables.filter(l => l.order_id === req.params.orderId).map(ensureLivrableFields);
+    let orderLivrables = allLivrables.filter(l => l.order_id === req.params.orderId).map(ensureLivrableFields);
+    // Un client ne voit jamais un brouillon du prestataire.
+    if (viewer === 'client') orderLivrables = orderLivrables.filter(l => l.workflow_status === 'PUBLISHED');
 
     // Ajouter l'info si le telechargement est autorise
     const accessRights = getAccessRights(order);
@@ -10125,20 +10135,8 @@ app.get('/api/livrables/:orderId', (req, res) => {
     // générique (zip, docx, etc.) sans preview possible, l'URL est totalement masquée —
     // sinon un client pourrait la récupérer via les outils développeur sans jamais valider.
     const livrablesWithAccess = orderLivrables.map(l => {
-        const canDl = accessRights.can_download_livrables;
-        const mime = l.file_mime || '';
-        const looksLikeImageData = (l.file_url || '').indexOf('data:image') === 0;
-        const isPreviewSafe = l.livrable_type === 'link' || l.livrable_type === 'video'
-            || l.livrable_type === 'text' || l.livrable_type === 'image'
-            || mime.indexOf('image/') === 0 || mime === 'application/pdf' || looksLikeImageData;
-        const exposeBytes = canDl || isPreviewSafe;
-        return {
-            ...l,
-            can_download: canDl,
-            download_url: canDl ? l.download_url : null,
-            file_url: exposeBytes ? l.file_url : null,
-            content_url: exposeBytes ? l.content_url : null
-        };
+        const canDl = viewer === 'client' ? accessRights.can_download_livrables : true;
+        return { ..._livPublic(l), ..._livExposure(req, l, canDl) };
     });
 
     res.json({
@@ -10396,6 +10394,11 @@ app.get('/api/download/:orderId/:livrableId', (req, res) => {
         if (!order) {
             return res.status(404).json({ error: 'Commande non trouvee' });
         }
+        // Identité obligatoire (2026-12-27) : client de la commande ou admin.
+        const _dlViewer = _livViewer(req, order);
+        if (_dlViewer !== 'client' && _dlViewer !== 'admin') {
+            return res.status(req.headers.authorization ? 403 : 401).json({ error: 'Accès refusé' });
+        }
 
         // SECURITE: Verifier que le solde est paye pour les prestations individuelles
         if (order.product_type === 'prestation_individuelle' && !order.balance_paid) {
@@ -10415,11 +10418,15 @@ app.get('/api/download/:orderId/:livrableId', (req, res) => {
 
         // En production, ici on servirait le fichier depuis un stockage securise
         // Pour l'instant, on renvoie l'URL de telechargement
-        if (livrable.download_url) {
+        if (_dlViewer === 'client' && ensureLivrableFields(Object.assign({}, livrable)).workflow_status !== 'PUBLISHED') {
+            return res.status(404).json({ error: 'Livrable non trouve' });
+        }
+        const _dlUrl = livrable.file_store_id ? _livFileUrl(req, livrable) : livrable.download_url;
+        if (_dlUrl) {
             console.log(`[DOWNLOAD] Autorise: ${livrableId} pour commande ${orderId}`);
             res.json({
                 success: true,
-                download_url: livrable.download_url,
+                download_url: _dlUrl,
                 filename: livrable.name
             });
         } else {
@@ -10442,6 +10449,8 @@ app.get('/api/download/:orderId/:livrableId', (req, res) => {
  */
 app.get('/api/livrables/by-email/:email', (req, res) => {
     try {
+        // Admin seulement (2026-12-27) : la route était publique (livrables de n'importe quelle adresse).
+        if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
         const email = decodeURIComponent(req.params.email).toLowerCase();
         const orders = loadOrders();
         const clientOrders = orders.filter(o =>
@@ -10466,7 +10475,8 @@ app.get('/api/livrables/by-email/:email', (req, res) => {
             byDay[day].push(l);
         });
 
-        res.json({ livrables: clientLivrables, byDay: byDay });
+        const _outLiv = clientLivrables.map(l => l.file_store_id ? Object.assign(_livPublic(l), { file_url: _livFileUrl(req, l), download_url: _livFileUrl(req, l) }) : l);
+        res.json({ livrables: _outLiv, byDay: byDay });
     } catch (error) {
         console.error('Erreur livrables by email:', error);
         res.status(500).json({ error: 'Erreur lors de la recuperation des livrables' });
@@ -14089,6 +14099,14 @@ app.get('/api/deliverables/mine', (req, res) => {
             return true;
         });
 
+        // Livrables des prestataires : mêmes règles d'exposition que le suivi de commande (2026-12-27) —
+        // avant, cet écran donnait l'adresse du fichier même avant le déblocage du téléchargement.
+        var _mineCanDl = getAccessRights(paidOrder).can_download_livrables === true;
+        function _mineExp(l) {
+            if (l.owner_role !== 'partner' && !l.file_store_id) return { download_url: l.download_url || null, preview_url: l.preview_url || l.previewUrl || null };
+            var ex = _livExposure(req, l, _mineCanDl);
+            return { download_url: ex.download_url, preview_url: ex.file_url || l.preview_url || l.previewUrl || null };
+        }
         // Nettoyer les livrables pour le client
         var cleaned = myLivrables.map(function(l) {
             return {
@@ -14098,8 +14116,8 @@ app.get('/api/deliverables/mine', (req, res) => {
                 category: l.type === 'photo' ? 'Photos' : (l.type === 'video' ? 'Videos' : 'Documents'),
                 day_number: l.day_number || null,
                 status: l.status || 'ready',
-                download_url: l.download_url || null,
-                preview_url: l.preview_url || l.previewUrl || null,
+                download_url: _mineExp(l).download_url,
+                preview_url: _mineExp(l).preview_url,
                 content_text: l.content_text || null,
                 created_at: l.created_at || l.createdAt || null
             };
@@ -25132,6 +25150,185 @@ app.get('/api/partner/projects', authenticatePartner, (req, res) => {
 //  LIVRABLES PARTENAIRE — dépôt de livrables sur une commande
 // ============================================================
 
+
+// ── Fichiers de livrables des prestataires (2026-12-27) : octets HORS de livrables.json ──
+// Avant : le fichier était lu en base64 par l'app et envoyé dans le JSON (5 Mo max), puis recopié
+// dans livrables.json ET dans MongoDB à chaque enregistrement (pic mémoire, comme pour les
+// vidéos du portfolio). Maintenant : corps brut → bucket privé « livrable_files », le livrable ne
+// garde que `file_store_id`. Lecture par un lien signé et daté (`?t=<expiration>.<signature>`),
+// délivré seulement par les routes qui ont vérifié le droit d'accès (une <img>, un <iframe> ou un
+// fetch ne peuvent pas envoyer d'en-tête Authorization).
+var LIVRABLE_FILE_MAX = (parseInt(process.env.LIVRABLE_FILE_MAX_MB, 10) > 0 ? parseInt(process.env.LIVRABLE_FILE_MAX_MB, 10) : 50) * 1048576;
+var LIVRABLE_FILE_ID_RE = /^LFILE-[a-f0-9]{24}$/;
+var LIVRABLE_FILE_TTL_MS = 12 * 3600 * 1000;
+// Jamais de page ou de script servi depuis notre domaine : ces extensions sont refusées.
+var LIVRABLE_BLOCKED_EXT = /\.(html?|xhtml|svgz?|js|mjs|exe|bat|cmd|com|scr|msi|dll|jar|apk|php|sh|ps1|vbs|hta|swf)$/i;
+var LIVRABLE_MIME_BY_EXT = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif',
+    mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', m4v: 'video/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4',
+    zip: 'application/zip', txt: 'text/plain', csv: 'text/csv', doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ppt: 'application/vnd.ms-powerpoint',
+    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
+const livrableFileStore = MediaStore.create({ dataDir: DATA_DIR, getDb: function() { return persistentStore.getDb ? persistentStore.getDb() : null; }, bucket: 'livrable_files', subdir: 'livrable_files' });
+function _livFileSig(id, exp) { return crypto.createHmac('sha256', String(_JWT_SECRET)).update('livfile|' + id + '|' + exp).digest('hex').slice(0, 32); }
+function _livFileUrl(req, l) {
+    if (!l || !l.file_store_id) return null;
+    var exp = Date.now() + LIVRABLE_FILE_TTL_MS;
+    var base = process.env.PUBLIC_API_URL || process.env.RENDER_EXTERNAL_URL || (req.protocol + '://' + req.get('host'));
+    return base.replace(/\/+$/, '') + '/api/livrables/file/' + l.file_store_id + '?t=' + exp + '.' + _livFileSig(l.file_store_id, exp);
+}
+// Qui regarde les livrables d'une commande : 'admin' | 'client' (le client de la commande) | 'partner'
+// (prestataire assigné) | null. Jamais de lecture sans identité.
+function _livViewer(req, order) {
+    try {
+        if (_isAdminRequest(req)) return 'admin';
+        var h = req.headers.authorization || '';
+        var tok = h.toLowerCase().indexOf('bearer ') === 0 ? h.slice(7).trim() : '';
+        if (!tok) return null;
+        var u = findUserByToken(tok);
+        var ce = order && order.client_info && order.client_info.email ? String(order.client_info.email).toLowerCase() : '';
+        if (u && u.email && ce && String(u.email).toLowerCase() === ce) return 'client';
+        var p = findPartnerByToken(tok);
+        if (p && order) {
+            var asg = loadPartnerAssignments().find(function(a) { return a.order_id === order.id && a.partner_id === p.id && a.status === 'active'; });
+            var dsp = loadDispatches().find(function(d) { return d.order_id === order.id && (d.partner_id === p.id || d.claimed_by_partner_id === p.id) && d.status !== 'cancelled'; });
+            if (asg || dsp) return 'partner';
+        }
+    } catch (e) {}
+    return null;
+}
+// Ce qu'un livrable laisse voir au client : mêmes règles qu'avant (aperçu possible sans exposer un
+// téléchargement équivalent ; fichier générique masqué jusqu'au déblocage), appliquées aussi aux
+// fichiers rangés dans le bucket (lien signé à la place du data:).
+function _livExposure(req, l, canDl) {
+    var fileUrl = l.file_store_id ? _livFileUrl(req, l) : (l.file_url || null);
+    var dlUrl = l.file_store_id ? fileUrl : (l.download_url || null);
+    var mime = l.file_mime || '';
+    var looksLikeImageData = (l.file_url || '').indexOf('data:image') === 0;
+    var isPreviewSafe = l.livrable_type === 'link' || l.livrable_type === 'video' || l.livrable_type === 'text' || l.livrable_type === 'image'
+        || mime.indexOf('image/') === 0 || mime === 'application/pdf' || looksLikeImageData;
+    var expose = canDl || isPreviewSafe;
+    return {
+        can_download: canDl,
+        download_url: canDl ? dlUrl : null,
+        file_url: expose ? fileUrl : null,
+        content_url: expose ? (l.file_store_id ? fileUrl : (l.content_url || null)) : null
+    };
+}
+function _livPublic(l) { var o = Object.assign({}, l); delete o.file_store_id; return o; }
+
+// POST /api/partner/projects/:orderId/livrables/upload — fichier BRUT (pas de base64) : titre dans
+// ?title=, nom dans l'en-tête X-File-Name (encodeURIComponent, déjà autorisé par le CORS).
+app.post('/api/partner/projects/:orderId/livrables/upload', authenticatePartner, function(req, res) {
+    var orderId = req.params.orderId, partnerId = req.partner.id;
+    function bad(status, msg) { req.resume(); return res.status(status).json({ error: msg }); }
+    var title = String(req.query.title || '').replace(/[<>`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    var name = '';
+    try { name = decodeURIComponent(String(req.headers['x-file-name'] || '')); } catch (e) { name = ''; }
+    name = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 150);
+    if (!title) return bad(400, 'type et title requis');
+    if (!name) return bad(400, 'Nom de fichier manquant.');
+    if (LIVRABLE_BLOCKED_EXT.test(name)) return bad(400, 'Ce type de fichier n’est pas accepté (pages web, scripts et programmes interdits). Envoyez-le dans une archive .zip.');
+    var declared = parseInt(req.headers['content-length'], 10);
+    if (!isNaN(declared) && declared > LIVRABLE_FILE_MAX) return bad(413, 'Fichier trop lourd (' + Math.round(LIVRABLE_FILE_MAX / 1048576) + ' Mo maximum). Pour un fichier plus lourd, ajoutez un lien (Drive, WeTransfer…).');
+    var asgn = loadPartnerAssignments().find(function(a) { return a.order_id === orderId && a.partner_id === partnerId && a.status === 'active'; });
+    var disp = loadDispatches().find(function(d) { return d.order_id === orderId && (d.partner_id === partnerId || d.claimed_by_partner_id === partnerId) && d.status !== 'cancelled'; });
+    if (!asgn && !disp) return bad(403, 'Vous n\'êtes pas assigné à cette commande');
+    var order = getOrderById(orderId);
+    if (!order) return bad(404, 'Commande introuvable');
+    if (order.client_validated || order.status === 'cancelled' || order.status === 'refunded') return bad(400, 'Cette mission est terminée — impossible d\'ajouter un nouveau livrable.');
+
+    var id = 'LFILE-' + crypto.randomBytes(12).toString('hex');
+    var tmp = path.join(require('os').tmpdir(), 'fag-' + id + '.upload');
+    var out = fs.createWriteStream(tmp);
+    var size = 0, done = false;
+    function cleanup() { fs.unlink(tmp, function() {}); }
+    function fail(status, msg) {
+        if (done) return;
+        done = true;
+        try { req.unpipe(out); } catch (e) {}
+        out.destroy(); cleanup(); req.resume();
+        if (!res.headersSent) res.status(status).json({ error: msg });
+    }
+    req.on('data', function(chunk) {
+        size += chunk.length;
+        if (size > LIVRABLE_FILE_MAX) fail(413, 'Fichier trop lourd (' + Math.round(LIVRABLE_FILE_MAX / 1048576) + ' Mo maximum). Pour un fichier plus lourd, ajoutez un lien (Drive, WeTransfer…).');
+    });
+    req.on('aborted', function() { if (!done) { done = true; out.destroy(); cleanup(); } });
+    req.on('error', function() { if (!done) { done = true; out.destroy(); cleanup(); } });
+    out.on('error', function() { fail(500, 'Enregistrement du fichier impossible. Réessayez.'); });
+    out.on('finish', function() {
+        if (done) return;
+        if (!size) return fail(400, 'Fichier vide.');
+        var ext = (name.split('.').pop() || '').toLowerCase();
+        var mime = LIVRABLE_MIME_BY_EXT[ext] || 'application/octet-stream';
+        livrableFileStore.put(id, tmp, { owner: partnerId, contentType: mime, kind: 'livrable', name: name, processed: true }).then(function() {
+            done = true; cleanup();
+            var now = new Date().toISOString();
+            var liv = ensureLivrableFields({
+                id: 'LIV-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
+                order_id: orderId, livrable_type: 'file', title: title,
+                workflow_status: 'PENDING_PARTNER', owner_role: 'partner', owner_partner_id: partnerId,
+                file_store_id: id, file_size: size, file_mime: mime, file_name: name,
+                created_at: now, updated_at: now
+            });
+            var list = loadLivrables(); list.push(liv); saveLivrables(list);
+            res.json({ ok: true, livrable: Object.assign(_livPublic(liv), { file_url: _livFileUrl(req, liv), download_url: _livFileUrl(req, liv) }) });
+        }).catch(function(e) {
+            console.error('[LIVRABLE-FILE] Stockage impossible:', e && e.message);
+            fail(500, 'Enregistrement du fichier impossible. Réessayez.');
+        });
+    });
+    req.pipe(out);
+});
+
+// GET /api/livrables/file/:id?t=<exp>.<sig> — lecture d'un fichier de livrable (lien signé et daté).
+app.get('/api/livrables/file/:id', function(req, res) {
+    var id = req.params.id;
+    if (!LIVRABLE_FILE_ID_RE.test(id)) return res.status(404).end();
+    var t = String(req.query.t || ''), parts = t.split('.');
+    var exp = parseInt(parts[0], 10), sig = parts[1] || '';
+    var okSig = false;
+    try { var good = _livFileSig(id, exp); okSig = sig.length === good.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good)); } catch (e) { okSig = false; }
+    if (!exp || !okSig) return res.status(403).json({ error: 'Lien invalide.' });
+    if (Date.now() > exp) return res.status(410).json({ error: 'Lien expiré : rouvrez la page pour en obtenir un nouveau.' });
+    livrableFileStore.info(id).then(function(inf) {
+        if (!inf || !inf.size) return res.status(404).json({ error: 'Ce fichier n’est plus disponible.' });
+        var size = inf.size, start = 0, end = size - 1, status = 200;
+        var range = String(req.headers.range || '').trim();
+        if (range) {
+            var m = /^bytes=(\d*)-(\d*)$/.exec(range);
+            if (m && (m[1] !== '' || m[2] !== '')) {
+                if (m[1] === '') { start = Math.max(0, size - parseInt(m[2], 10)); }
+                else { start = parseInt(m[1], 10); if (m[2] !== '') end = Math.min(parseInt(m[2], 10), size - 1); }
+                if (start > end || start >= size) { res.status(416).set('Content-Range', 'bytes */' + size); return res.end(); }
+                status = 206;
+            }
+        }
+        var ct = inf.contentType || 'application/octet-stream';
+        var inline = /^(image\/(jpeg|png|webp|gif)|video\/|audio\/|application\/pdf$)/.test(ct);
+        var nm = String(inf.name || 'fichier');
+        var ascii = nm.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '');
+        res.status(status);
+        res.set({
+            'Content-Type': ct,
+            'Content-Disposition': (inline ? 'inline' : 'attachment') + '; filename="' + ascii + '"; filename*=UTF-8\'\'' + encodeURIComponent(nm),
+            'Accept-Ranges': 'bytes',
+            'Content-Length': String(end - start + 1),
+            'Cache-Control': 'private, max-age=3600',
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': 'sandbox',
+            'X-Robots-Tag': 'noindex',
+            'Cross-Origin-Resource-Policy': 'cross-origin'
+        });
+        if (status === 206) res.set('Content-Range', 'bytes ' + start + '-' + end + '/' + size);
+        if (req.method === 'HEAD') return res.end();
+        var st = livrableFileStore.openStream(id, inf, start, end);
+        st.on('error', function() { if (!res.headersSent) res.status(500).end(); else res.destroy(); });
+        st.pipe(res);
+    }).catch(function() { if (!res.headersSent) res.status(500).end(); });
+});
+
 // GET /api/partner/projects/:orderId/livrables
 app.get('/api/partner/projects/:orderId/livrables', authenticatePartner, function(req, res) {
     try {
@@ -25142,7 +25339,9 @@ app.get('/api/partner/projects/:orderId/livrables', authenticatePartner, functio
         var allDisps = loadDispatches();
         var disp = allDisps.find(function(d) { return d.order_id === orderId && (d.partner_id === partnerId || d.claimed_by_partner_id === partnerId) && d.status !== 'cancelled'; });
         if (!asgn && !disp) return res.status(403).json({ error: 'Non autorisé' });
-        var livs = loadLivrables().filter(function(l) { return l.order_id === orderId && l.type !== 'contract'; });
+        var livs = loadLivrables().filter(function(l) { return l.order_id === orderId && l.type !== 'contract'; }).map(function(l) {
+            return l.file_store_id ? Object.assign(_livPublic(l), { file_url: _livFileUrl(req, l), download_url: _livFileUrl(req, l) }) : l;
+        });
         res.json({ livrables: livs });
     } catch(e) { res.status(500).json({ error: 'Erreur serveur' }); }
 });
@@ -25277,8 +25476,9 @@ app.delete('/api/partner/livrables/:id', authenticatePartner, function(req, res)
         if (dOrder && dOrder.client_validated) {
             return res.status(400).json({ error: 'Cette mission est validée — impossible de supprimer un livrable.' });
         }
-        livrables.splice(idx, 1);
+        var _gone = livrables.splice(idx, 1)[0];
         saveLivrables(livrables);
+        if (_gone && _gone.file_store_id) livrableFileStore.remove(_gone.file_store_id).catch(function() {});
         res.json({ ok: true });
     } catch(e) { res.status(500).json({ error: 'Erreur serveur' }); }
 });
@@ -29477,7 +29677,7 @@ app.put('/api/admin/partner-uploads/:uploadId/validate', (req, res) => {
                 livrable.client_email = order.client_info.email || '';
             }
             livrables.push(livrable);
-            fs.writeFileSync(LIVRABLES_FILE, JSON.stringify(livrables, null, 2), 'utf8');
+            fs.writeFileSync(LIVRABLES_FILE, JSON.stringify(livrables), 'utf8');
             console.log('[ADMIN] Upload approuve:', upload.name, '-> Livrable', livrableId);
         } else {
             uploads[index].validation_status = 'rejected';

@@ -15330,7 +15330,7 @@ function _blobDownload(url,filename){
   if(url.indexOf('data:')===0){
     try{ return Promise.resolve(_deliver(_dataUriToBlob(url))); }catch(e){ _fail(e); return Promise.resolve(false); }
   }
-  return fetch(url).then(function(r){return r.blob();}).then(_deliver).catch(function(e){ _fail(e); return false; });
+  return fetch(url).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.blob(); }).then(_deliver).catch(function(e){ _fail(e); return false; });
 }
 // ── LIVRABLES IN-APP ─────────────────────────────────────────────
 function showLivrables(){
@@ -23288,7 +23288,7 @@ function _ptnrRenderEngagedMissionCard(r){
           +'<input id="ptnrlivtitle-'+r.order_id+'" placeholder="Titre du livrable…" style="width:100%;padding:9px 12px;border:1px solid #333;border-radius:8px;background:#111;color:#fff;font-size:13px;box-sizing:border-box;margin-bottom:6px">'
           +'<div id="ptnrlivfields-'+r.order_id+'"><input id="ptnrlivurl-'+r.order_id+'" placeholder="URL (https://…)" style="width:100%;padding:9px 12px;border:1px solid #333;border-radius:8px;background:#111;color:#fff;font-size:13px;box-sizing:border-box"></div>'
           +'<div style="display:flex;gap:8px;margin-top:8px">'
-            +'<button onclick="_ptnrSubmitPtnrLiv(\''+r.order_id+'\')" style="flex:1;padding:10px;background:#FFD700;color:#000;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer"><i class="fa-solid fa-plus"></i> Ajouter</button>'
+            +'<button id="ptnr-livadd-'+r.order_id+'" onclick="_ptnrSubmitPtnrLiv(\''+r.order_id+'\')" style="flex:1;padding:10px;background:#FFD700;color:#000;border:none;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer"><i class="fa-solid fa-plus"></i> Ajouter</button>'
             +'<button onclick="document.getElementById(\'ptnr-livform-'+r.order_id+'\').style.display=\'none\'" style="padding:10px 14px;border:1px solid #333;border-radius:10px;background:transparent;color:#888;cursor:pointer;font-size:13px"><i class="fa-solid fa-xmark"></i></button>'
           +'</div>'
         +'</div>'
@@ -23384,20 +23384,54 @@ function _ptnrSubmitPtnrLiv(oid){
     var fileEl = document.getElementById('ptnrlivfile-'+oid);
     if(!fileEl||!fileEl.files||!fileEl.files[0]){ showToast('Fichier requis','','error'); return; }
     var file = fileEl.files[0];
-    if(file.size > 5*1024*1024){ showToast('Fichier trop lourd','Maximum 5 Mo','error'); return; }
+    // Fichiers : envoyés BRUTS (pas de base64 dans du JSON), 50 Mo maximum — voir _ptnrUploadLivFile.
+    if(file.size > 50*1024*1024){ showToast('Fichier trop lourd','Maximum 50 Mo. Pour plus lourd, ajoutez un lien (Drive, WeTransfer…).','error'); return; }
     var isImg = file.type.indexOf('image/')===0;
-    if(isImg){
+    if(isImg && file.size <= 12*1024*1024){
       showToast('Compression…','Image en cours de traitement','info');
       _ptnrImageFileToCompressedBase64(file, 1600, 0.85).then(function(dataUrl){
         body.file_data=dataUrl; body.file_mime=file.type; body.file_name=file.name;
         _ptnrDoSubmitLiv(oid, body);
-      }).catch(function(){ showToast('Erreur','Impossible de lire l\'image','error'); });
+      }).catch(function(){
+        // Format que le navigateur ne sait pas lire (ex. HEIC) : le fichier part tel quel.
+        _ptnrUploadLivFile(oid, title, file);
+      });
     } else {
-      var reader = new FileReader();
-      reader.onload = function(ev){ body.file_data=ev.target.result; body.file_mime=file.type; body.file_name=file.name; _ptnrDoSubmitLiv(oid, body); };
-      reader.readAsDataURL(file);
+      _ptnrUploadLivFile(oid, title, file);
     }
   }
+}
+// Envoi d'un fichier de livrable : corps brut + progression (XMLHttpRequest : fetch n'en donne pas).
+// Délai de 30 min (4G), un seul envoi à la fois, bouton verrouillé pendant l'envoi.
+var _ptnrLivUploading = false;
+function _ptnrUploadLivFile(oid, title, file){
+  if(_ptnrLivUploading){ showToast('Envoi en cours','Patientez la fin de l\'envoi précédent.','info'); return; }
+  var btn = document.getElementById('ptnr-livadd-'+oid);
+  var btnHtml = btn ? btn.innerHTML : '';
+  var setBtn = function(txt){ if(btn){ btn.disabled = true; btn.textContent = txt; } };
+  var reset = function(){ _ptnrLivUploading = false; if(btn){ btn.disabled = false; btn.innerHTML = btnHtml; } };
+  _ptnrLivUploading = true; setBtn('Envoi 0 %');
+  var tok = _ptnrToken || localStorage.getItem('fa_genesis_partner_token') || '';
+  var xhr = new XMLHttpRequest();
+  xhr.open('POST', _ptnrApiUrl()+'/api/partner/projects/'+oid+'/livrables/upload?title='+encodeURIComponent(title), true);
+  xhr.timeout = 30*60*1000;
+  xhr.setRequestHeader('Authorization','Bearer '+tok);
+  xhr.setRequestHeader('Content-Type','application/octet-stream');
+  xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
+  xhr.upload.onprogress = function(e){ if(e.lengthComputable) setBtn('Envoi '+Math.min(99,Math.round(e.loaded*100/e.total))+' %'); };
+  xhr.onload = function(){
+    var d = null; try{ d = JSON.parse(xhr.responseText); }catch(e){}
+    reset();
+    if(xhr.status === 401){ showToast('Session expirée','Reconnectez-vous puis réessayez.','error'); return; }
+    if(!d || d.error || xhr.status >= 400){ showToast('Envoi impossible',(d&&d.error)||('Erreur '+xhr.status),'error'); return; }
+    showToast('Livrable ajouté ✓','','success');
+    var f = document.getElementById('ptnr-livform-'+oid);
+    if(f) f.style.display='none';
+    _ptnrLoadOrderLivrables(oid);
+  };
+  xhr.onerror = function(){ reset(); showToast('Erreur de connexion','Le fichier n\'a pas été envoyé. Réessayez.','error'); };
+  xhr.ontimeout = function(){ reset(); showToast('Envoi trop long','Connexion trop lente : réessayez avec le wifi.','error'); };
+  xhr.send(file);
 }
 function _ptnrDoSubmitLiv(oid, body){
   _ptnrFetch('/api/partner/projects/'+oid+'/livrables','POST',body).then(function(res){
