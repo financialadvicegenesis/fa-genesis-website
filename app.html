@@ -2859,7 +2859,7 @@ body.jt-on .jeremie-think-layer{opacity:1;}
 <script src="app-i18n.js?v=20261018c"></script>
 <script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient chargés à chaque
    ouverture de l'app (web et applis natives). Changer de langue recharge la page (AppI18n.setAppLanguage). */
-(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261224c"><\/script>');})();</script>
+(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261224d"><\/script>');})();</script>
 <!-- Détecteur de liens externes / coordonnées : MÊME fichier que le serveur (server/link-guard.js),
      pour que l'app refuse exactement ce que le serveur refuse. Facultatif côté app : s'il ne
      charge pas, le serveur bloque quand même (voir les gardes `window.LinkGuard`). -->
@@ -23410,7 +23410,7 @@ function _ptnrUploadLivFile(oid, title, file){
   var btnHtml = btn ? btn.innerHTML : '';
   var setBtn = function(txt){ if(btn){ btn.disabled = true; btn.textContent = txt; } };
   var reset = function(){ _ptnrLivUploading = false; if(btn){ btn.disabled = false; btn.innerHTML = btnHtml; } };
-  _ptnrLivUploading = true; setBtn('Envoi 0 %');
+  _ptnrLivUploading = true; setBtn(_tr('Envoi')+' 0 %');
   var tok = _ptnrToken || localStorage.getItem('fa_genesis_partner_token') || '';
   var xhr = new XMLHttpRequest();
   xhr.open('POST', _ptnrApiUrl()+'/api/partner/projects/'+oid+'/livrables/upload?title='+encodeURIComponent(title), true);
@@ -23418,7 +23418,7 @@ function _ptnrUploadLivFile(oid, title, file){
   xhr.setRequestHeader('Authorization','Bearer '+tok);
   xhr.setRequestHeader('Content-Type','application/octet-stream');
   xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
-  xhr.upload.onprogress = function(e){ if(e.lengthComputable) setBtn('Envoi '+Math.min(99,Math.round(e.loaded*100/e.total))+' %'); };
+  xhr.upload.onprogress = function(e){ if(e.lengthComputable) setBtn(_tr('Envoi')+' '+Math.min(99,Math.round(e.loaded*100/e.total))+' %'); };
   xhr.onload = function(){
     var d = null; try{ d = JSON.parse(xhr.responseText); }catch(e){}
     reset();
