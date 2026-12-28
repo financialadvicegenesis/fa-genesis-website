@@ -4902,6 +4902,14 @@
             var before = JSON.stringify(_wd.data) + _wd.err;
             try { _wd.data = await _asApi('GET', '/api/admin/watch'); _wd.err = ''; } catch (e) { _wd.err = e.message; }
             if (JSON.stringify(_wd.data) + _wd.err !== before) _wdRender();
+            // Entrée sur le tableau de bord : la veille s'actualise toute seule (le serveur décide s'il faut : briefing de plus de 6 h)
+            if ((!_wd.autoTried || Date.now() - _wd.autoTried > 600000) && _wd.data && _wd.data.api_key && !_wd.data.running) {
+                _wd.autoTried = Date.now();
+                try {
+                    var ar = await _asApi('POST', '/api/admin/watch/generate?auto=1');
+                    if (ar && !ar.skipped) { _wd.data.running = true; _wdRender(); }
+                } catch (e) {}
+            }
             clearTimeout(_wd.timer);
             if (_wd.data && _wd.data.running) _wd.timer = setTimeout(_wdLoad, 6000);
         }

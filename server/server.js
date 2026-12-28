@@ -12170,6 +12170,14 @@ app.post('/api/admin/watch/generate', async function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
     if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: 'no_api_key', message: 'La clé API Claude n’est pas configurée sur Render (variable ANTHROPIC_API_KEY).' });
     var list = _loadWatch(), now = Date.now();
+    // Actualisation automatique à l'ouverture du tableau de bord (?auto=1) : jamais si un briefing récent existe
+    // (WATCH_AUTO_HOURS, 6 h par défaut), ni s'il en tourne un, et on garde toujours 1 des 4 lancements du jour pour le bouton manuel.
+    if (req.query.auto === '1') {
+        var _ah = Math.max(1, parseFloat(process.env.WATCH_AUTO_HOURS) || 6), _lw = _latestWatch();
+        if (list.some(function(w) { return w.status === 'running' && now - Date.parse(w.created_at) < 12 * 60000; })) return res.json({ ok: true, skipped: 'running' });
+        if (_lw && now - Date.parse(_lw.finished_at || _lw.created_at) < _ah * 3600000) return res.json({ ok: true, skipped: 'fresh' });
+        if (list.filter(function(w) { return now - Date.parse(w.created_at) < 86400000; }).length >= 3) return res.json({ ok: true, skipped: 'limit' });
+    }
     if (list.some(function(w) { return w.status === 'running' && now - Date.parse(w.created_at) < 12 * 60000; })) return res.status(409).json({ error: 'Un briefing est déjà en cours, attendez sa fin.' });
     if (list.filter(function(w) { return now - Date.parse(w.created_at) < 86400000; }).length >= 4) return res.status(429).json({ error: 'Limite atteinte : 4 briefings par 24 h (chaque briefing lance de nombreuses recherches payantes).' });
     var w = { id: 'WATCH-' + crypto.randomBytes(4).toString('hex').toUpperCase(), status: 'running', created_at: new Date(now).toISOString() };
