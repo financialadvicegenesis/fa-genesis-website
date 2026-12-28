@@ -31181,6 +31181,73 @@ function financeRealData(orders, payouts) {
              excluded: { orders: orders.length - keptOrders.length, payouts: payouts.length - keptPayouts.length } };
 }
 
+// ── Bilan du fondateur : ce qui entre / ce qui sort / ce que GENESIS possède (2026-12-28) ──
+// Entrées automatiques = commissions réelles (financeRealData). Tout le reste est SAISI par l'admin (jamais de montant inventé).
+var FINANCE_LEDGER_FILE = path.join(DATA_DIR, 'finance_ledger.json');
+function _loadLedger() { try { if (fs.existsSync(FINANCE_LEDGER_FILE)) { var j = JSON.parse(fs.readFileSync(FINANCE_LEDGER_FILE, 'utf8')); if (Array.isArray(j)) return j; } } catch (e) {} return []; }
+function _saveLedger(list) {
+    try { fs.writeFileSync(FINANCE_LEDGER_FILE, JSON.stringify(list), 'utf8'); } catch (e) { console.error('[BILAN] Écriture:', e.message); }
+    persistentStore.persistToCloud('finance_ledger', list).catch(function() {});
+}
+var LEDGER_KINDS = { in: 'Entrée', out: 'Sortie', asset: 'Actif' };
+function _ledgerClean(b, prev) {
+    b = b || {}; prev = prev || {};
+    var kind = prev.kind || (LEDGER_KINDS[b.kind] ? b.kind : null);
+    if (!kind) return { error: 'Type inconnu.' };
+    var label = String(b.label != null ? b.label : prev.label || '').replace(/[<>]/g, '').trim().slice(0, 120);
+    if (label.length < 2) return { error: 'Donnez un nom (2 caractères minimum).' };
+    var amount = Math.round(parseFloat(String(b.amount != null ? b.amount : prev.amount).replace(',', '.')) * 100) / 100;
+    if (!(amount >= 0) || amount > 1e9) return { error: 'Montant invalide.' };
+    var o = { kind: kind, label: label, amount: amount, note: String(b.note != null ? b.note : prev.note || '').replace(/[<>]/g, '').trim().slice(0, 300) };
+    if (kind === 'in' || kind === 'out') o.freq = (b.freq != null ? b.freq : prev.freq) === 'once' ? 'once' : 'monthly';
+    if (o.freq === 'once') { var d = String(b.date || prev.date || new Date().toISOString().slice(0, 10)).slice(0, 10); if (isNaN(Date.parse(d))) return { error: 'Date invalide.' }; o.date = d; }
+    if (kind === 'asset') o.cash = (b.cash != null ? !!b.cash : !!prev.cash);
+    return { value: o };
+}
+app.get('/api/admin/finance/ledger', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    try {
+        var r2 = function(v) { return Math.round(v * 100) / 100; };
+        var real = financeRealData(loadOrders(), loadPayouts());
+        var released = real.payouts.filter(function(p) { return p && p.status !== 'on_hold' && p.status !== 'cancelled'; });
+        var month = new Date().toISOString().slice(0, 7);
+        var commTotal = released.reduce(function(s, p) { return s + (parseFloat(p.fa_amount) || 0); }, 0);
+        var commMonth = released.filter(function(p) { return String(p.created_at || '').slice(0, 7) === month; }).reduce(function(s, p) { return s + (parseFloat(p.fa_amount) || 0); }, 0);
+        var partners = loadPartners().filter(function(p) { return p && !p.is_test; });
+        var users = loadUsers().filter(function(u) { return u && !u.is_test; });
+        var list = _loadLedger();
+        var sum = function(f) { return list.filter(f).reduce(function(s, e) { return s + (parseFloat(e.amount) || 0); }, 0); };
+        var inMonthly = sum(function(e) { return e.kind === 'in' && e.freq !== 'once'; }) + commMonth;
+        var outMonthly = sum(function(e) { return e.kind === 'out' && e.freq !== 'once'; });
+        var cash = sum(function(e) { return e.kind === 'asset' && e.cash; });
+        res.set('Cache-Control', 'no-store');
+        res.json({ ok: true, entries: list,
+            auto: { commission_total: r2(commTotal), commission_month: r2(commMonth), partners_active: partners.filter(function(p) { return p.status === 'active'; }).length, partners_total: partners.length, clients: users.length, since: new Date(FINANCE_REAL_START).toISOString().slice(0, 10) },
+            totals: { in_monthly: r2(inMonthly), out_monthly: r2(outMonthly), net_monthly: r2(inMonthly - outMonthly), assets_value: r2(sum(function(e) { return e.kind === 'asset'; })), cash: r2(cash),
+                      runway_months: cash > 0 && outMonthly > inMonthly ? Math.round(cash / (outMonthly - inMonthly) * 10) / 10 : null } });
+    } catch (e) { console.error('[BILAN]', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+});
+app.post('/api/admin/finance/ledger', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var r = _ledgerClean(req.body, null); if (r.error) return res.status(400).json({ error: r.error });
+    var list = _loadLedger(); if (list.length >= 500) return res.status(400).json({ error: 'Trop de lignes (500 maximum).' });
+    var e = Object.assign({ id: 'BIL-' + crypto.randomBytes(4).toString('hex').toUpperCase(), created_at: new Date().toISOString() }, r.value);
+    list.push(e); _saveLedger(list); res.json({ ok: true, entry: e });
+});
+app.put('/api/admin/finance/ledger/:id', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var list = _loadLedger(), i = list.findIndex(function(x) { return x.id === req.params.id; });
+    if (i === -1) return res.status(404).json({ error: 'Ligne introuvable.' });
+    var r = _ledgerClean(req.body, list[i]); if (r.error) return res.status(400).json({ error: r.error });
+    list[i] = Object.assign({}, list[i], r.value, { updated_at: new Date().toISOString() }); _saveLedger(list); res.json({ ok: true, entry: list[i] });
+});
+app.delete('/api/admin/finance/ledger/:id', function(req, res) {
+    if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var list = _loadLedger(), n = list.length; list = list.filter(function(x) { return x.id !== req.params.id; });
+    if (list.length === n) return res.status(404).json({ error: 'Ligne introuvable.' });
+    _saveLedger(list); res.json({ ok: true });
+});
+
 app.get('/api/admin/marketplace/stats', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
     try {

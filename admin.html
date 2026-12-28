@@ -2279,9 +2279,16 @@
                 </h2>
                 <div class="mx-tabs" role="tablist" aria-label="Finance">
                     <button type="button" class="mx-tab" role="tab" data-mx="overview" onclick="setFinanceTab('overview')"><i class="fas fa-chart-pie"></i>Vue d’ensemble</button>
+                    <button type="button" class="mx-tab" role="tab" data-mx="bilan" onclick="setFinanceTab('bilan')"><i class="fas fa-scale-balanced"></i>Bilan</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="versements" onclick="setFinanceTab('versements')"><i class="fas fa-money-bill-transfer"></i>Versements et retraits<span id="financeVersementsCount" class="mx-count" style="display:none;"></span></button>
                     <button type="button" class="mx-tab" role="tab" data-mx="refunds" onclick="setFinanceTab('refunds')"><i class="fas fa-rotate-left"></i>Remboursements</button>
                     <button type="button" class="mx-tab" role="tab" data-mx="methods" onclick="setFinanceTab('methods')"><i class="fas fa-building-columns"></i>Moyens de versement</button>
+                </div>
+
+                <div id="fxBilanPanel" class="mx-panel" style="display:none;">
+                    <p style="font-size:13px;color:#9a9a9a;line-height:1.6;max-width:760px;margin-bottom:16px;">Ce qui entre, ce qui sort, ce que GENESIS possède. Les commissions sont calculées toutes seules à partir des vraies commandes ; tout le reste est saisi par vous (aucun montant n’est inventé). La valeur d’un actif est votre estimation.</p>
+                    <div id="bilanSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px;"></div>
+                    <div id="bilanCols" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;align-items:start;"><div style="color:#888;font-size:13px;">Chargement…</div></div>
                 </div>
 
                 <div id="fxOverviewPanel" class="mx-panel">
@@ -3145,6 +3152,84 @@
             }
         }
 
+        // ── Bilan : entrées / sorties / actifs (saisie par l’admin, commissions automatiques) ──
+        var _bilan = null;
+        function _bilanEur(v) { return (Number(v) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' €'; }
+        async function loadBilan() {
+            var box = document.getElementById('bilanCols'); if (!box) return;
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/finance/ledger'); if (!r.ok) throw new Error('HTTP ' + r.status);
+                _bilan = await r.json(); _renderBilan();
+            } catch (e) { box.innerHTML = '<div style="color:#f87171;font-size:13px;">Indisponible : ' + _escHtml(e.message) + '</div>'; }
+        }
+        function _bilanLine(e) {
+            var tag = e.kind === 'asset' ? (e.cash ? ' <span class="tag tag-green">trésorerie</span>' : '') : (e.freq === 'once' ? ' <span class="tag tag-grey">une fois · ' + _escHtml(e.date || '') + '</span>' : ' <span class="tag tag-line">chaque mois</span>');
+            return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #222;">'
+                + '<div style="min-width:0;"><div style="font-size:13px;font-weight:700;color:#eee;overflow-wrap:anywhere;">' + _escHtml(e.label) + tag + '</div>' + (e.note ? '<div style="font-size:11px;color:#777;">' + _escHtml(e.note) + '</div>' : '') + '</div>'
+                + '<div style="display:flex;gap:6px;align-items:center;flex-shrink:0;"><b style="font-size:13px;color:#fff;">' + _bilanEur(e.amount) + '</b>'
+                + '<button type="button" class="todo-refresh" style="padding:4px 8px;" title="Modifier le montant" aria-label="Modifier le montant" onclick="bilanEdit(\'' + e.id + '\')"><i class="fas fa-pen"></i></button>'
+                + '<button type="button" class="todo-refresh" style="padding:4px 8px;" title="Supprimer" aria-label="Supprimer" onclick="bilanDelete(\'' + e.id + '\')"><i class="fas fa-xmark"></i></button></div></div>';
+        }
+        function _bilanForm(kind) {
+            var inp = 'background:#0a0a0a;border:1px solid #2a2a2a;border-radius:9px;color:#eee;padding:8px 10px;font-size:13px;min-width:0;';
+            var h = '<div style="margin-top:12px;padding-top:12px;border-top:1px dashed #2a2a2a;display:flex;flex-direction:column;gap:8px;">'
+                + '<input id="bl-' + kind + '-label" type="text" maxlength="120" placeholder="' + (kind === 'in' ? 'Ex. : abonnement, prestation de conseil…' : kind === 'out' ? 'Ex. : hébergement Render, base de données…' : 'Ex. : marque, code de l’application, trésorerie…') + '" style="' + inp + '">'
+                + '<div style="display:flex;gap:8px;"><input id="bl-' + kind + '-amount" type="text" inputmode="decimal" placeholder="Montant en €" style="' + inp + 'flex:1;">';
+            if (kind !== 'asset') h += '<select id="bl-' + kind + '-freq" style="' + inp + '"><option value="monthly">Chaque mois</option><option value="once">Une fois</option></select>';
+            h += '</div>';
+            if (kind === 'asset') h += '<label style="font-size:12px;color:#aaa;display:flex;gap:6px;align-items:center;"><input id="bl-asset-cash" type="checkbox"> C’est de l’argent disponible (trésorerie)</label>';
+            h += '<button type="button" class="neo-btn-yellow" onclick="bilanAdd(\'' + kind + '\')"><i class="fas fa-plus mr-2"></i>Ajouter</button></div>';
+            return h;
+        }
+        function _renderBilan() {
+            if (!_bilan) return;
+            var T = _bilan.totals, A = _bilan.auto, list = _bilan.entries || [];
+            var net = T.net_monthly, kpi = function(l, v, c, s) { return '<div style="background:#111;border:1.5px solid #252510;border-radius:14px;padding:14px;text-align:center;"><div style="font-size:11px;color:#888;font-weight:700;margin-bottom:4px;">' + l + '</div><div style="font-size:22px;font-weight:900;color:' + c + ';">' + v + '</div>' + (s ? '<div style="font-size:10px;color:#666;margin-top:4px;">' + s + '</div>' : '') + '</div>'; };
+            document.getElementById('bilanSummary').innerHTML =
+                kpi('ENTRE PAR MOIS', _bilanEur(T.in_monthly), '#22c55e', 'commissions de ce mois + vos lignes mensuelles')
+                + kpi('SORT PAR MOIS', _bilanEur(T.out_monthly), '#f59e0b', 'vos lignes « chaque mois »')
+                + kpi('RESTE PAR MOIS', (net >= 0 ? '+' : '') + _bilanEur(net), net >= 0 ? '#22c55e' : '#ef4444', net >= 0 ? 'ce qui entre couvre ce qui sort' : 'ce qui sort dépasse ce qui entre')
+                + kpi('TRÉSORERIE', _bilanEur(T.cash), '#FFD700', T.runway_months != null ? 'environ ' + T.runway_months.toLocaleString('fr-FR') + ' mois tenus au rythme actuel' : (T.cash > 0 ? 'aucune perte mensuelle : pas d’échéance' : 'à saisir dans les actifs'))
+                + kpi('VALEUR DES ACTIFS', _bilanEur(T.assets_value), '#60a5fa', 'estimations saisies par vous');
+            var by = function(k) { return list.filter(function(e) { return e.kind === k; }); };
+            var col = function(title, color, total, auto, items, kind, foot) {
+                return '<div style="background:#111;border:1.5px solid #252510;border-radius:14px;padding:16px;">'
+                    + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;"><div style="font-size:13px;font-weight:800;color:' + color + ';">' + title + '</div><b style="font-size:18px;color:#fff;">' + total + '</b></div>'
+                    + (auto || '') + items.map(_bilanLine).join('') + (items.length || auto ? '' : '<div style="font-size:12px;color:#777;padding:10px 0;">Rien pour l’instant.</div>') + (foot || '') + _bilanForm(kind) + '</div>';
+            };
+            var autoIn = '<div style="padding:8px 0;border-top:1px solid #222;font-size:13px;color:#eee;display:flex;justify-content:space-between;gap:8px;"><span>Commissions GENESIS <span class="tag tag-green">automatique</span><div style="font-size:11px;color:#777;">Depuis le ' + _escHtml(A.since) + ' : ' + _bilanEur(A.commission_total) + '</div></div></span><b>' + _bilanEur(A.commission_month) + '<div style="font-size:10px;color:#777;font-weight:400;text-align:right;">ce mois</div></b></div>';
+            var assetsFoot = '<div style="font-size:11px;color:#777;line-height:1.6;padding-top:8px;border-top:1px solid #222;">Déjà là, sans valeur chiffrée : ' + A.partners_active + ' prestataire(s) actif(s) sur ' + A.partners_total + ', ' + A.clients + ' client(s), la marque, le code. Estimez-les vous-même si vous voulez les compter.</div>';
+            document.getElementById('bilanCols').innerHTML =
+                col('CE QUI ENTRE', '#22c55e', _bilanEur(T.in_monthly) + ' /mois', autoIn, by('in'), 'in')
+                + col('CE QUI SORT', '#f59e0b', _bilanEur(T.out_monthly) + ' /mois', '', by('out'), 'out')
+                + col('CE QUE GENESIS POSSÈDE', '#60a5fa', _bilanEur(T.assets_value), '', by('asset'), 'asset', assetsFoot);
+        }
+        async function bilanAdd(kind) {
+            var g = function(s) { var el = document.getElementById('bl-' + kind + '-' + s); return el; };
+            var body = { kind: kind, label: g('label').value, amount: g('amount').value };
+            if (g('freq')) body.freq = g('freq').value;
+            if (g('cash')) body.cash = g('cash').checked;
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/finance/ledger', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+                var d = await r.json(); if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                loadBilan();
+            } catch (e) { alert(e.message); }
+        }
+        async function bilanEdit(id) {
+            var e = (_bilan.entries || []).filter(function(x) { return x.id === id; })[0]; if (!e) return;
+            var v = prompt('Nouveau montant en € pour « ' + e.label + ' » :', String(e.amount)); if (v == null) return;
+            try {
+                var r = await fetch(API_BASE_URL + '/api/admin/finance/ledger/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: v }) });
+                var d = await r.json(); if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+                loadBilan();
+            } catch (er) { alert(er.message); }
+        }
+        async function bilanDelete(id) {
+            var e = (_bilan.entries || []).filter(function(x) { return x.id === id; })[0]; if (!e) return;
+            if (!confirm('Supprimer « ' + e.label + ' » du bilan ?')) return;
+            try { var r = await fetch(API_BASE_URL + '/api/admin/finance/ledger/' + id, { method: 'DELETE' }); if (!r.ok) throw new Error('HTTP ' + r.status); loadBilan(); } catch (er) { alert(er.message); }
+        }
+
         function confirmResetCounters() {
             if (!confirm('Remettre à 0 « Commandes payées » et « Missions terminées » ?\n\nLes commandes actuelles (vos essais) ne seront plus comptées ; les prochaines le seront.\nAucune commande n’est supprimée.')) return;
             fetch(API_BASE_URL + '/api/admin/reset-counters', { method: 'POST' })
@@ -3524,9 +3609,10 @@
             return _fxCurrent || 'overview';
         }
         function setFinanceTab(tab) {
-            _fxCurrent = tab = ({ overview: 1, versements: 1, refunds: 1, methods: 1 })[tab] ? tab : 'overview';
-            _showTabPanel('financeSection', { overview: 'fxOverviewPanel', versements: 'fxVersementsPanel', refunds: 'fxRefundsPanel', methods: 'fxMethodsPanel' }, tab);
+            _fxCurrent = tab = ({ overview: 1, bilan: 1, versements: 1, refunds: 1, methods: 1 })[tab] ? tab : 'overview';
+            _showTabPanel('financeSection', { overview: 'fxOverviewPanel', bilan: 'fxBilanPanel', versements: 'fxVersementsPanel', refunds: 'fxRefundsPanel', methods: 'fxMethodsPanel' }, tab);
             _stopWiseBalanceRefresh();
+            if (tab === 'bilan') _whenDefined('loadBilan', function() { loadBilan(); });
             if (tab === 'overview' || tab === 'methods') {
                 _whenDefined('loadMarketplaceDashboard', function() { loadMarketplaceDashboard(); });
             } else if (tab === 'versements') {
