@@ -3145,6 +3145,17 @@
             }
         }
 
+        function confirmResetCounters() {
+            if (!confirm('Remettre à 0 « Commandes payées » et « Missions terminées » ?\n\nLes commandes actuelles (vos essais) ne seront plus comptées ; les prochaines le seront.\nAucune commande n’est supprimée.')) return;
+            fetch(API_BASE_URL + '/api/admin/reset-counters', { method: 'POST' })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.success) { alert('Compteurs remis à 0.'); loadDashboard(); }
+                    else alert('Erreur lors de la réinitialisation.');
+                })
+                .catch(function() { alert('Erreur réseau.'); });
+        }
+
         function confirmResetRevenue() {
             if (!confirm('Réinitialiser le revenu total à 0 ?\n\nLes paiements futurs seront comptabilisés à partir de maintenant.\nCette action ne supprime aucune donnée.')) return;
             fetch(API_BASE_URL + '/api/admin/reset-revenue', { method: 'POST' })
@@ -5030,8 +5041,10 @@
 
                 const statsHTML = '<div class="kpi"><div class="kpi-l">Clients</div><div class="kpi-v">' + stats.totalClients + '</div></div>'
                     + '<div class="kpi"><div class="kpi-l">Prestataires</div><div class="kpi-v">' + stats.totalPartners + '</div></div>'
-                    + '<div class="kpi"><div class="kpi-l">Commandes payées</div><div class="kpi-v">' + stats.depositPaid + '</div></div>'
-                    + '<div class="kpi"><div class="kpi-l">Missions terminées</div><div class="kpi-v">' + stats.fullyPaid + '</div></div>'
+                    + '<div class="kpi"><div class="kpi-l">Commandes payées</div><div class="kpi-v">' + stats.depositPaid + '</div>'
+                    + '<button type="button" class="kpi-reset" onclick="confirmResetCounters()" title="Remettre à zéro les commandes payées et les missions terminées" aria-label="Remettre à zéro les commandes payées et les missions terminées"><i class="fas fa-rotate-left"></i></button></div>'
+                    + '<div class="kpi"><div class="kpi-l">Missions terminées</div><div class="kpi-v">' + stats.fullyPaid + '</div>'
+                    + '<button type="button" class="kpi-reset" onclick="confirmResetCounters()" title="Remettre à zéro les commandes payées et les missions terminées" aria-label="Remettre à zéro les commandes payées et les missions terminées"><i class="fas fa-rotate-left"></i></button></div>'
                     + '<div class="kpi"><div class="kpi-l">Revenu total</div><div class="kpi-v is-gold">' + stats.totalRevenue + ' €</div>'
                     + '<button type="button" class="kpi-reset" onclick="confirmResetRevenue()" title="Réinitialiser le revenu total" aria-label="Réinitialiser le revenu total"><i class="fas fa-rotate-left"></i></button></div>';
 

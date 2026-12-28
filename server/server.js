@@ -12578,6 +12578,9 @@ app.get('/api/admin/stats', function(req, res) {
         var totalRevenue = Math.round(Math.max(0, grossRevenue - (settings.revenue_offset || 0)) * 100) / 100;
 
         // Commandes payées = au moins un paiement encaissé (1x ou acompte 2x), hors annulées
+        // « Remise à zéro » des compteurs (admin) : les commandes comptées à ce moment-là (essais) restent exclues, les nouvelles comptent.
+        var _skip = {}; (settings.stats_excluded_order_ids || []).forEach(function(i) { _skip[i] = true; });
+        orders = orders.filter(function(o) { return !_skip[o.id]; });
         var paidOrders = orders.filter(function(o) {
             return o.deposit_paid === true && o.status !== 'cancelled' && o.status !== 'refunded';
         });
@@ -12594,6 +12597,7 @@ app.get('/api/admin/stats', function(req, res) {
             fullyPaid: fullyPaidOrders.length,
             totalOrders: orders.length,
             totalRevenue: totalRevenue,
+            counters_reset_at: settings.stats_reset_at || null,
             unreadMessages: messages.filter(function(m) { return m.status === 'unread'; }).length,
             totalMessages: messages.length,
             totalPartners: partners.length
@@ -12602,6 +12606,22 @@ app.get('/api/admin/stats', function(req, res) {
         console.error('[ADMIN] Erreur GET /api/admin/stats:', e);
         res.status(500).json({ error: 'Erreur serveur', detail: e.message });
     }
+});
+
+// Remise à zéro de « Commandes payées » et « Missions terminées » : n'efface aucune commande, les exclut seulement du compteur.
+app.post('/api/admin/reset-counters', function(req, res) {
+    try {
+        var orders = loadOrders(), settings = loadSettings(), ids = {};
+        (settings.stats_excluded_order_ids || []).forEach(function(i) { ids[i] = true; });
+        orders.forEach(function(o) {
+            if (!o || !o.id || o.status === 'cancelled' || o.status === 'refunded') return;
+            if (o.deposit_paid === true || o.balance_paid === true) ids[o.id] = true;
+        });
+        settings.stats_excluded_order_ids = Object.keys(ids);
+        settings.stats_reset_at = new Date().toISOString();
+        saveSettings(settings);
+        res.json({ success: true, excluded: settings.stats_excluded_order_ids.length, reset_at: settings.stats_reset_at });
+    } catch (e) { console.error('[ADMIN] reset-counters:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
 });
 
 /**
