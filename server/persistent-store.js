@@ -243,7 +243,10 @@ async function _readCollection(collName) {
 async function _writeBatch(collName, data) {
     var collection = db.collection(collName);
     var batch = _newBatchId();
-    var docs = (data || []).map(function(item) { return Object.assign({}, item, { __fa_b: batch }); });
+    // Collection stockée comme UN objet (ex. « settings ») : un seul document marqué __fa_single (relu en objet au redémarrage).
+    // Avant le 2026-12-28, `data.map` plantait sur un objet : les réglages (dont la remise à zéro du revenu) n'étaient jamais sauvegardés.
+    var list = Array.isArray(data) ? data : (data && typeof data === 'object' ? [Object.assign({ __fa_single: true }, data)] : []);
+    var docs = list.map(function(item) { return Object.assign({}, item, { __fa_b: batch }); });
     if (docs.length > 0) await collection.insertMany(docs);
     await collection.insertOne({ __fa_commit: true, __fa_b: batch, n: docs.length });
     await collection.deleteMany({ __fa_b: { $ne: batch } });
@@ -279,7 +282,9 @@ async function restoreAllFromCloud(dataDir) {
                     }
                 }
                 if (r.docs.length > 0 || r.known) {
-                    if (r.docs.length > 0 || r.rawCount > 0) fs.writeFileSync(filePath, JSON.stringify(r.docs, null, 2), 'utf8');
+                    var _out = r.docs;
+                    if (_out.length === 1 && _out[0] && _out[0].__fa_single) { _out = Object.assign({}, _out[0]); delete _out.__fa_single; }
+                    if (r.docs.length > 0 || r.rawCount > 0) fs.writeFileSync(filePath, JSON.stringify(_out, null, 2), 'utf8');
                     if (r.docs.length > 0) { console.log('[PERSISTENT-STORE] Restauré ' + collName + ': ' + r.docs.length + ' documents' + (from === 'backup' ? ' (sauvegarde)' : '')); restored++; }
                 }
                 _lastCount[collName] = r.docs.length;
@@ -383,7 +388,7 @@ async function _doPersist(collectionName, data) {
             console.error('[PERSISTENT-STORE] Écriture de ' + collectionName + ' REFUSÉE : sa restauration a échoué au démarrage (' + _restoreFailed[collectionName] + '), MongoDB n\'est pas écrasé.');
             return false;
         }
-        var n = (data && data.length) || 0;
+        var n = Array.isArray(data) ? data.length : (data && typeof data === 'object' ? 1 : 0);
         if (n === 0 && PROTECTED.indexOf(collectionName) !== -1 && (_lastCount[collectionName] || 0) >= PROTECTED_MIN) {
             console.error('[PERSISTENT-STORE] Écriture de ' + collectionName + ' REFUSÉE : liste vide alors que MongoDB en contient ' + _lastCount[collectionName] + ' (protection contre l\'effacement).');
             return false;

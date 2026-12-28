@@ -12575,7 +12575,7 @@ app.get('/api/admin/stats', function(req, res) {
             return sum + revenue;
         }, 0);
 
-        var totalRevenue = Math.max(0, grossRevenue - (settings.revenue_offset || 0));
+        var totalRevenue = Math.round(Math.max(0, grossRevenue - (settings.revenue_offset || 0)) * 100) / 100;
 
         // Commandes payées = au moins un paiement encaissé (1x ou acompte 2x), hors annulées
         var paidOrders = orders.filter(function(o) {
