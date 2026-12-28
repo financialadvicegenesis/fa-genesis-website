@@ -12148,6 +12148,8 @@ app.delete('/api/admin/assistants/conversations/:id', function(req, res) {
     _saveAdminConvs(list); res.json({ ok: true });
 });
 // ── Veille mondiale (technologie, économie, finance) : briefing généré en tâche de fond avec la recherche web ──
+// Tâches IA de fond (veille, cours) : vivent dans la mémoire du processus. Une tâche « en cours » lancée AVANT ce démarrage est morte (redéploiement / redémarrage de Render) : on la déclare interrompue tout de suite, pas après 12-15 min.
+var _TASKS_BOOT_AT = Date.now() - 2000;
 var ADMIN_WATCH_FILE = path.join(DATA_DIR, 'admin_watch.json');
 function _loadWatch() { try { if (fs.existsSync(ADMIN_WATCH_FILE)) { var j = JSON.parse(fs.readFileSync(ADMIN_WATCH_FILE, 'utf8')); if (Array.isArray(j)) return j; } } catch (e) {} return []; }
 function _saveWatch(list) {
@@ -12160,7 +12162,7 @@ function _watchView(w) { return w ? { id: w.id, status: w.status, created_at: w.
 app.get('/api/admin/watch', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
     var list = _loadWatch(), now = Date.now(), changed = false;
-    list.forEach(function(w) { if (w.status === 'running' && now - Date.parse(w.created_at) > 12 * 60000) { w.status = 'error'; w.error = 'Le briefing a été interrompu (redémarrage du serveur ou délai dépassé). Relancez-le.'; w.finished_at = new Date().toISOString(); changed = true; } });
+    list.forEach(function(w) { if (w.status === 'running' && (now - Date.parse(w.created_at) > 12 * 60000 || Date.parse(w.created_at) < _TASKS_BOOT_AT)) { w.status = 'error'; w.error = 'Le briefing a été interrompu (redémarrage du serveur ou délai dépassé). Relancez-le.'; w.finished_at = new Date().toISOString(); changed = true; } });
     if (changed) _saveWatch(list);
     var running = list.filter(function(w) { return w.status === 'running'; })[0] || null, last = list.length ? list[list.length - 1] : null;
     res.set('Cache-Control', 'no-store');
@@ -12208,7 +12210,7 @@ function _saveLessons(list) {
 }
 function _lessonsFixStale(list) {
     var now = Date.now(), ch = false;
-    list.forEach(function(r) { if (r.status === 'running' && now - Date.parse(r.started_at) > 15 * 60000) { r.status = r.content ? 'done' : 'error'; r.error = 'La rédaction a été interrompue (redémarrage du serveur ou délai dépassé). Relancez-la.'; ch = true; } });
+    list.forEach(function(r) { if (r.status === 'running' && (now - Date.parse(r.started_at) > 15 * 60000 || Date.parse(r.started_at) < _TASKS_BOOT_AT)) { r.status = r.content ? 'done' : 'error'; r.error = 'La rédaction a été interrompue (redémarrage du serveur ou délai dépassé). Relancez-la.'; ch = true; } });
     if (ch) _saveLessons(list);
     return list;
 }
