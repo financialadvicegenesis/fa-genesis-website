@@ -19818,7 +19818,7 @@ function cleanupPartnerContactCities() {
 }
 
 function partnerIsListed(p) {
-    return !!p && p.accountStatus === 'active' && !PartnerVerif.isHiddenForVerification(p) && !Commission.pausedForTerms(p) && !Showcase.isShowcasePartner(p);
+    return !!p && p.accountStatus === 'active' && !PartnerVerif.isHiddenForVerification(p) && !Commission.pausedForTerms(p) && !contractIsExpired(p) && !Showcase.isShowcasePartner(p);
 }
 
 function _verifLocked(v) { return !!v && (v.status === 'submitted' || v.status === 'verified'); }
@@ -20162,6 +20162,35 @@ app.post('/api/admin/partners/profile-reminder', async function(req, res) {
         res.status(500).json({ error: 'Erreur serveur' });
     }
 });
+// ── Contrat de partenariat à durée déterminée (v9, 2026-12-29) : renouvellement et fermeture temporaire ──
+// Un contrat v9 dure un an à partir de sa signature (`contract_expires_at`). 30 jours avant : notification qui propose le
+// renouvellement ; à l'échéance sans renouvellement : `contract_expired_at` → compte FERMÉ TEMPORAIREMENT (invisible des clients,
+// plus de nouvelle mission : partnerIsListed), mais connexion, missions déjà acceptées, Wallet et retraits restent possibles ;
+// la signature du contrat en vigueur (POST /api/partner/contract/sign avec renew:true) rouvre le compte. Contrats v4 à v7 : sans échéance.
+var CONTRACT_RENEWAL_NOTICE_DAYS = 30;
+function contractIsExpired(p) { return !!(p && p.contract_expired_at); }
+function checkPartnerContractExpiry() {
+    try {
+        var partners = loadPartners(), now = Date.now(), changed = false;
+        partners.forEach(function(p) {
+            if (!p || !p.email || p.is_test || p.deleted || !p.contract_expires_at || p.accountStatus === 'deactivated') return;
+            var end = Date.parse(p.contract_expires_at); if (isNaN(end)) return;
+            var endTxt = new Date(end).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', year: 'numeric' });
+            if (now >= end && !p.contract_expired_at) {
+                p.contract_expired_at = new Date(now).toISOString(); changed = true;
+                notifyUser(p.email, 'partner', 'contrat-echeance', 'Votre contrat est arrivé à son terme',
+                    'Votre contrat de partenariat s’est terminé le ' + endTxt + ' : votre compte est fermé temporairement et n’est plus visible des clients. Renouvelez votre contrat pour le rouvrir quand vous voulez.', '/app.html#partner:contract-renew');
+            } else if (now < end && end - now <= CONTRACT_RENEWAL_NOTICE_DAYS * 86400000 && !p.contract_renewal_notice_at) {
+                p.contract_renewal_notice_at = new Date(now).toISOString(); changed = true;
+                notifyUser(p.email, 'partner', 'contrat-renouvellement', 'Renouvelez votre contrat de partenariat',
+                    'Votre contrat se termine le ' + endTxt + '. Renouvelez-le dès maintenant pour un an de plus : sans renouvellement, votre compte sera fermé temporairement.', '/app.html#partner:contract-renew');
+            }
+        });
+        if (changed) savePartners(partners);
+    } catch (e) { console.error('[CONTRAT] échéances:', e.message); }
+}
+setTimeout(function() { checkPartnerContractExpiry(); }, 270000);
+setInterval(function() { checkPartnerContractExpiry(); }, 60 * 60 * 1000);
 setTimeout(function() { checkPartnerProfileReminders(); }, 240000);
 setInterval(function() { checkPartnerProfileReminders(); }, 60 * 60 * 1000);
 
@@ -27398,11 +27427,17 @@ app.post('/api/partner/contract/sign', authenticatePartner, function(req, res) {
                 return { badge: k.charAt(0).toUpperCase() + k.slice(1) };
             });
 
-        var signVersion = contractService.partnershipVersionFor(partner);
+        // Renouvellement (contrat v9 à durée déterminée) : possible dans les 30 jours avant l'échéance ou une fois le compte fermé temporairement.
+        var renew = req.body.renew === true;
+        if (renew) {
+            var _endT = Date.parse(partner.contract_expires_at || '');
+            if (isNaN(_endT) || (_endT - Date.now() > CONTRACT_RENEWAL_NOTICE_DAYS * 86400000)) return res.status(409).json({ error: 'Votre contrat n’est pas encore renouvelable : le renouvellement s’ouvre 30 jours avant son échéance.' });
+        }
+        var signVersion = renew ? contractService.PARTNERSHIP_VERSION : contractService.partnershipVersionFor(partner);
 
         // Créer l'enregistrement dans contracts.json
         var contracts = contractService.loadContracts();
-        var existing = contracts.find(function(c) { return c.type === 'partnership' && c.partner_id === partner.id && c.status === 'signed'; });
+        var existing = renew ? null : contracts.find(function(c) { return c.type === 'partnership' && c.partner_id === partner.id && c.status === 'signed'; });
         var contractId = existing ? existing.id : ('CTR-PRTN-' + uuidv4().split('-')[0].toUpperCase());
         var contractRecord = {
             id: contractId,
@@ -27421,10 +27456,18 @@ app.post('/api/partner/contract/sign', authenticatePartner, function(req, res) {
             badge_table: badgeTableSnapshot,
             commission_rates: Commission.rates(),
             contract_version: signVersion,
-            events: [{ type: 'signed', at: now, ip: signIp, detail: 'Signature partenaire' }],
+            events: [{ type: 'signed', at: now, ip: signIp, detail: renew ? 'Renouvellement du contrat' : 'Signature partenaire' }],
             created_at: now,
             updated_at: now
         };
+        // Durée déterminée (v9) : un an à compter de la signature ; un renouvellement signé avant l'échéance prend effet à cette échéance.
+        if (contractService.versionHasTerm(signVersion)) {
+            var _start = (renew && Date.parse(partner.contract_expires_at || '') > Date.now()) ? partner.contract_expires_at : now;
+            contractRecord.starts_at = _start;
+            contractRecord.expires_at = contractService.contractEndDate(_start);
+            contractRecord.partner_registration = contractService.partnerRegistrationNumber(partner) || null;
+            contractRecord.genesis_siret = contractService.GENESIS_SIRET;
+        }
         if (existing) {
             contracts[contracts.indexOf(existing)] = contractRecord;
         } else {
@@ -27439,9 +27482,15 @@ app.post('/api/partner/contract/sign', authenticatePartner, function(req, res) {
         partners[idx].contract_version = signVersion;
         partners[idx].contract_commission_rates = Commission.rates();
         // Contrat v8 signé = nouveau barème accepté (les contrats v4 à v7 disent « commission fixe de 5 % »).
-        if (['v4-2026', 'v5-2026', 'v6-2026', 'v7-2026'].indexOf(signVersion) === -1) {
+        if (['v4-2026', 'v5-2026', 'v6-2026', 'v7-2026', 'v9-2026'].indexOf(signVersion) === -1) {
             partners[idx].commission_terms_accepted_at = now;
             partners[idx].commission_terms_version = signVersion;
+        }
+        if (contractRecord.expires_at) {
+            partners[idx].contract_starts_at = contractRecord.starts_at;
+            partners[idx].contract_expires_at = contractRecord.expires_at;
+            partners[idx].contract_expired_at = null;       // compte rouvert
+            partners[idx].contract_renewal_notice_at = null;
         }
         partners[idx].contract_signature_ip = signIp;
         partners[idx].contract_id = contractId;
@@ -27455,7 +27504,7 @@ app.post('/api/partner/contract/sign', authenticatePartner, function(req, res) {
             '/app.html#partner:contract:' + contractId);
 
         console.log('[CONTRACT] Signature electronique partenariat:', partner.email, '(' + contractId + ')');
-        res.json({ success: true, contract_signed: true, contract_signed_at: now, contract_version: signVersion, contract_id: contractId });
+        res.json({ success: true, contract_signed: true, contract_signed_at: now, contract_version: signVersion, contract_id: contractId, contract_expires_at: contractRecord.expires_at || null, renewed: renew });
     } catch(e) {
         console.error('[CONTRACT] Erreur signature:', e);
         res.status(500).json({ error: 'Erreur serveur' });
@@ -29294,13 +29343,24 @@ app.get('/api/partner/contract/partnership', authenticatePartner, function(req, 
         var partner = req.partner;
         var lang = getUserLanguage(req.partner.email, 'partner');
         // ?version=v8-2026 : le contrat complet du nouveau barème, à lire avant de l'accepter (jamais signé par cet appel)
-        var _readPartner = (req.query && req.query.version === 'v8-2026') ? Object.assign({}, partner, { contract_signed: false }) : partner;
+        var _readPartner = (req.query && (req.query.version === 'v8-2026' || req.query.renew === '1')) ? Object.assign({}, partner, { contract_signed: false }) : partner;
         var html = contractService.generatePartnershipContractHtml(_readPartner, _contractBadgeTable(), lang);
         res.json({ html: html, already_signed: partner.contract_signed === true, contract_version: contractService.partnershipVersionFor(partner) });
     } catch(e) {
         console.error('[CONTRACT] Erreur génération contrat partenariat:', e);
         res.status(500).json({ error: 'Erreur serveur' });
     }
+});
+
+// Échéance du contrat à durée déterminée (v9) pour l'accueil prestataire : bandeau « Renouvelez votre contrat » / « compte fermé temporairement ».
+app.get('/api/partner/contract/status', authenticatePartner, function(req, res) {
+    try {
+        var p = req.partner, end = Date.parse(p.contract_expires_at || '');
+        var days = isNaN(end) ? null : Math.ceil((end - Date.now()) / 86400000);
+        res.set('Cache-Control', 'no-store');
+        res.json({ success: true, has_term: !isNaN(end), version: p.contract_version || null, signed_at: p.contract_signed_at || null, expires_at: isNaN(end) ? null : p.contract_expires_at,
+            days_left: days, expired: contractIsExpired(p), renewable: !isNaN(end) && days !== null && days <= CONTRACT_RENEWAL_NOTICE_DAYS });
+    } catch (e) { res.status(500).json({ success: false, error: 'Erreur serveur' }); }
 });
 
 // ── Nouveau barème de commission (2026-12-21) : annonce, acceptation, suivi admin ──

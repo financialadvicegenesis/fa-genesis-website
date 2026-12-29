@@ -208,7 +208,7 @@ var PARTNERSHIP_CLAUSES = [
 // signé garde sa version (PARTNERSHIP_CLAUSES ci-dessus, à ne plus modifier).
 // 2026-12-22 : le barème par type de client (v8) est abandonné avant son entrée en vigueur ; les nouveaux prestataires signent
 // de nouveau la v7 (commission fixe de 5 %). La v8 reste lisible pour ceux qui l'avaient déjà signée.
-var PARTNERSHIP_VERSION = 'v7-2026';
+var PARTNERSHIP_VERSION = 'v9-2026';
 var PARTNERSHIP_V5_BODIES = {
     fonctionnement: "FA GENESIS est une plateforme de mise en relation entre des professionnels indépendants (prestataires) et des clients (particuliers, étudiants, entreprises). GENESIS agit en qualité d'intermédiaire de confiance et de gestionnaire des paiements. Le système GENESIS SAFE™ sécurise les paiements effectués sur la plateforme, selon le mode de paiement de chaque prestation, dans les conditions de l’Article 7. Le Prestataire reste juridiquement un professionnel indépendant ; aucun lien de subordination n'existe entre lui et GENESIS.",
     genesis_safe: "Les paiements des clients sont sécurisés par GENESIS SAFE™. Le moment du versement au Prestataire dépend du mode de paiement de la prestation : (1) paiement en une fois : la somme est conservée par GENESIS SAFE™ jusqu’à la validation de la livraison par le client, ou jusqu’à l’expiration d’un délai de 7 jours sans contestation après la déclaration de fin de prestation ; (2) acompte et solde : l’acompte est versé au Prestataire dès qu’il accepte la mission ; le solde est conservé jusqu’à la validation de la livraison, dans les mêmes conditions ; (3) paiement en plusieurs fois : chaque échéance est versée au Prestataire dès son règlement par le client. Pour une réservation de coworking, la validation du code d’arrivée déclenche le versement. Tant que le client n’a pas validé la prestation, il peut annuler sa commande et être remboursé. Les sommes déjà versées au Prestataire pour cette commande, acompte et échéances compris, sont alors reprises sur son Wallet GENESIS. En cas de litige non résolu par la médiation interne, GENESIS peut décider d’un remboursement partiel ou total au client. Le Prestataire accepte ce mécanisme comme condition d’utilisation de la plateforme.",
@@ -233,6 +233,34 @@ var PARTNERSHIP_V8_ART3 = "En contrepartie de l'accès à la plateforme, de la g
 var PARTNERSHIP_CLAUSES_V8 = PARTNERSHIP_CLAUSES_V7.map(function(c) {
     return c.id === 'commission' ? { id: c.id, title: c.title, body: PARTNERSHIP_V8_ART3 } : c;
 });
+
+// v9 (2026-12-29, À FAIRE VALIDER PAR UN AVOCAT) = v7 (commission fixe de 5 %) + durée déterminée d'un an à compter de la
+// signature, renouvellement sur demande, compte fermé temporairement sans renouvellement. Nouveaux prestataires et renouvellements
+// seulement : les contrats v4 à v7 déjà signés restent à durée indéterminée.
+var GENESIS_SIRET = '941 794 034 00012';
+var CONTRACT_TERM_MONTHS = 12;
+var PARTNERSHIP_V9_ART1 = "Le présent contrat définit les conditions dans lesquelles le Prestataire propose ses services sur la plateforme FA GENESIS, en contrepartie d'une commission prélevée sur chaque prestation réalisée. Il régit la relation commerciale entre les parties pour une durée déterminée d'un (1) an à compter de la date de sa signature électronique, dans les conditions de l'Article 11.";
+var PARTNERSHIP_V9_ART11 = "Le présent contrat est conclu pour une durée déterminée d'un (1) an, à compter de la date de sa signature électronique par le Prestataire. Il prend fin à la date anniversaire de cette signature (par exemple : un contrat signé le 29 décembre 2026 prend fin le 29 décembre 2027). Avant cette date, GENESIS propose au Prestataire de le renouveler. Le renouvellement n'est jamais automatique : il suppose que le Prestataire le demande en signant de nouveau le contrat de partenariat en vigueur, pour une nouvelle durée d'un (1) an. Un renouvellement signé avant la date d'échéance prend effet à cette date ; un contrat renouvelé après son échéance prend effet à la date de la nouvelle signature. Si le Prestataire ne renouvelle pas son contrat à l'échéance, son compte est fermé temporairement : son profil et ses prestations ne sont plus visibles des clients et il ne peut plus recevoir de nouvelles missions. Les missions déjà acceptées sont menées à leur terme et les sommes dues au Prestataire lui sont versées dans les conditions des Articles 7 et 8. Ses données sont conservées pendant la fermeture temporaire, et le Prestataire peut à tout moment rouvrir son compte en signant le contrat en vigueur. Avant l'échéance, chacune des parties peut résilier le contrat avec un préavis de 15 jours calendaires, sous réserve de l'achèvement de toutes les missions en cours. GENESIS se réserve le droit de résilier immédiatement le contrat en cas de manquement grave aux obligations du Prestataire, notamment en cas de fraude, de violation répétée des règles de la plateforme ou de comportement préjudiciable envers les clients.";
+var PARTNERSHIP_CLAUSES_V9 = PARTNERSHIP_CLAUSES_V7.map(function(c) {
+    if (c.id === 'objet') return { id: c.id, title: c.title, body: PARTNERSHIP_V9_ART1 };
+    if (c.id === 'resiliation') return { id: c.id, title: c.title, body: PARTNERSHIP_V9_ART11 };
+    return c;
+});
+// Date de fin d'un contrat signé à `signedAtIso` : même jour du calendrier, un an plus tard (29 février → 28 février).
+function contractEndDate(signedAtIso) {
+    var d = new Date(signedAtIso), y = d.getUTCFullYear() + CONTRACT_TERM_MONTHS / 12, m = d.getUTCMonth(), day = d.getUTCDate();
+    var end = new Date(Date.UTC(y, m, day, d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()));
+    if (end.getUTCMonth() !== m) end = new Date(Date.UTC(y, m + 1, 0, d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()));
+    return end.toISOString();
+}
+function versionHasTerm(version) { return version === 'v9-2026'; }
+function partnerRegistrationNumber(p) {
+    var v = (p && p.verification) || {};
+    var s = String(v.siret || (p && p.siret) || '').replace(/\D/g, '');
+    if (s.length === 14) return 'SIRET ' + s.replace(/^(\d{3})(\d{3})(\d{3})(\d{5})$/, '$1 $2 $3 $4');
+    var reg = String(v.registration_number || '').replace(/[<>]/g, '').trim();
+    return reg ? ('N° d’immatriculation ' + reg) : '';
+}
 // Encadré « Commission » du contrat : v4 à v7 = taux fixe de 5 % (figé), v8 = selon le type de client.
 var LEGACY_FLAT_COMMISSION_PCT = 5;
 function commissionBlockText(version) {
@@ -247,6 +275,7 @@ function partnershipVersionFor(partner) {
     return partner && partner.contract_signed ? (partner.contract_version || 'v4-2026') : PARTNERSHIP_VERSION;
 }
 function partnershipClauses(version) {
+    if (version === 'v9-2026') return PARTNERSHIP_CLAUSES_V9;
     if (version === 'v8-2026') return PARTNERSHIP_CLAUSES_V8;
     if (version === 'v7-2026') return PARTNERSHIP_CLAUSES_V7;
     if (version === 'v6-2026') return PARTNERSHIP_CLAUSES_V6;
@@ -313,6 +342,7 @@ function generatePartnershipContractHtml(partner, badgeTable, lang) {
     var _ctrVersion = partnershipVersionFor(partner);
     var _blockV8 = commissionBlockText(_ctrVersion);
     var standardRate = LEGACY_FLAT_COMMISSION_PCT;
+    var _withTerm = versionHasTerm(_ctrVersion), _ptnrReg = _withTerm ? partnerRegistrationNumber(partner) : '';
 
     var clausesHtml = partnershipClauses(partnershipVersionFor(partner)).map(function(c) {
         return '<div class="clause">' +
@@ -323,9 +353,9 @@ function generatePartnershipContractHtml(partner, badgeTable, lang) {
 
     return _wrapContractHtml(contractId, dateStr, translateServerText('CONTRAT DE PARTENARIAT', lang), [
         '<div class="parties-block">',
-            '<div class="party"><span class="party-label">FA GENESIS</span><br><span class="party-sub">' + translateServerText('Plateforme de services créatifs et professionnels', lang) + '</span><br><span class="party-role">' + translateServerText('ci-après désignée ', lang) + '<strong>« GENESIS »</strong></span></div>',
+            '<div class="party"><span class="party-label">FA GENESIS</span><br><span class="party-sub">' + translateServerText('Plateforme de services créatifs et professionnels', lang) + '</span><br>' + (_withTerm ? '<span class="party-sub">SIRET ' + GENESIS_SIRET + '</span><br>' : '') + '<span class="party-role">' + translateServerText('ci-après désignée ', lang) + '<strong>« GENESIS »</strong></span></div>',
             '<div class="party-and">' + translateServerText('ET', lang) + '</div>',
-            '<div class="party"><span class="party-label">' + _esc(partnerName) + '</span><br><span class="party-sub">' + _esc(partnerType) + _esc(partnerCompany) + ' — ' + _esc(partnerCountry) + '</span><br><span class="party-role">' + translateServerText('ci-après désigné(e) ', lang) + '<strong>« le Prestataire »</strong></span></div>',
+            '<div class="party"><span class="party-label">' + _esc(partnerName) + '</span><br><span class="party-sub">' + _esc(partnerType) + _esc(partnerCompany) + ' — ' + _esc(partnerCountry) + '</span><br>' + (_withTerm ? '<span class="party-sub">' + (_ptnrReg ? _esc(_ptnrReg) : translateServerText('Numéro d’immatriculation : à compléter dans votre dossier de vérification', lang)) + '</span><br>' : '') + '<span class="party-role">' + translateServerText('ci-après désigné(e) ', lang) + '<strong>« le Prestataire »</strong></span></div>',
         '</div>',
         '<div class="commission-block">',
             '<h3 class="section-title"><i class="fas fa-percentage" style="color:#e74c3c;margin-right:8px;"></i>' + translateServerText('Commission GENESIS', lang) + '</h3>',
@@ -577,9 +607,14 @@ function generatePdfBuffer(contract, lang, callback) {
         if (isPartnership) {
             doc.fontSize(10).font('Helvetica-Bold').text('FA GENESIS', { continued: true });
             doc.font('Helvetica').text(T(' (ci-après « GENESIS »)'));
+            if (versionHasTerm(contract.contract_version)) doc.font('Helvetica').text('SIRET ' + GENESIS_SIRET);
             doc.moveDown(0.3);
             doc.font('Helvetica-Bold').text((contract.partner_name || '') + (contract.partner_company ? ' — ' + contract.partner_company : ''), { continued: true });
             doc.font('Helvetica').text(' — ' + (contract.partner_type || '') + T(' (ci-après « le Prestataire »)'));
+            if (versionHasTerm(contract.contract_version)) {
+                if (contract.partner_registration) doc.font('Helvetica').text(contract.partner_registration);
+                if (contract.expires_at) doc.font('Helvetica-Bold').text(T('Contrat conclu pour un an : du ') + signedAt + T(' au ') + _formatSignedAt(contract.expires_at, contract.partner_country));
+            }
         } else {
             doc.fontSize(10).font('Helvetica-Bold').text(contract.partner_name || '', { continued: true });
             doc.font('Helvetica').text(' — ' + (contract.partner_type || '') + T(' (ci-après « le Prestataire »)'));
@@ -749,6 +784,10 @@ module.exports = {
     PARTNERSHIP_VERSION,
     partnershipVersionFor,
     partnershipClauses,
+    contractEndDate,
+    versionHasTerm,
+    partnerRegistrationNumber,
+    GENESIS_SIRET,
     generateServiceContractHtml,
     translateText: translateServerText,
     generatePdfBuffer,

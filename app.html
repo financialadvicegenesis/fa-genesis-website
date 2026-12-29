@@ -2862,7 +2862,7 @@ body.jt-on .jeremie-think-layer{opacity:1;}
 <script src="app-i18n.js?v=20261018c"></script>
 <script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient chargés à chaque
    ouverture de l'app (web et applis natives). Changer de langue recharge la page (AppI18n.setAppLanguage). */
-(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261229a"><\/script>');})();</script>
+(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261229b"><\/script>');})();</script>
 <!-- Détecteur de liens externes / coordonnées : MÊME fichier que le serveur (server/link-guard.js),
      pour que l'app refuse exactement ce que le serveur refuse. Facultatif côté app : s'il ne
      charge pas, le serveur bloque quand même (voir les gardes `window.LinkGuard`). -->
@@ -3680,6 +3680,7 @@ function _genesisVersionFooter(){
             <div style="font-family:'Unbounded',sans-serif;font-size:11px;font-weight:900;color:#FFD700;letter-spacing:.5px;white-space:nowrap;">CONTRAT DE PARTENARIAT</div>
             <div style="font-size:10px;color:#666;margin-top:1px;">Étape obligatoire — lisez et signez avant de continuer</div>
           </div>
+          <button type="button" id="ptnr-contract-later" onclick="_ptnrContractLater()" style="display:none;margin-left:auto;background:none;border:1px solid #333;border-radius:20px;color:#999;font-size:11px;font-weight:700;padding:6px 12px;cursor:pointer;font-family:inherit;">Plus tard</button>
         </div>
 
         <!-- Banner info -->
@@ -3853,6 +3854,7 @@ function _genesisVersionFooter(){
 
         <!-- Nouvelle commission selon le client (préavis + acceptation du contrat v8, 2026-12-21) -->
         <div id="ptnr-comm-bar" style="display:none;background:rgba(255,215,0,.07);border:1px solid rgba(255,215,0,.35);border-radius:14px;padding:14px 16px;margin:0 0 12px;"></div>
+        <div id="ptnr-contract-renew-bar" style="display:none;background:rgba(255,215,0,.07);border:1px solid rgba(255,215,0,.35);border-radius:14px;padding:14px 16px;margin:0 0 12px;"></div>
 
         <!-- Push notification bar (shown if not subscribed) -->
         <div class="ptnr-notif-bar" id="ptnr-notif-bar" style="display:none;">
@@ -17917,6 +17919,37 @@ function _scopeContractHtml(html, scopeSel){
   }catch(e){ return String(html || ''); }
 }
 
+// ── Contrat à durée déterminée : renouvellement (2026-12-29) ──
+var _ptnrContractStatus = null, _ptnrRenewMode = false;
+function _ptnrLoadContractStatus(){
+  _ptnrFetch('/api/partner/contract/status').then(function(d){
+    if(d && d.success){ _ptnrContractStatus = d; _ptnrRenderContractBar(); }
+  }).catch(function(){});
+}
+function _ptnrRenderContractBar(){
+  var bar = document.getElementById('ptnr-contract-renew-bar'), s = _ptnrContractStatus;
+  if(!bar) return;
+  if(!s || !s.has_term || (!s.expired && !s.renewable)){ bar.style.display = 'none'; bar.innerHTML = ''; return; }
+  var d = new Date(s.expires_at).toLocaleDateString('fr-FR', {day:'numeric', month:'long', year:'numeric'});
+  var title = s.expired ? _tr('Votre compte est fermé temporairement') : _tr('Renouvelez votre contrat de partenariat');
+  var line1 = (s.expired ? _tr('Votre contrat s’est terminé le') : _tr('Votre contrat se termine le')) + ' <span data-i18n-skip>' + _escHtml(d) + '</span>.';
+  var line2 = s.expired ? _tr('Vous n’apparaissez plus aux clients et ne recevez plus de nouvelles missions. Renouvelez votre contrat pour rouvrir votre compte.') : _tr('Renouvelez-le pour un an de plus : sans renouvellement, votre compte sera fermé temporairement.');
+  bar.innerHTML = '<div style="font-weight:800;color:' + (s.expired ? '#f59e0b' : 'var(--yellow)') + ';font-size:14px;margin-bottom:6px;"><i class="fa-solid fa-file-contract" style="margin-right:6px;"></i>' + title + '</div>'
+    + '<div style="font-size:13px;color:#ddd;line-height:1.5;margin-bottom:4px;">' + line1 + '</div>'
+    + '<div style="font-size:12px;color:#bbb;line-height:1.5;margin-bottom:10px;">' + line2 + '</div>'
+    + '<button type="button" class="ptnr-notif-btn" onclick="_ptnrRenewContract()">' + _tr('Renouveler mon contrat') + '</button>';
+  bar.style.display = 'block';
+}
+function _ptnrRenewContract(){
+  _ptnrRenewMode = true;
+  _ptnrShowPartnershipContract();
+  var later = document.getElementById('ptnr-contract-later'); if(later) later.style.display = '';
+}
+function _ptnrContractLater(){
+  var overlay = document.getElementById('ptnr-contract-overlay'); if(overlay) overlay.style.display = 'none';
+  _ptnrRenewMode = false;
+}
+
 function _ptnrShowPartnershipContract() {
   var overlay = document.getElementById('ptnr-contract-overlay');
   if (!overlay) { _ptnrShowDash(); if(!_ptnrApplyPendingNotifTarget()) _ptnrNav('home'); return; }
@@ -17934,7 +17967,7 @@ function _ptnrShowPartnershipContract() {
   setTimeout(_ptnrInitContractCanvas, 150);
   // Fetch contract HTML
   var body = document.getElementById('ptnr-contract-body');
-  _ptnrFetch('/api/partner/contract/partnership').then(function(data) {
+  _ptnrFetch('/api/partner/contract/partnership' + (_ptnrRenewMode ? '?renew=1' : '')).then(function(data) {
     if (body) body.innerHTML = data.html ? _scopeContractHtml(data.html, '#ptnr-contract-body') : '<p style="padding:20px;color:#e44;">Impossible de charger le contrat.</p>';
   }).catch(function() {
     if (body) body.innerHTML = '<p style="padding:20px;color:#e44;">Erreur de chargement du contrat. Vérifiez votre connexion et rechargez.</p>';
@@ -17999,8 +18032,17 @@ function _ptnrSignPartnershipContract() {
   if (name.length < 2) { if (errEl) { errEl.style.display='block'; errEl.textContent='Merci de saisir votre nom complet.'; } return; }
   if (!signatureData) { if (errEl) { errEl.style.display='block'; errEl.textContent='Veuillez apposer votre signature dans le cadre prévu.'; } return; }
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right:8px;"></i>Signature en cours…'; }
-  _ptnrFetch('/api/partner/contract/sign', 'POST', { signatureName: name, accepted: true, signatureData: signatureData }).then(function(data) {
+  var _wasRenew = _ptnrRenewMode;
+  _ptnrFetch('/api/partner/contract/sign', 'POST', { signatureName: name, accepted: true, signatureData: signatureData, renew: _wasRenew }).then(function(data) {
     if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-signature" style="margin-right:8px;"></i>SIGNER LE CONTRAT'; }
+    if (data && data.success && _wasRenew) {
+      _ptnrRenewMode = false;
+      if (_ptnrSession) { _ptnrSession.contract_signed_at = data.contract_signed_at; _ptnrSession.contract_expires_at = data.contract_expires_at; _ptnrSession.contract_expired_at = null; _ptnrSaveToCache(_ptnrSession); }
+      var _ov = document.getElementById('ptnr-contract-overlay'); if (_ov) _ov.style.display = 'none';
+      if (typeof showToast === 'function') showToast(_tr('Contrat renouvelé'), _tr('Merci, votre contrat est renouvelé pour un an.'), 'success');
+      _ptnrLoadContractStatus();
+      return;
+    }
     if (data && data.success) {
       if (_ptnrSession) {
         _ptnrSession.contract_signed = true;
@@ -18795,6 +18837,7 @@ function _ptnrShowDash(){
     if(p.accountStatus === 'pending') _ptnrStartStatusPoll(); else _ptnrStopStatusPoll();
     _ptnrUpdateVerifBar();
     _ptnrLoadCommissionTerms();
+    _ptnrLoadContractStatus();
     _ptnrFetch('/api/partner/verification').then(function(d){ if(d && d.verification){ _ptnrVerif = d.verification; _ptnrUpdateVerifBar(); } }).catch(function(){});
     _ptnrFetch('/api/partner/reputation').then(function(data){
       _ptnrLastRepData = data;
@@ -20116,6 +20159,12 @@ function _handleNotifHash(hash, _retryCount){
     return;
   }
   // Justificatifs demandés / à compléter / validés → écran « Vérifier mon compte ».
+  if(hash === 'partner:contract-renew'){
+    _ptnrSetPendingNotifTarget({ screen: 'home', threadEmail: null });
+    nav('partner');
+    setTimeout(function(){ try{ _ptnrRenewContract(); }catch(e){} }, 900);
+    return;
+  }
   if(hash === 'partner:verification'){
     _ptnrSetPendingNotifTarget({ screen: 'verification', threadEmail: null });
     nav('partner');
