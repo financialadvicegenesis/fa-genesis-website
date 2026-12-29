@@ -2862,7 +2862,7 @@ body.jt-on .jeremie-think-layer{opacity:1;}
 <script src="app-i18n.js?v=20261018c"></script>
 <script>/* Une seule langue chargée (2026-12-03) : avant, les 9 dictionnaires (3,3 Mo) étaient chargés à chaque
    ouverture de l'app (web et applis natives). Changer de langue recharge la page (AppI18n.setAppLanguage). */
-(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261224d"><\/script>');})();</script>
+(function(){var l='fr';try{l=localStorage.getItem('fa_genesis_app_lang')||'fr';}catch(e){}if(['en','es','pt','ar','de','zh','it','ja','hi'].indexOf(l)!==-1)document.write('<script src="app-i18n-'+l+'.js?v=20261229a"><\/script>');})();</script>
 <!-- Détecteur de liens externes / coordonnées : MÊME fichier que le serveur (server/link-guard.js),
      pour que l'app refuse exactement ce que le serveur refuse. Facultatif côté app : s'il ne
      charge pas, le serveur bloque quand même (voir les gardes `window.LinkGuard`). -->
@@ -25851,22 +25851,22 @@ function _ptnrTrafficCard(){
   _ptnrFetch('/api/partner/traffic').then(function(d){
     if(!d || !d.available){ box.innerHTML = ''; return; }
     var arrow = function(t){ return t==='up' ? ' <span style="color:#4caf50;">&#9650;</span>' : (t==='down' ? ' <span style="color:#f59e0b;">&#9660;</span>' : ''); };
-    var num = function(m){ return m.value===null ? '<span style="font-size:12px;color:#888;font-weight:700;">moins de '+d.min_shown+'</span>' : '<span style="font-size:20px;font-weight:900;color:#fff;">'+m.value+'</span>'; };
+    var num = function(m){ return m.value===null ? '<span style="font-size:12px;color:#888;font-weight:700;">'+esc(_tr('moins de '+d.min_shown))+'</span>' : '<span style="font-size:20px;font-weight:900;color:#fff;">'+m.value+'</span>'; };
     var row = function(icon, label, m){
       return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #1f1f1f;">'
         +'<i class="'+icon+'" style="color:#FFD700;width:18px;text-align:center;"></i>'
         +'<div style="flex:1;min-width:0;font-size:12px;color:#ccc;line-height:1.4;">'+label+'</div>'
-        +'<div style="text-align:right;min-width:78px;"><div>'+num(m.week)+arrow(m.trend)+'</div><div style="font-size:10px;color:#777;">7 jours</div></div>'
-        +'<div style="text-align:right;min-width:62px;"><div>'+num(m.today)+'</div><div style="font-size:10px;color:#777;">aujourd’hui</div></div></div>';
+        +'<div style="text-align:right;min-width:78px;"><div>'+num(m.week)+arrow(m.trend)+'</div><div style="font-size:10px;color:#777;">'+_tr('7 jours')+'</div></div>'
+        +'<div style="text-align:right;min-width:62px;"><div>'+num(m.today)+'</div><div style="font-size:10px;color:#777;">'+_tr('aujourd’hui')+'</div></div></div>';
     };
     var esc = function(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
     box.innerHTML = '<div class="ptnr-card" style="margin-bottom:0;">'
-      +'<div class="ptnr-card-title">Dans votre métier</div>'
-      +'<div style="font-size:11px;color:#888;margin-top:2px;">'+esc(d.trades.join(', '))+'</div>'
-      + row('fa-solid fa-magnifying-glass','Clients qui ont cherché un prestataire de votre métier', d.searches)
-      + row('fa-solid fa-tag','Clients qui ont consulté une prestation de votre métier', d.services)
-      + row('fa-solid fa-user-check','Clients qui ont ouvert une fiche de prestataire de votre métier', d.profiles)
-      + (d.profile_incomplete ? '<div style="margin-top:8px;border-top:1px solid #1f1f1f;padding-top:10px;"><button type="button" onclick="_ptnrNav(\'profil\')" style="background:none;border:none;padding:0;color:#FFD700;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;">Compléter mon profil pour être choisi <i class="fa-solid fa-chevron-right" style="font-size:10px;"></i></button></div>' : '')
+      +'<div class="ptnr-card-title">'+_tr('Dans votre métier')+'</div>'
+      +'<div style="font-size:11px;color:#888;margin-top:2px;">'+esc(d.trades.map(_tr).join(', '))+'</div>'
+      + row('fa-solid fa-magnifying-glass',_tr('Clients qui ont cherché un prestataire de votre métier'), d.searches)
+      + row('fa-solid fa-tag',_tr('Clients qui ont consulté une prestation de votre métier'), d.services)
+      + row('fa-solid fa-user-check',_tr('Clients qui ont ouvert une fiche de prestataire de votre métier'), d.profiles)
+      + (d.profile_incomplete ? '<div style="margin-top:8px;border-top:1px solid #1f1f1f;padding-top:10px;"><button type="button" onclick="_ptnrNav(\'profil\')" style="background:none;border:none;padding:0;color:#FFD700;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;">'+_tr('Compléter mon profil pour être choisi')+' <i class="fa-solid fa-chevron-right" style="font-size:10px;"></i></button></div>' : '')
       +'</div>';
   }).catch(function(){ box.innerHTML = ''; });
 }
