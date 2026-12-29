@@ -21421,7 +21421,8 @@ function seedAudienceExtras() {
 // 2026-12-27 : Françoise Morenga (designer d'intérieur) n'a pas pu renseigner sa ville ni son temps
 // de réponse : l'admin peut les saisir UNE fois (verrou ensuite, elle les modifie depuis son Profil).
 // Posé une seule fois au démarrage (`admin_profile_edit_seeded_at`), jamais rouvert par le serveur.
-var ADMIN_PROFILE_EDIT_SEEDS = [{ prenom: 'francoise', nom: 'morenga' }];
+// 2026-12-29 : même saisie unique pour Anthony Belrain (ville et temps de réponse).
+var ADMIN_PROFILE_EDIT_SEEDS = [{ prenom: 'francoise', nom: 'morenga' }, { prenom: 'anthony', nom: 'belrain' }];
 function seedAdminProfileEdit() {
     var partners = loadPartners(), changed = 0;
     ADMIN_PROFILE_EDIT_SEEDS.forEach(function(seed) {
