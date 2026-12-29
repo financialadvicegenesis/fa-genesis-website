@@ -19079,6 +19079,16 @@ app.put('/api/partner/services', authenticatePartner, async (req, res) => {
                 discountPct = _dPct;
                 discountSince = (prevSvc.discount_pct === _dPct && prevSvc.discount_since) ? prevSvc.discount_since : new Date().toISOString();
             }
+            // Durée de la prestation (2026-12-29) : valeur + unité, facultatif, jamais dans le libellé.
+            var durationValue = null, durationUnit = null;
+            if (s.duration_value != null && s.duration_value !== '' && Number(s.duration_value) !== 0) {
+                var _dv = Number(s.duration_value);
+                if (['min', 'h', 'day'].indexOf(s.duration_unit) === -1 || !Number.isFinite(_dv) || _dv <= 0 || _dv > 999) {
+                    return res.status(400).json({ error: 'La durée de « ' + s.label.trim() + ' » doit être un nombre supérieur à 0 avec une unité (minutes, heures ou jours).', field: 'service_duration', serviceId: s.id || null });
+                }
+                durationValue = s.duration_unit === 'min' ? Math.max(1, Math.round(_dv)) : (Math.round(_dv * 2) / 2 || 0.5);
+                durationUnit = s.duration_unit;
+            }
             cleaned.push({
                 id: s.id || ('SVC-' + uuidv4().split('-')[0]),
                 category: serviceCategoryOf(s, req.partner),
@@ -19095,6 +19105,8 @@ app.put('/api/partner/services', authenticatePartner, async (req, res) => {
                 features: Array.isArray(s.features)
                     ? s.features.filter(f => typeof f === 'string' && f.trim()).map(f => f.trim()).slice(0, 12)
                     : [],
+                duration_value: durationValue,
+                duration_unit: durationUnit,
                 payment_mode: paymentMode,
                 deposit_pct: depositPct,
                 installment_count: installmentCount
@@ -22663,6 +22675,7 @@ function buildPartnerSpaceGuide() {
         '2) Demande de devis : carte "Nouvelle demande" (description, budget, date souhaitee) ; "Accepter" puis envoyer la proposition : lignes (intitule + montant), delai en jours, nombre de revisions incluses, mode de paiement, notes, puis "ENVOYER LA PROPOSITION". Le client signe le contrat GENESIS puis paie, et la mission demarre. Si le client refuse, une nouvelle proposition peut etre envoyee. ' +
         'Il faut repondre dans son temps de reponse annonce (Profil > Temps de reponse, 24 h par defaut, entre 6 h et 48 h), sinon Jeremie transmet la demande a d\'autres prestataires du meme secteur. Les demandes transmises par Jeremie portent la mention "Transmise par Jeremie IA" avec un resume : on a ' + QUOTE_TRANSFER_ROUND_HOURS + ' h pour accepter, puis le client choisit parmi ceux qui ont accepte. Des filtres par statut sont en haut de l\'ecran Missions.');
     g.push('LIVRER UNE MISSION : dans la carte de la mission (onglet Missions), "Deposer un livrable" (fichiers, photos, videos), puis "Confirmer la livraison". Le client voit un apercu protege par filigrane et ne peut telecharger qu\'apres avoir valide. S\'il demande une revision, modifier ou remplacer le livrable puis le republier (le client est prevenu). Apres validation, le paiement arrive dans le Wallet ; sans validation du client, il est libere automatiquement 7 jours apres la livraison. En cas de probleme, un litige peut etre ouvert : l\'equipe FA GENESIS l\'examine sous ' + GENESIS_DISPUTE_SLA_LABEL + ' et le versement est mis en attente pendant le litige.');
+    g.push('MES TARIFS & PRESTATIONS - STRUCTURE D\'UNE PRESTATION : chaque carte a un nom (seulement le nom, par exemple "Shooting", sans la duree), une case "Duree (optionnel)" avec un nombre et une unite (minutes, heures ou jours : 1 heure, 2 heures, 30 minutes...) affichee aux clients sur la fiche, un metier si le prestataire en a plusieurs, des avantages facultatifs, un prix en EUR ou "Devis", une remise facultative et le mode de paiement GENESIS SAFE. Conseiller de ne jamais ecrire la duree dans le nom.');
     g.push('MESSAGES : messagerie texte avec les clients (pas de pieces jointes ; les fichiers passent par les livrables). Avant la signature du contrat, aucune coordonnee personnelle (telephone, e-mail, reseaux sociaux, liens) : au 3e avertissement, la messagerie est suspendue.');
     g.push('WALLET : "Disponible" (retirable) et "En attente" (gains des missions en cours, avec leur date de liberation prevue). Retrait a partir de 20 EUR vers le moyen enregistre dans Profil > Coordonnees de versement (IBAN, PayPal ou Mobile Money selon le pays). Le solde disponible est aussi vire automatiquement chaque lundi s\'il atteint 20 EUR. L\'historique montre chaque gain et chaque retrait.');
     g.push('PROFIL > MON ACTIVITE : Messages clients ; Mes missions ; Mon Wallet GENESIS ; Mes badges ; Mes avis (note moyenne, repartition par etoiles et tous les avis laisses par ses clients, avec prenom, prestation et date ; le prestataire recoit une notification a chaque nouvel avis) ; Mon palmares (missions, clients, avis recus, prestataires parraines, classement dans sa categorie) ; Mes promotions ; Mon portfolio ; Mes livrables (contrat de partenariat FA GENESIS, contrats de prestation signes par les clients, factures).');
@@ -24355,7 +24368,7 @@ app.get('/api/partners/:id/reviews', (req, res) => {
                 var sPr = isValidPrice ? partnerServicePricing(partner, s, _fichePromos) : null;
                 var sPromo = sPr && sPr.promotion;
                 if (sPromo) sDisc = Math.max(1, Math.round((1 - sPr.price / sPrice) * 100));
-                return { id: s.id, category: serviceCategoryOf(s, partner), label: publicText(s.label) || 'Prestation', description: publicText(s.description || ''), price: isValidPrice ? (sPromo ? sPr.price : (sDisc ? serviceCurrentPrice(s) : sPrice)) : null, price_before_discount: sDisc ? sPrice : null, discount_pct: sDisc || null, discount_ends_at: sPromo ? sPromo.end_date : (sDisc ? (s.discount_ends_at || null) : null), discount_label: sPromo ? promoDiscountLabel(sPromo) : null, promotion_title: sPromo ? sPromo.title : null, promotion_perks: sPr && sPr.perks.length ? sPr.perks.map(function(p) { return { title: p.title, perk_label: p.perk_label }; }) : [], pricing_type: pricingType, features: Array.isArray(s.features) ? s.features.map(publicText).filter(Boolean) : [], audience: s.audience || 'particulier', image: imageIsPublic(s.image_moderation) ? (s.image || '') : '', payment_mode: s.payment_mode || null, deposit_pct: s.deposit_pct || null, installment_count: s.installment_count || null, max_installments: (s.payment_mode === 'installments' && s.installment_count) ? s.installment_count : 1, cw_unit: (COWORKING_BOOKING_ENABLED && cwIsPartner(partner) && CW.isSlotService(s)) ? s.cw_unit : null, cw_seats: s.cw_seats || null, cw_mode: s.cw_mode || null, cw_min_hours: s.cw_min_hours || null, cw_layouts: s.cw_mode === 'private' ? (s.cw_layouts || null) : null };
+                return { id: s.id, category: serviceCategoryOf(s, partner), label: publicText(s.label) || 'Prestation', description: publicText(s.description || ''), price: isValidPrice ? (sPromo ? sPr.price : (sDisc ? serviceCurrentPrice(s) : sPrice)) : null, price_before_discount: sDisc ? sPrice : null, discount_pct: sDisc || null, discount_ends_at: sPromo ? sPromo.end_date : (sDisc ? (s.discount_ends_at || null) : null), discount_label: sPromo ? promoDiscountLabel(sPromo) : null, promotion_title: sPromo ? sPromo.title : null, promotion_perks: sPr && sPr.perks.length ? sPr.perks.map(function(p) { return { title: p.title, perk_label: p.perk_label }; }) : [], pricing_type: pricingType, features: Array.isArray(s.features) ? s.features.map(publicText).filter(Boolean) : [], audience: s.audience || 'particulier', image: imageIsPublic(s.image_moderation) ? (s.image || '') : '', duration_value: s.duration_value || null, duration_unit: s.duration_unit || null, payment_mode: s.payment_mode || null, deposit_pct: s.deposit_pct || null, installment_count: s.installment_count || null, max_installments: (s.payment_mode === 'installments' && s.installment_count) ? s.installment_count : 1, cw_unit: (COWORKING_BOOKING_ENABLED && cwIsPartner(partner) && CW.isSlotService(s)) ? s.cw_unit : null, cw_seats: s.cw_seats || null, cw_mode: s.cw_mode || null, cw_min_hours: s.cw_min_hours || null, cw_layouts: s.cw_mode === 'private' ? (s.cw_layouts || null) : null };
             });
         // Liens externes et images non validées retirés D'ABORD, puis 5 médias max : un
         // prestataire dont les 5 premiers éléments sont d'anciens liens doit quand même voir ses
@@ -27466,6 +27479,7 @@ app.post('/api/partner/contract/sign', authenticatePartner, function(req, res) {
             contractRecord.starts_at = _start;
             contractRecord.expires_at = contractService.contractEndDate(_start);
             contractRecord.partner_registration = contractService.partnerRegistrationNumber(partner) || null;
+            contractRecord.partner_identity = contractService.partnerCompanyIdentity(partner) || null;
             contractRecord.genesis_siret = contractService.GENESIS_SIRET;
         }
         if (existing) {

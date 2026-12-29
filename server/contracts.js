@@ -254,10 +254,20 @@ function contractEndDate(signedAtIso) {
     return end.toISOString();
 }
 function versionHasTerm(version) { return version === 'v9-2026'; }
+// Entreprise inscrite comme prestataire : raison sociale et représentant légal déclarés à l'inscription.
+function partnerCompanyIdentity(p) {
+    var v = (p && p.verification) || {};
+    if (v.business_kind !== 'company' && v.legal_profile !== 'company') return '';
+    var name = String(v.company_name || '').replace(/[<>]/g, '').trim();
+    var rep = String(v.representative || '').replace(/[<>]/g, '').trim();
+    if (!name) return '';
+    return 'Raison sociale : ' + name + (rep ? ' — représentée par ' + rep : '');
+}
 function partnerRegistrationNumber(p) {
     var v = (p && p.verification) || {};
     var s = String(v.siret || (p && p.siret) || '').replace(/\D/g, '');
-    if (s.length === 14) return 'SIRET ' + s.replace(/^(\d{3})(\d{3})(\d{3})(\d{5})$/, '$1 $2 $3 $4');
+    if (s.length === 14) return 'SIRET ' + s.replace(/^(\d{3})(\d{3})(\d{3})(\d{5})$/, '$1 $2 $3 $4') + ' (SIREN ' + s.slice(0, 9).replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3') + ')';
+    if (s.length === 9) return 'SIREN ' + s.replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3');
     var reg = String(v.registration_number || '').replace(/[<>]/g, '').trim();
     return reg ? ('N° d’immatriculation ' + reg) : '';
 }
@@ -355,7 +365,7 @@ function generatePartnershipContractHtml(partner, badgeTable, lang) {
         '<div class="parties-block">',
             '<div class="party"><span class="party-label">FA GENESIS</span><br><span class="party-sub">' + translateServerText('Plateforme de services créatifs et professionnels', lang) + '</span><br>' + (_withTerm ? '<span class="party-sub">SIRET ' + GENESIS_SIRET + '</span><br>' : '') + '<span class="party-role">' + translateServerText('ci-après désignée ', lang) + '<strong>« GENESIS »</strong></span></div>',
             '<div class="party-and">' + translateServerText('ET', lang) + '</div>',
-            '<div class="party"><span class="party-label">' + _esc(partnerName) + '</span><br><span class="party-sub">' + _esc(partnerType) + _esc(partnerCompany) + ' — ' + _esc(partnerCountry) + '</span><br>' + (_withTerm ? '<span class="party-sub">' + (_ptnrReg ? _esc(_ptnrReg) : translateServerText('Numéro d’immatriculation : à compléter dans votre dossier de vérification', lang)) + '</span><br>' : '') + '<span class="party-role">' + translateServerText('ci-après désigné(e) ', lang) + '<strong>« le Prestataire »</strong></span></div>',
+            '<div class="party"><span class="party-label">' + _esc(partnerName) + '</span><br><span class="party-sub">' + _esc(partnerType) + _esc(partnerCompany) + ' — ' + _esc(partnerCountry) + '</span><br>' + (_withTerm && partnerCompanyIdentity(partner) ? '<span class="party-sub">' + _esc(partnerCompanyIdentity(partner)) + '</span><br>' : '') + (_withTerm ? '<span class="party-sub">' + (_ptnrReg ? _esc(_ptnrReg) : translateServerText('Numéro d’immatriculation : à compléter dans votre dossier de vérification', lang)) + '</span><br>' : '') + '<span class="party-role">' + translateServerText('ci-après désigné(e) ', lang) + '<strong>« le Prestataire »</strong></span></div>',
         '</div>',
         '<div class="commission-block">',
             '<h3 class="section-title"><i class="fas fa-percentage" style="color:#e74c3c;margin-right:8px;"></i>' + translateServerText('Commission GENESIS', lang) + '</h3>',
@@ -612,6 +622,7 @@ function generatePdfBuffer(contract, lang, callback) {
             doc.font('Helvetica-Bold').text((contract.partner_name || '') + (contract.partner_company ? ' — ' + contract.partner_company : ''), { continued: true });
             doc.font('Helvetica').text(' — ' + (contract.partner_type || '') + T(' (ci-après « le Prestataire »)'));
             if (versionHasTerm(contract.contract_version)) {
+                if (contract.partner_identity) doc.font('Helvetica').text(contract.partner_identity);
                 if (contract.partner_registration) doc.font('Helvetica').text(contract.partner_registration);
                 if (contract.expires_at) doc.font('Helvetica-Bold').text(T('Contrat conclu pour un an : du ') + signedAt + T(' au ') + _formatSignedAt(contract.expires_at, contract.partner_country));
             }
@@ -787,6 +798,7 @@ module.exports = {
     contractEndDate,
     versionHasTerm,
     partnerRegistrationNumber,
+    partnerCompanyIdentity,
     GENESIS_SIRET,
     generateServiceContractHtml,
     translateText: translateServerText,
