@@ -3863,6 +3863,7 @@ function _genesisVersionFooter(){
         <!-- Sub-screen: Home -->
         <div class="ptnr-screen on" id="ptnr-screen-home">
           <div id="ptnr-home-metier" style="padding:16px 16px 0"></div>
+          <div id="ptnr-home-traffic" style="padding:12px 16px 0"></div>
           <div id="ptnr-home-qg-widget" style="padding:16px 16px 4px"></div>
           <div id="ptnr-home-finance" style="padding:0 16px 4px;"></div>
           <div id="ptnr-home-list" style="padding:0 0 16px;"></div>
@@ -18962,6 +18963,7 @@ function _ptnrLoadHome(){
     }).catch(function(){});
   });
   _ptnrMetierReminder();
+  try { _ptnrTrafficCard(); } catch(e){}
   // Finance cards + Prestataires parrainés
   var finDiv = document.getElementById('ptnr-home-finance');
   if(finDiv){
@@ -25841,6 +25843,33 @@ function _ptnrProfilEditResponseTime(){
   if(sel && typeof current === 'number') sel.value = String(current);
 }
 
+// « Dans votre métier » : recherches et consultations de clients dans les métiers du prestataire (totaux anonymes).
+// Un nombre inférieur à 5 n'est jamais affiché exactement (« moins de 5 ») ; une donnée non mesurée n'est pas un zéro.
+function _ptnrTrafficCard(){
+  var box = document.getElementById('ptnr-home-traffic');
+  if(!box) return;
+  _ptnrFetch('/api/partner/traffic').then(function(d){
+    if(!d || !d.available){ box.innerHTML = ''; return; }
+    var arrow = function(t){ return t==='up' ? ' <span style="color:#4caf50;">&#9650;</span>' : (t==='down' ? ' <span style="color:#f59e0b;">&#9660;</span>' : ''); };
+    var num = function(m){ return m.value===null ? '<span style="font-size:12px;color:#888;font-weight:700;">moins de '+d.min_shown+'</span>' : '<span style="font-size:20px;font-weight:900;color:#fff;">'+m.value+'</span>'; };
+    var row = function(icon, label, m){
+      return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #1f1f1f;">'
+        +'<i class="'+icon+'" style="color:#FFD700;width:18px;text-align:center;"></i>'
+        +'<div style="flex:1;min-width:0;font-size:12px;color:#ccc;line-height:1.4;">'+label+'</div>'
+        +'<div style="text-align:right;min-width:78px;"><div>'+num(m.week)+arrow(m.trend)+'</div><div style="font-size:10px;color:#777;">7 jours</div></div>'
+        +'<div style="text-align:right;min-width:62px;"><div>'+num(m.today)+'</div><div style="font-size:10px;color:#777;">aujourd’hui</div></div></div>';
+    };
+    var esc = function(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
+    box.innerHTML = '<div class="ptnr-card" style="margin-bottom:0;">'
+      +'<div class="ptnr-card-title">Dans votre métier</div>'
+      +'<div style="font-size:11px;color:#888;margin-top:2px;">'+esc(d.trades.join(', '))+'</div>'
+      + row('fa-solid fa-magnifying-glass','Clients qui ont cherché un prestataire de votre métier', d.searches)
+      + row('fa-solid fa-tag','Clients qui ont consulté une prestation de votre métier', d.services)
+      + row('fa-solid fa-user-check','Clients qui ont ouvert une fiche de prestataire de votre métier', d.profiles)
+      + (d.profile_incomplete ? '<div style="margin-top:8px;border-top:1px solid #1f1f1f;padding-top:10px;"><button type="button" onclick="_ptnrNav(\'profil\')" style="background:none;border:none;padding:0;color:#FFD700;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;">Compléter mon profil pour être choisi <i class="fa-solid fa-chevron-right" style="font-size:10px;"></i></button></div>' : '')
+      +'</div>';
+  }).catch(function(){ box.innerHTML = ''; });
+}
 // Rappel « Choisissez votre métier » : un prestataire resté en « Autre » sans préciser son métier (comptes
 // reconstruits après l'incident du 22/12) le choisit lui-même dans « Mes métiers ». Disparaît dès que c'est fait.
 function _ptnrMetierReminder(){

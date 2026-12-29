@@ -22629,7 +22629,7 @@ function buildPartnerSpaceGuide() {
     var g = [];
     g.push('GUIDE COMPLET DE L\'ESPACE PRESTATAIRE (utilise-le pour expliquer comment faire ; cite les noms exacts des onglets, sections et boutons) :');
     g.push('NAVIGATION : barre du bas a 5 onglets : Accueil, Missions, Messages, Wallet, Profil. Le Profil regroupe trois sections : MON ACTIVITE, MON PROFIL et MON RESEAU.');
-    g.push('ACCUEIL : alertes, "Revenus generes" et "Commissions versees", puis "Mes tarifs & prestations". Pour creer une prestation : onglet de la categorie de clients (Etudiant, Particulier, Entreprise, Promo), "Ajouter une prestation", nom, details (avantages), prix en EUR ou "Devis" (tarif sur devis), photo (toucher le carre photo), mode de paiement GENESIS SAFE (1 fois ; Acompte + reste, avec le % paye a la commande ; Plusieurs fois, de 2 a 8 mensualites), remise facultative, puis TOUJOURS "Enregistrer mes prestations" en bas, sinon rien n\'est sauvegarde. Les photos sont verifiees automatiquement : aucun numero, e-mail ni lien ecrit sur une image (refusee sinon). Une photo peut aussi etre refusee par l\'equipe GENESIS (coordonnees, lien, QR code ou reseau social visibles ; image sans rapport avec l\'activite ; image floue ou illisible ; contenu inapproprie) : le prestataire recoit une notification et un e-mail avec le nom de la prestation et le motif ; la photo porte la mention "Refusee" et n\'est pas visible des clients, la prestation reste en ligne ; il suffit de toucher le carre photo pour la remplacer puis "Enregistrer mes prestations". Le lien "Vous exercez plusieurs metiers ?" mene a Profil > Mes metiers (ajouter des metiers secondaires et choisir le metier de chaque prestation ; sur la fiche publique, les prestations sont classees par metier, sous un titre par metier, le metier parcouru par le client en premier ; une prestation sans metier choisi est rangee sous le metier principal).');
+    g.push('ACCUEIL : alertes, carte "Dans votre metier" (nombre de clients qui ont cherche un prestataire de son metier, consulte une prestation de son metier ou ouvert une fiche de son metier, sur 7 jours et aujourd\'hui ; totaux anonymes, "moins de 5" quand le nombre est trop petit pour etre affiche ; jamais de nom de client), "Revenus generes" et "Commissions versees", puis "Mes tarifs & prestations". Pour creer une prestation : onglet de la categorie de clients (Etudiant, Particulier, Entreprise, Promo), "Ajouter une prestation", nom, details (avantages), prix en EUR ou "Devis" (tarif sur devis), photo (toucher le carre photo), mode de paiement GENESIS SAFE (1 fois ; Acompte + reste, avec le % paye a la commande ; Plusieurs fois, de 2 a 8 mensualites), remise facultative, puis TOUJOURS "Enregistrer mes prestations" en bas, sinon rien n\'est sauvegarde. Les photos sont verifiees automatiquement : aucun numero, e-mail ni lien ecrit sur une image (refusee sinon). Une photo peut aussi etre refusee par l\'equipe GENESIS (coordonnees, lien, QR code ou reseau social visibles ; image sans rapport avec l\'activite ; image floue ou illisible ; contenu inapproprie) : le prestataire recoit une notification et un e-mail avec le nom de la prestation et le motif ; la photo porte la mention "Refusee" et n\'est pas visible des clients, la prestation reste en ligne ; il suffit de toucher le carre photo pour la remplacer puis "Enregistrer mes prestations". Le lien "Vous exercez plusieurs metiers ?" mene a Profil > Mes metiers (ajouter des metiers secondaires et choisir le metier de chaque prestation ; sur la fiche publique, les prestations sont classees par metier, sous un titre par metier, le metier parcouru par le client en premier ; une prestation sans metier choisi est rangee sous le metier principal).');
     g.push('MISSIONS - DEUX CAS. 1) Commande directe (le client a paye une prestation a prix fixe) : notification "Nouvelle commande", le prestataire a 24 h pour accepter ou refuser ; en cas de refus ou sans reponse, le client est rembourse automatiquement. Une fois acceptee, la mission est en cours ; en mode Acompte + reste, l\'acompte est verse des l\'acceptation ; en paiement en 1 fois, l\'argent reste dans GENESIS SAFE jusqu\'a la validation du client. ' +
         '2) Demande de devis : carte "Nouvelle demande" (description, budget, date souhaitee) ; "Accepter" puis envoyer la proposition : lignes (intitule + montant), delai en jours, nombre de revisions incluses, mode de paiement, notes, puis "ENVOYER LA PROPOSITION". Le client signe le contrat GENESIS puis paie, et la mission demarre. Si le client refuse, une nouvelle proposition peut etre envoyee. ' +
         'Il faut repondre dans son temps de reponse annonce (Profil > Temps de reponse, 24 h par defaut, entre 6 h et 48 h), sinon Jeremie transmet la demande a d\'autres prestataires du meme secteur. Les demandes transmises par Jeremie portent la mention "Transmise par Jeremie IA" avec un resume : on a ' + QUOTE_TRANSFER_ROUND_HOURS + ' h pour accepter, puis le client choisit parmi ceux qui ont accepte. Des filtres par statut sont en haut de l\'ecran Missions.');
@@ -25014,6 +25014,38 @@ app.get('/api/admin/users-by-level', function(req, res) {
         console.error('[ADMIN] users-by-level:', e);
         res.status(500).json({ error: 'Erreur serveur' });
     }
+});
+
+// « Dans votre métier » (accueil prestataire, 2026-12-29) : combien de clients ont cherché ou consulté, dans SES métiers
+// (principal + secondaires). Totaux agrégés issus de interest_signals (jamais un nom, un compte ni un appareil) ; seuls
+// les clients et visiteurs comptent (pas les prestataires, l'admin, les comptes de test). Petits nombres : en dessous de
+// TRAFFIC_MIN_SHOWN on n'affiche pas le chiffre exact (« moins de 5 ») — protège les personnes et évite un « 0 » décourageant.
+// Mesures démarrées à des dates différentes : une comparaison n'est donnée que si la période précédente est entièrement mesurée.
+var TRAFFIC_MIN_SHOWN = 5;
+var TRAFFIC_SINCE = { search: '2026-12-05', view: '2026-12-05', service: '2026-12-20' };
+function _trafficDay(offset) { return new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10); }
+function buildPartnerTraffic(p, signals) {
+    var types = partnerTypesOf(p).filter(function(t) { return t && t !== 'other'; });
+    if (!types.length) return { available: false, reason: 'no_trade' };
+    var today = _trafficDay(0), wkStart = _trafficDay(6), prevStart = _trafficDay(13), prevEnd = _trafficDay(7);
+    function sum(kind, from, to) {
+        return signals.reduce(function(s, r) { return (r && r.kind === kind && types.indexOf(r.type) !== -1 && r.day >= from && r.day <= to) ? s + (r.count || 0) : s; }, 0);
+    }
+    function shown(n) { return n >= TRAFFIC_MIN_SHOWN ? { value: n, small: false } : { value: null, small: true }; }
+    function metric(kind) {
+        var d = sum(kind, today, today), w = sum(kind, wkStart, today), pw = sum(kind, prevStart, prevEnd);
+        var measuredPrev = prevStart >= TRAFFIC_SINCE[kind], trend = null;
+        if (measuredPrev && w >= TRAFFIC_MIN_SHOWN && pw >= TRAFFIC_MIN_SHOWN) trend = w > pw * 1.1 ? 'up' : (w < pw * 0.9 ? 'down' : 'flat');
+        return { today: shown(d), week: shown(w), trend: trend, measured_since: TRAFFIC_SINCE[kind] };
+    }
+    var gaps = []; try { gaps = partnerProfileGaps(p) || []; } catch (e) {}
+    return { available: true, trades: types.map(function(t) { return partnerTypeLabelFor(p, t); }),
+        searches: metric('search'), services: metric('service'), profiles: metric('view'),
+        profile_incomplete: gaps.length > 0, min_shown: TRAFFIC_MIN_SHOWN, day_basis: 'UTC' };
+}
+app.get('/api/partner/traffic', authenticatePartner, function(req, res) {
+    try { res.set('Cache-Control', 'no-store'); res.json(Object.assign({ success: true }, buildPartnerTraffic(req.partner, loadInterestSignals()))); }
+    catch (e) { console.error('[TRAFIC] partenaire:', e.message); res.status(500).json({ success: false, error: 'Erreur serveur' }); }
 });
 
 // « Mes avis » du prestataire : ses avis publiés (prénom du client seulement), note moyenne,
