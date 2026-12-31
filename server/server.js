@@ -11782,34 +11782,44 @@ var NOEL_MSG = {
     client: { title: 'Joyeux Noël de la part de GENESIS 🎄', body: 'Toute l’équipe de GENESIS vous souhaite un très joyeux Noël. Merci de nous faire confiance pour donner vie à vos projets. Belles fêtes, et une belle année de projets réussis à venir !' }
 };
 var NOEL_FLAG = 'greeting_noel_2026_at';
-function _noelRecipients() {
+// Bonne année 2027 (2027-01-01) : même circuit que Noël (notification seulement, aperçu puis envoi sur confirmation, une fois par compte).
+var GREETINGS = {
+    noel: { label: 'Vœux de Noël', flag: NOEL_FLAG, msg: NOEL_MSG },
+    nouvelan2027: { label: 'Bonne année 2027', flag: 'greeting_nouvelan_2027_at', msg: {
+        partner: { title: 'Bonne année 2027 de la part de GENESIS ✨', body: 'Toute l’équipe de GENESIS vous souhaite une très belle année 2027 : la santé, de beaux projets et la réussite dans votre activité. Merci pour le travail que vous menez sur la plateforme. Belle année à vous !' },
+        client: { title: 'Bonne année 2027 de la part de GENESIS ✨', body: 'Toute l’équipe de GENESIS vous souhaite une très belle année 2027 : la santé et la réussite de tous vos projets. Merci de votre confiance. Belle année à vous !' }
+    } }
+};
+function _greetingRecipients(g) {
     var partners = loadPartners().filter(function(p) { return p && p.email && p.accountStatus === 'active' && !p.is_test && !p.deleted && !Showcase.isShowcasePartner(p); })
-        .map(function(p) { return { kind: 'partner', email: p.email, id: p.id, sent: !!p[NOEL_FLAG] }; });
+        .map(function(p) { return { kind: 'partner', email: p.email, id: p.id, sent: !!p[g.flag] }; });
     var clients = loadUsers().filter(function(u) { return u && u.email && u.role !== 'admin' && u.accountStatus !== 'deactivated' && !u.is_test && !u.deleted && !Showcase.isShowcaseEmail(u.email); })
-        .map(function(u) { return { kind: 'client', email: u.email, id: u.id, sent: !!u[NOEL_FLAG] }; });
+        .map(function(u) { return { kind: 'client', email: u.email, id: u.id, sent: !!u[g.flag] }; });
     return partners.concat(clients);
 }
-app.get('/api/admin/greetings/noel', function(req, res) {
+app.get('/api/admin/greetings/:id', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
-    var list = _noelRecipients();
+    var g = GREETINGS[req.params.id]; if (!g) return res.status(404).json({ error: 'Vœux inconnus' });
+    var list = _greetingRecipients(g);
     function n(k, sent) { return list.filter(function(r) { return r.kind === k && r.sent === sent; }).length; }
-    res.json({ ok: true, partners: n('partner', false), clients: n('client', false), already_sent: list.filter(function(r) { return r.sent; }).length, messages: NOEL_MSG });
+    res.json({ ok: true, label: g.label, partners: n('partner', false), clients: n('client', false), already_sent: list.filter(function(r) { return r.sent; }).length, messages: g.msg });
 });
-app.post('/api/admin/greetings/noel/send', function(req, res) {
+app.post('/api/admin/greetings/:id/send', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
+    var g = GREETINGS[req.params.id]; if (!g) return res.status(404).json({ error: 'Vœux inconnus' });
     if (!req.body || req.body.confirm !== 'OUI') return res.status(400).json({ error: 'Confirmation requise.' });
     try {
-        var todo = _noelRecipients().filter(function(r) { return !r.sent; }), now = new Date().toISOString(), ids = { partner: {}, client: {} }, sent = { partners: 0, clients: 0 };
+        var todo = _greetingRecipients(g).filter(function(r) { return !r.sent; }), now = new Date().toISOString(), ids = { partner: {}, client: {} }, sent = { partners: 0, clients: 0 };
         todo.forEach(function(r) {
-            var m = NOEL_MSG[r.kind];
+            var m = g.msg[r.kind];
             notifyUser(r.email, r.kind, 'greeting', m.title, m.body, null);
             ids[r.kind][r.id] = true; sent[r.kind === 'partner' ? 'partners' : 'clients']++;
         });
-        if (sent.partners) { var ap = loadPartners(); ap.forEach(function(p) { if (p && ids.partner[p.id]) p[NOEL_FLAG] = now; }); savePartners(ap); }
-        if (sent.clients) { var au = loadUsers(); au.forEach(function(u) { if (u && ids.client[u.id]) u[NOEL_FLAG] = now; }); saveUsers(au); }
-        console.log('[ADMIN] vœux de Noël : ' + sent.partners + ' prestataire(s), ' + sent.clients + ' client(s)');
+        if (sent.partners) { var ap = loadPartners(); ap.forEach(function(p) { if (p && ids.partner[p.id]) p[g.flag] = now; }); savePartners(ap); }
+        if (sent.clients) { var au = loadUsers(); au.forEach(function(u) { if (u && ids.client[u.id]) u[g.flag] = now; }); saveUsers(au); }
+        console.log('[ADMIN] ' + g.label + ' : ' + sent.partners + ' prestataire(s), ' + sent.clients + ' client(s)');
         res.json({ ok: true, sent: sent });
-    } catch (e) { console.error('[ADMIN] vœux de Noël:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
+    } catch (e) { console.error('[ADMIN] vœux:', e.message); res.status(500).json({ error: 'Erreur serveur' }); }
 });
 app.post('/api/admin/partners/restored/mark-verified', function(req, res) {
     if (!_isAdminRequest(req)) return res.status(403).json({ error: 'Accès refusé' });
